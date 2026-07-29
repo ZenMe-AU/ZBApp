@@ -5,19 +5,6 @@
 
 import Question from "../service/function.mjs";
 
-async function EnsureProfile(request) {
-  const { profile, profileCreated: created } = request.userData;
-
-  return {
-    status: created ? 201 : 200,
-    return: {
-      internalId: profile.internal_id,
-      externalId: profile.external_id,
-      created,
-    },
-  };
-}
-
 /**
  * @swagger
  * /question:
@@ -865,7 +852,6 @@ async function ShareQuestionCmd(request, context) {
 }
 
 export default {
-  EnsureProfile,
   CreateQuestion,
   UpdateQuestionById,
   GetQuestionById,
