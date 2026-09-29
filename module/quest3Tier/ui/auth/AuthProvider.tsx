@@ -15,7 +15,6 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   isAuthReady: boolean;
   login: () => Promise<void>;
-  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,12 +71,7 @@ function AuthProviderInner({ children }: { children: ReactNode }) {
     await instance.loginRedirect({ scopes: loginScopes, prompt: "select_account" });
   };
 
-  const logout = async () => {
-    clearAuthStorage();
-    await instance.logoutRedirect({ account: instance.getActiveAccount(), postLogoutRedirectUri: window.location.origin });
-  };
-
-  return <AuthContext.Provider value={{ account, isAuthenticated: Boolean(account), isAuthReady, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ account, isAuthenticated: Boolean(account), isAuthReady, login }}>{children}</AuthContext.Provider>;
 }
 
 export function AuthProvider({ children, msalInstance }: { children: ReactNode; msalInstance: IPublicClientApplication }) {
