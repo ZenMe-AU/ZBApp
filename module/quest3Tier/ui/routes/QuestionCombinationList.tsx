@@ -28,10 +28,10 @@ export default function QuestionCombinationList({ loaderData }: { loaderData: an
       parentId: "QuestionList",
     });
   };
-  const handleEditQuestion = (questionId: string, isNew: boolean) => (event: React.MouseEvent<HTMLButtonElement>) => {
+  const handleEditQuestion = (questionId: string) => (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     const correlationId = setOperationId();
-    logEvent(isNew ? "bntAddQuestionClick" : "btnEditQuestionClick", {
+    logEvent("btnEditQuestionClick", {
       questionId,
       parentId: "QuestionList",
     });
@@ -77,16 +77,18 @@ export default function QuestionCombinationList({ loaderData }: { loaderData: an
                       <ListItemButton component={Link} to={`/quest3Tier/${q.id}/answer`} onClick={() => handleOpenAnswer(q.id)}>
                         <ListItemText primary={q.title} />
                         <Box display="flex" gap={1} ml={2}>
-                          <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<EditIcon />}
-                            component={Link}
-                            to={`/quest3Tier/${q.id}` + (q.isOwner ? "" : "/add")}
-                            onClick={() => handleEditQuestion(q.id, !q.isOwner)}
-                          >
-                            Edit
-                          </Button>
+                          {q.isOwner && (
+                            <Button
+                              variant="outlined"
+                              size="small"
+                              startIcon={<EditIcon />}
+                              component={Link}
+                              to={`/quest3Tier/${q.id}`}
+                              onClick={handleEditQuestion(q.id)}
+                            >
+                              Edit
+                            </Button>
+                          )}
                           <Button
                             variant="outlined"
                             size="small"
