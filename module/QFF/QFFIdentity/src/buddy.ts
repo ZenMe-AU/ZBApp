@@ -3,7 +3,7 @@
  * @license SPDX-License-Identifier: MIT
  */
 import { api, ApiError } from "./api.ts";
-import { confirmAction } from "./dialogs.ts";
+import { confirmAction, keepDialogFocus } from "./dialogs.ts";
 import { clearFieldError, validateForm } from "./forms.ts";
 import type { BuddyAvailability, BuddyCategory, BuddyConversation, BuddyMemorySnapshot, BuddyReply, BuddyTurn, DiaryFocus, SavedBuddyProposal } from "../../IdentityRepository/src/contracts.ts";
 
@@ -12,7 +12,7 @@ const categories: Record<BuddyCategory, string> = { like: "Like", dislike: "Disl
 type View = "chat" | "diary" | "review" | "archive" | "history";
 type Review = SavedBuddyProposal & { error?: string; stale?: boolean; acknowledged?: boolean };
 type Reveal = { request_id: string; parts: string[]; shown: number; started: number; duration: number };
-type Session = { usageOpen?: boolean; afterComposition?: () => void; reveal?: Reveal; frame?: number; resize?: ResizeObserver; follow: boolean; scrollTop: number; sentAt?: string; data?: BuddyMemorySnapshot; reviews: Review[]; view: View; selected?: string; draft: string; archiveSearch: string; archiveCategory: "all" | BuddyCategory; request?: { request_id: string; message: string; conversation_id?: string }; date: string; focus: DiaryFocus; busy: boolean; loading: boolean; error: string; notice: string; availability?: BuddyAvailability };
+type Session = { afterComposition?: () => void; reveal?: Reveal; frame?: number; resize?: ResizeObserver; follow: boolean; scrollTop: number; sentAt?: string; data?: BuddyMemorySnapshot; reviews: Review[]; view: View; selected?: string; draft: string; archiveSearch: string; archiveCategory: "all" | BuddyCategory; request?: { request_id: string; message: string; conversation_id?: string }; date: string; focus: DiaryFocus; busy: boolean; loading: boolean; error: string; notice: string; availability?: BuddyAvailability };
 const sessions = new Map<string, Session>();
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-AU", { year: "numeric", month: "short", day: "numeric" });
@@ -70,8 +70,9 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const reported = attempts.filter(a => a.usage.tokens?.total_tokens !== undefined);
     const total = reported.reduce((sum, a) => sum + a.usage.tokens!.total_tokens!, 0);
     const untracked = c?.turns.filter(t => !t.usage?.length).length ?? 0;
-    return `<details class="buddy-usage" ${chat.usageOpen ? "open" : ""}><summary>AI usage${tokens?.total_tokens !== undefined ? ` <span>· ${number(tokens.total_tokens)} tokens last request</span>` : ""}</summary>
-      <div class="buddy-usage-body">
+    return `<dialog id="buddy-usage-dialog" class="buddy-usage" aria-labelledby="buddy-usage-title">
+      <div class="dialog-header"><h2 id="buddy-usage-title">AI usage</h2><button type="button" class="text-button" data-buddy="close-usage" aria-label="Close AI usage" autofocus>Close</button></div>
+      <div class="buddy-usage-body" tabindex="0" role="region" aria-label="Usage details">
         ${latest ? `<p class="buddy-usage-model">Last request · ${escape(tokens?.model || "Model not reported")}</p>
           <dl class="buddy-usage-metrics"><div><dt>Input tokens</dt><dd>${number(tokens?.input_tokens)}</dd></div><div><dt>Output tokens</dt><dd>${number(tokens?.output_tokens)}</dd></div><div><dt>Total tokens</dt><dd>${number(tokens?.total_tokens)}</dd></div></dl>
           ${tokens?.cached_input_tokens !== undefined || tokens?.reasoning_tokens !== undefined ? `<p>Included details: ${tokens.cached_input_tokens !== undefined ? `${number(tokens.cached_input_tokens)} cached input tokens` : ""}${tokens.cached_input_tokens !== undefined && tokens.reasoning_tokens !== undefined ? " · " : ""}${tokens.reasoning_tokens !== undefined ? `${number(tokens.reasoning_tokens)} reasoning tokens` : ""}. These are not added to the total again.</p>` : ""}
@@ -82,7 +83,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
           <p><strong>Recorded conversation total: ${reported.length ? `${number(total)} tokens` : "Not reported"}</strong><br>Usage reported for ${reported.length} of ${attempts.length} recorded attempts${untracked ? `; ${untracked} older or unmeasured messages` : ""}. Retries count separately. This is not an account billing total.</p>
           <ol class="buddy-usage-history" aria-label="Usage by request">${[...attempts].reverse().map(a => `<li><strong>Message ${a.message} · Attempt ${a.attempt}</strong><span>${escape(a.usage.tokens?.model || "Model not reported")}</span><span>Input ${number(a.usage.tokens?.input_tokens)} · Output ${number(a.usage.tokens?.output_tokens)} · Total ${number(a.usage.tokens?.total_tokens)}</span></li>`).join("")}</ol>`
           : `<p>No usage recorded for this conversation. New AI requests will show token usage when the provider reports it. Older messages and entries saved without AI have no usage record.</p>`}
-      </div></details>`;
+      </div></dialog>`;
   }
 
   function conversationView() {
@@ -100,7 +101,6 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       </div></div><button type="button" class="buddy-jump" data-buddy="latest-message" aria-label="Jump to latest message" ${chat.follow ? "hidden" : ""}>↓ Latest message</button></div>
       <div class="buddy-composer-shell">
         <form novalidate id="buddy-compose" class="buddy-compose"><label><span class="sr-only">Message Buddy</span><textarea name="message" rows="1" maxlength="${diary ? 6000 : 2000}" required placeholder="${diary ? "Write about your day or your hopes…" : "Message Buddy…"}" ${chat.loading || !chat.data ? "readonly" : ""}>${escape(chat.draft)}</textarea></label><button class="primary buddy-send ${diary ? "is-diary" : ""}" type="submit" aria-busy="${chat.busy}" ${submitDisabled() ? "disabled" : ""}>${diary ? "Save entry" : "Send"}</button></form>
-        ${usageView(c)}
       </div>
     </div>`;
   }
@@ -116,13 +116,21 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const pending = chat.reviews.filter(p => p.status === "pending").length;
     const conversation = chat.view === "chat" || chat.view === "diary";
     container.innerHTML = `<section class="buddy-workspace" aria-label="AI Buddy chat">
-      <div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["review", "Recommendations"], ["archive", "Archive"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}${view === "review" && pending ? `<span class="buddy-count">${pending}</span>` : ""}</button>`).join("")}</div>${conversation ? `<button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button>` : ""}</div>
+      <div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["review", "Recommendations"], ["archive", "Archive"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}${view === "review" && pending ? `<span class="buddy-count">${pending}</span>` : ""}</button>`).join("")}</div>${conversation ? `<div class="buddy-toolbar-actions"><button type="button" class="buddy-usage-button" data-buddy="usage" aria-label="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" title="AI usage" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V13M12 19V5M19 19V9" /></svg><span>Usage</span></button><button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button></div>` : ""}</div>
       ${chat.view === "history" ? historyView() : chat.view === "archive" ? archiveView() : chat.view === "review" ? reviewView() : conversationView()}
       ${!conversation && chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}${!conversation && chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}
+      ${conversation ? usageView(current()) : ""}
     </section>`;
     const host = container.querySelector<HTMLElement>(".buddy-workspace")!;
-    const usagePanel = host.querySelector<HTMLDetailsElement>(".buddy-usage");
-    usagePanel?.addEventListener("toggle", () => { if (usagePanel.isConnected) chat.usageOpen = usagePanel.open; });
+    const usageDialog = host.querySelector<HTMLDialogElement>(".buddy-usage");
+    if (usageDialog) {
+      keepDialogFocus(usageDialog);
+      usageDialog.addEventListener("close", () => host.querySelector<HTMLButtonElement>('[data-buddy="usage"]')?.focus({ preventScroll: true }));
+      usageDialog.addEventListener("click", event => {
+        const bounds = usageDialog.getBoundingClientRect();
+        if (event.target === usageDialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) usageDialog.close();
+      });
+    }
     const composer = host.querySelector<HTMLTextAreaElement>('#buddy-compose textarea');
     if (composer) {
       composer.addEventListener("compositionstart", () => { composer.dataset.composing = "true"; });
@@ -175,6 +183,8 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
       if (!button || (chat.busy && !["latest-message", "show-reply"].includes(button.dataset.buddy || ""))) return;
       try {
+        if (button.dataset.buddy === "usage") { usageDialog?.showModal(); return; }
+        if (button.dataset.buddy === "close-usage") { usageDialog?.close(); return; }
         if (button.dataset.buddyView) {
           const next = button.dataset.buddyView as View;
           if ((next === "chat" || next === "diary") && current()?.mode !== next) {
