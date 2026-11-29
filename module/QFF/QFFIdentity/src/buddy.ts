@@ -2,23 +2,28 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { buddyFeedbackLabels, type BuddyFeedback } from "../../IdentityRepository/src/contracts.ts";
 import { api, ApiError } from "./api.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
 import { clearFieldError, validateForm } from "./forms.ts";
-import type { BuddyAvailability, BuddyCategory, BuddyConversation, BuddyMemorySnapshot, BuddyReply, BuddyTurn, DiaryFocus, SavedBuddyProposal } from "../../IdentityRepository/src/contracts.ts";
+import type { ContactField, BuddyAvailability, BuddyCategory, BuddyConversation, BuddyMemorySnapshot, BuddyReply, BuddyTurn, DiaryFocus, SavedBuddyProposal } from "../../IdentityRepository/src/contracts.ts";
 
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const categories: Record<BuddyCategory, string> = { like: "Like", dislike: "Dislike", want: "Want", goal: "Goal or ambition", value: "Value", boundary: "Boundary" };
-type View = "chat" | "diary" | "review" | "archive" | "history";
+const archiveCategories = { ...categories, contact: "Contact information" };
+const proposalTitle = (p: SavedBuddyProposal) => p.proposal_type === "contact_create" ? `Add ${p.contact_create.name} to Contacts` : p.proposal_type === "contact_update" ? `${p.contact_update.field} for ${p.target_name}` : p.preference.keyword;
+const proposalDescription = (p: SavedBuddyProposal) => p.proposal_type === "contact_create" ? Object.entries(p.contact_create).map(([key, value]) => `${key}: ${value}`).join(" · ") : p.proposal_type === "contact_update" ? `${p.contact_update.previous ?? "Not recorded"} → ${p.contact_update.value ?? "Remove this information"}` : p.preference.definition;
+const proposalScopes = (p: SavedBuddyProposal) => p.category === "contact" ? "Contact information" : p.preference.personas.map(a => a.persona || "Identity-wide").join(", ") || "Identity-wide";
+type View = "chat" | "diary" | "review" | "history";
 type Review = SavedBuddyProposal & { error?: string; stale?: boolean; acknowledged?: boolean };
 type Reveal = { request_id: string; parts: string[]; shown: number; started: number; duration: number };
-type Session = { afterComposition?: () => void; reveal?: Reveal; frame?: number; resize?: ResizeObserver; follow: boolean; scrollTop: number; sentAt?: string; data?: BuddyMemorySnapshot; reviews: Review[]; view: View; selected?: string; draft: string; archiveSearch: string; archiveCategory: "all" | BuddyCategory; request?: { request_id: string; message: string; conversation_id?: string }; date: string; focus: DiaryFocus; busy: boolean; loading: boolean; error: string; notice: string; availability?: BuddyAvailability };
+type Session = { afterComposition?: () => void; reveal?: Reveal; frame?: number; resize?: ResizeObserver; follow: boolean; scrollTop: number; sentAt?: string; data?: BuddyMemorySnapshot; reviews: Review[]; view: View; selected?: string; draft: string; archiveSearch: string; archiveCategory: "all" | BuddyCategory | "contact"; request?: { request_id: string; message: string; conversation_id?: string; feedback?: BuddyFeedback }; date: string; focus: DiaryFocus; busy: boolean; loading: boolean; error: string; notice: string; availability?: BuddyAvailability };
 const sessions = new Map<string, Session>();
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-AU", { year: "numeric", month: "short", day: "numeric" });
 export function clearBuddyProfile(id: string) { sessions.delete(id); }
 
-export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>) {
+export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>, page: "buddy" | "archive" = "buddy") {
   let session = sessions.get(id);
   if (!session) {
     session = { follow: true, scrollTop: 0, reviews: [], view: "chat", draft: "", archiveSearch: "", archiveCategory: "all", date: today(), focus: "today", busy: false, loading: false, error: "", notice: "" };
@@ -27,7 +32,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
   const chat = session;
   container.dataset.buddyProfile = id;
   const path = `/profiles/${encodeURIComponent(id)}/buddy`;
-  const visible = () => container.dataset.view === "buddy" && container.dataset.buddyProfile === id;
+  const visible = () => container.dataset.view === page && container.dataset.buddyProfile === id;
   const current = () => chat.data?.memory.conversations.find(c => c.conversation_id === chat.selected);
   const conversations = () => [...(chat.data?.memory.conversations ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
@@ -44,7 +49,10 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     if (savedRequest) { chat.selected = savedRequest.conversation_id; chat.request = undefined; }
     chat.reviews = data.memory.proposals.map(p => {
       const old = chat.reviews.find(old => old.proposal_id === p.proposal_id);
-      return p.status === "pending" && old ? { ...p, preference: old.preference, category: old.category, acknowledged: old.acknowledged, error: old.error, stale: old.stale } : { ...p };
+      if (p.status !== "pending" || !old) return { ...p };
+      if (p.proposal_type === "contact_create") return { ...p, contact_create: old.proposal_type === "contact_create" ? old.contact_create : p.contact_create, error: old.error, stale: old.stale };
+      if (p.proposal_type === "contact_update") return { ...p, contact_update: old.proposal_type === "contact_update" ? { ...p.contact_update, value: old.contact_update.value } : p.contact_update, error: old.error, stale: old.stale };
+      return old.category !== "contact" ? { ...p, preference: old.preference, category: old.category, acknowledged: old.acknowledged, error: old.error, stale: old.stale } : { ...p };
     });
     if (selectLatest && !chat.selected) selectConversation(conversations()[0]);
   }
@@ -57,9 +65,9 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
   function turnView(t: BuddyTurn, pending = false) {
     const waiting = chat.busy && chat.request?.request_id === t.request_id;
     const reveal = chat.reveal?.request_id === t.request_id ? chat.reveal : undefined;
-    return `<article class="buddy-message user ${pending ? "is-new" : ""}" aria-label="Your message"><p>${escape(t.content)}</p></article>
-      <article class="buddy-message assistant"><span class="buddy-avatar" aria-hidden="true">B</span><div class="buddy-response"><strong>Buddy</strong>
-      ${waiting ? '<div class="buddy-thinking" role="status"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Buddy is replying…</span></div>' : t.reply ? `<p class="buddy-reply">${reveal ? `<span data-buddy-reveal="${t.request_id}" aria-hidden="true">${escape(reveal.parts.slice(0, reveal.shown).join(""))}</span><span class="sr-only">${escape(t.reply)}</span>` : escape(t.reply)}</p>${reveal ? '<button type="button" class="text-button buddy-show-reply" data-buddy="show-reply">Show full reply</button>' : ""}` : `<div class="buddy-turn-status"><p>${escape(pending ? "Delivery not confirmed. Your message is kept here for retry." : t.error || "This entry is saved. Buddy may still be responding.")}</p><button type="button" data-retry="${t.request_id}" ${chat.busy || chat.loading || (!chat.availability?.available && chat.view !== "diary") ? "disabled" : ""}>Try Buddy again</button></div>`}</div></article>`;
+    return `<article class="buddy-message user ${pending ? "is-new" : ""}" aria-label="${t.feedback ? "Your feedback" : "Your message"}">${t.feedback ? '<small>Feedback for this conversation</small>' : ""}<p>${escape(t.content)}</p></article>
+      <article class="buddy-message assistant"><span class="buddy-avatar" aria-hidden="true">B</span><div class="buddy-response"><strong>${t.feedback ? "Buddy · Revised answer" : "Buddy"}</strong>
+      ${waiting ? '<div class="buddy-thinking" role="status"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Buddy is replying…</span></div>' : t.reply ? `<p class="buddy-reply">${reveal ? `<span data-buddy-reveal="${t.request_id}" aria-hidden="true">${escape(reveal.parts.slice(0, reveal.shown).join(""))}</span><span class="sr-only">${escape(t.reply)}</span>` : escape(t.reply)}</p>${reveal ? '<button type="button" class="text-button buddy-show-reply" data-buddy="show-reply">Show full reply</button>' : ""}<div class="buddy-reply-feedback" role="group" aria-label="Improve this reply">${Object.entries(buddyFeedbackLabels).map(([kind, label]) => `<button type="button" data-feedback="${kind}" data-feedback-target="${t.request_id}" title="Rewrite this answer and apply feedback in this conversation" ${chat.busy || chat.loading || chat.request || !chat.availability?.available ? "disabled" : ""}>${label}</button>`).join("")}</div>` : `<div class="buddy-turn-status"><p>${escape(pending ? "Delivery not confirmed. Your message is kept here for retry." : t.error || "This entry is saved. Buddy may still be responding.")}</p><button type="button" data-retry="${t.request_id}" ${chat.busy || chat.loading || (!chat.availability?.available && chat.view !== "diary") ? "disabled" : ""}>Try Buddy again</button></div>`}</div></article>`;
   }
 
   function usageView(c?: BuddyConversation) {
@@ -77,9 +85,8 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
           <dl class="buddy-usage-metrics"><div><dt>Input tokens</dt><dd>${number(tokens?.input_tokens)}</dd></div><div><dt>Output tokens</dt><dd>${number(tokens?.output_tokens)}</dd></div><div><dt>Total tokens</dt><dd>${number(tokens?.total_tokens)}</dd></div></dl>
           ${tokens?.cached_input_tokens !== undefined || tokens?.reasoning_tokens !== undefined ? `<p>Included details: ${tokens.cached_input_tokens !== undefined ? `${number(tokens.cached_input_tokens)} cached input tokens` : ""}${tokens.cached_input_tokens !== undefined && tokens.reasoning_tokens !== undefined ? " · " : ""}${tokens.reasoning_tokens !== undefined ? `${number(tokens.reasoning_tokens)} reasoning tokens` : ""}. These are not added to the total again.</p>` : ""}
           <p><strong>Model context:</strong> ${tokens?.context_window_tokens && tokens.input_tokens !== undefined ? `${number(tokens.input_tokens)} / ${number(tokens.context_window_tokens)} input tokens (${(tokens.input_tokens / tokens.context_window_tokens * 100).toFixed(1)}% of the configured window). Output also needs room in this window.` : "Window limit not configured; percentage unavailable."}</p>
-          <label class="buddy-context-label">App context budget <span>${number(latest.context.characters)} / ${number(latest.context.character_limit)} characters</span><progress aria-label="App context budget in characters" value="${latest.context.characters}" max="${latest.context.character_limit}"></progress></label>
-          <p>This character budget includes instructions and serialized context; it is not the model’s token limit.</p>
-          <p>Included: ${latest.context.messages} messages · ${latest.context.memories} older memories · ${latest.context.preferences} preferences · ${latest.context.decisions} recommendation decisions.</p>
+          ${latest.context.character_limit ? `<label class="buddy-context-label">App context budget <span>${number(latest.context.characters)} / ${number(latest.context.character_limit)} characters</span><progress aria-label="App context budget in characters" value="${latest.context.characters}" max="${latest.context.character_limit}"></progress></label><p>This older request used an app character budget, not a token limit.</p>` : `<p><strong>Context sent:</strong> ${number(latest.context.characters)} characters. All saved personal information, conversations and contacts were included without app truncation.</p><p>Loaded ${escape(latest.context.loaded_at ? new Date(latest.context.loaded_at).toLocaleString("en-AU") : "for this request")} · Context v${latest.context.version || 2}</p>`}
+          <p>Included: ${latest.context.messages} current conversation messages · ${latest.context.memories} saved memory messages · ${latest.context.preferences} active preferences (including boundaries) · ${latest.context.decisions} recommendation decisions · ${latest.context.contacts || 0} contacts.</p>
           <p><strong>Recorded conversation total: ${reported.length ? `${number(total)} tokens` : "Not reported"}</strong><br>Usage reported for ${reported.length} of ${attempts.length} recorded attempts${untracked ? `; ${untracked} older or unmeasured messages` : ""}. Retries count separately. This is not an account billing total.</p>
           <ol class="buddy-usage-history" aria-label="Usage by request">${[...attempts].reverse().map(a => `<li><strong>Message ${a.message} · Attempt ${a.attempt}</strong><span>${escape(a.usage.tokens?.model || "Model not reported")}</span><span>Input ${number(a.usage.tokens?.input_tokens)} · Output ${number(a.usage.tokens?.output_tokens)} · Total ${number(a.usage.tokens?.total_tokens)}</span></li>`).join("")}</ol>`
           : `<p>No usage recorded for this conversation. New AI requests will show token usage when the provider reports it. Older messages and entries saved without AI have no usage record.</p>`}
@@ -89,7 +96,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
   function conversationView() {
     const c = current(), diary = chat.view === "diary";
     const pending = chat.request && !c?.turns.some(t => t.request_id === chat.request!.request_id)
-      ? { request_id: chat.request.request_id, content: chat.request.message, created_at: chat.sentAt!, status: "processing" as const } : undefined;
+      ? { request_id: chat.request.request_id, content: chat.request.message, feedback: chat.request.feedback, created_at: chat.sentAt!, status: "processing" as const } : undefined;
     const empty = !c?.turns.length && !pending;
     const locked = chat.busy || chat.loading || !chat.data;
     return `<div class="buddy-conversation ${empty ? "is-empty" : ""}">
@@ -114,10 +121,10 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const keepFocus = previous === document.activeElement;
     const selection = keepFocus && previous ? [previous.selectionStart, previous.selectionEnd] : undefined;
     const pending = chat.reviews.filter(p => p.status === "pending").length;
-    const conversation = chat.view === "chat" || chat.view === "diary";
-    container.innerHTML = `<section class="buddy-workspace" aria-label="AI Buddy chat">
-      <div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["review", "Recommendations"], ["archive", "Archive"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}${view === "review" && pending ? `<span class="buddy-count">${pending}</span>` : ""}</button>`).join("")}</div>${conversation ? `<div class="buddy-toolbar-actions"><button type="button" class="buddy-usage-button" data-buddy="usage" aria-label="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" title="AI usage" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V13M12 19V5M19 19V9" /></svg><span>Usage</span></button><button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button></div>` : ""}</div>
-      ${chat.view === "history" ? historyView() : chat.view === "archive" ? archiveView() : chat.view === "review" ? reviewView() : conversationView()}
+    const conversation = page === "buddy" && (chat.view === "chat" || chat.view === "diary");
+    container.innerHTML = `<section class="buddy-workspace" aria-label="${page === "archive" ? "Recommendation archive" : "AI Buddy chat"}">
+      ${page === "archive" ? '<div class="buddy-review-heading"><p>Archived recommendations are kept here. Restore one to review it again.</p><button data-buddy="refresh">Refresh</button></div>' : `<div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["review", "Recommendations"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}${view === "review" && pending ? `<span class="buddy-count">${pending}</span>` : ""}</button>`).join("")}</div>${conversation ? `<div class="buddy-toolbar-actions"><button type="button" class="buddy-usage-button" data-buddy="usage" aria-label="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" title="AI usage" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V13M12 19V5M19 19V9" /></svg><span>Usage</span></button><button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button></div>` : ""}</div>`}
+      ${page === "archive" ? archiveView() : chat.view === "history" ? historyView() : chat.view === "review" ? reviewView() : conversationView()}
       ${!conversation && chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}${!conversation && chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}
       ${conversation ? usageView(current()) : ""}
     </section>`;
@@ -168,6 +175,18 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       const form = input.closest<HTMLFormElement>("[data-proposal]");
       const p = chat.reviews.find(p => p.proposal_id === form?.dataset.proposal);
       if (!p) return;
+      if (p.proposal_type === "contact_create") {
+        const field = input.name.replace("contact-create-", "") as ContactField;
+        if (["name", "age", "gender", "location", "occupation", "summary"].includes(field)) {
+          if (field === "age") { if (input.value === "") delete p.contact_create.age; else p.contact_create.age = Number(input.value); }
+          else p.contact_create[field] = input.value;
+        }
+        return;
+      }
+      if (p.proposal_type === "contact_update") {
+        if (input.name === "contact-value") p.contact_update.value = input.value === "" ? null : p.contact_update.field === "age" ? Number(input.value) : input.value;
+        return;
+      }
       if (input.name === "keyword" || input.name === "definition") p.preference[input.name] = input.value;
       if (input.name === "category") {
         p.category = input.value as BuddyCategory;
@@ -201,10 +220,16 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
           messages.scrollTop = messages.scrollHeight;
           button.hidden = true; return;
         }
+        if (button.dataset.feedback && button.dataset.feedbackTarget) {
+          if (chat.request || chat.loading || !chat.availability?.available) return;
+          const kind = button.dataset.feedback as BuddyFeedback["kind"];
+          await send(buddyFeedbackLabels[kind], undefined, { kind, target_request_id: button.dataset.feedbackTarget });
+          return;
+        }
         if (button.dataset.retry) {
           const t = current()?.turns.find(t => t.request_id === button.dataset.retry);
-          if (t) await send(t.content, t.request_id);
-          else if (chat.request?.request_id === button.dataset.retry) await send(chat.request.message, chat.request.request_id);
+          if (t) await send(t.content, t.request_id, t.feedback);
+          else if (chat.request?.request_id === button.dataset.retry) await send(chat.request.message, chat.request.request_id, chat.request.feedback);
           return;
         }
         if (button.dataset.deleteConversation) {
@@ -225,6 +250,16 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
         if (button.dataset.buddy === "reload" || button.dataset.buddy === "refresh") { await reload(); chat.error = ""; draw(); return; }
         if (button.dataset.buddy === "reconnect") { await connect(); return; }
         if (button.dataset.buddy === "clear-archive-filters") { chat.archiveSearch = ""; chat.archiveCategory = "all"; draw(); container.querySelector<HTMLInputElement>('[name="archive-search"]')?.focus(); return; }
+        if (button.dataset.restore) {
+          chat.busy = true; chat.error = ""; draw();
+          try {
+            await api(`${path}/proposals/${encodeURIComponent(button.dataset.restore)}/restore`, "POST");
+            await reload();
+            chat.notice = "Restored to AI Buddy → Recommendations for review. Nothing has been approved.";
+            await onSaved();
+          } finally { chat.busy = false; draw(); }
+          return;
+        }
         const p = chat.reviews.find(p => p.proposal_id === button.closest<HTMLFormElement>("[data-proposal]")?.dataset.proposal);
         if (!p) return;
         if (button.dataset.buddy === "archive" || button.dataset.buddy === "latest") {
@@ -235,10 +270,19 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
               chat.notice = "Recommendation archived. Your preferences are unchanged.";
             } else {
               const updated = await api<SavedBuddyProposal>(`${path}/proposals/${p.proposal_id}/review`, "POST");
-              const { keyword, definition } = p.preference;
-              const category = p.category;
-              Object.assign(p, updated, { category, stale: false, acknowledged: false });
-              Object.assign(p.preference, { keyword, definition });
+              if (p.proposal_type === "contact_create") {
+                const identity = p.contact_create;
+                Object.assign(p, updated, { stale: false, contact_create: identity });
+              } else if (p.proposal_type === "contact_update") {
+                const value = p.contact_update.value;
+                Object.assign(p, updated, { stale: false });
+                p.contact_update.value = value;
+              } else {
+                const { keyword, definition } = p.preference;
+                const category = p.category;
+                Object.assign(p, updated, { category, stale: false, acknowledged: false });
+                Object.assign(p.preference, { keyword, definition });
+              }
               chat.notice = "Latest profile loaded. Review the comparison and your wording before approving.";
             }
             await reload(); await onSaved();
@@ -257,8 +301,10 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       if (!p || p.status !== "pending" || p.stale) return;
       chat.busy = true; p.error = ""; draw();
       try {
-        await api(`${path}/approvals`, "POST", { proposal_id: p.proposal_id, revision: p.revision, confirmed: true, category: p.category, preference: p.preference, acknowledge_similar: p.acknowledged === true });
-        p.status = "approved"; chat.notice = `Saved “${p.preference.keyword}” to your preferences.`;
+        await api(`${path}/approvals`, "POST", { proposal_id: p.proposal_id, revision: p.revision, confirmed: true, ...(p.proposal_type === "contact_create" ? { contact_create: p.contact_create } : p.proposal_type === "contact_update" ? { contact_value: p.contact_update.value } : { category: p.category, preference: p.preference, acknowledge_similar: p.acknowledged === true }) });
+        p.status = "approved";
+        if (p.proposal_type === "contact_create") p.target_name = p.contact_create.name;
+        chat.notice = `Saved “${proposalTitle(p)}” to ${p.target_contact_id ? `${p.target_name || p.target_contact_id} in Contacts` : "your preferences"}.`;
         await reload(); await onSaved();
       } catch (error) { p.error = (error as Error).message; p.stale = error instanceof ApiError && error.status === 412; }
       finally { chat.busy = false; draw(); }
@@ -314,13 +360,13 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     chat.frame = requestAnimationFrame(tick);
   }
 
-  async function send(content: string, retryId?: string) {
+  async function send(content: string, retryId?: string, feedback?: BuddyFeedback) {
     chat.busy = true; chat.error = ""; chat.notice = ""; chat.reveal = undefined; chat.follow = true;
     const c = current();
-    const requestId = retryId || (chat.request?.message === content && chat.request.conversation_id === c?.conversation_id ? chat.request.request_id : crypto.randomUUID());
-    chat.request = { request_id: requestId, message: content, conversation_id: c?.conversation_id };
+    const requestId = retryId || (chat.request?.message === content && JSON.stringify(chat.request.feedback) === JSON.stringify(feedback) && chat.request.conversation_id === c?.conversation_id ? chat.request.request_id : crypto.randomUUID());
+    chat.request = { request_id: requestId, message: content, conversation_id: c?.conversation_id, ...(feedback ? { feedback } : {}) };
     chat.sentAt = new Date().toISOString();
-    if (!retryId) chat.draft = "";
+    if (!retryId && !feedback) chat.draft = "";
     draw(true);
     try {
       const mode = c?.mode || (chat.view === "diary" ? "diary" : "chat");
@@ -347,10 +393,22 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
   }
 
   function proposalCard(p: Review) {
+    if (p.proposal_type === "contact_create") {
+      return `<form novalidate class="buddy-proposal" data-proposal="${p.proposal_id}"><span class="buddy-proposal-type">New contact</span><h3>${escape(proposalTitle(p))}</h3><blockquote>${escape(p.evidence)}</blockquote><p>${escape(p.reason)}</p>
+        ${(["name", "age", "gender", "location", "occupation", "summary"] as const).filter(field => field === "name" || p.contact_create[field] !== undefined).map(field => `<label>${field === "summary" ? "Notes" : field[0].toUpperCase() + field.slice(1)}${field === "summary" ? `<textarea name="contact-create-summary" rows="3" maxlength="4000" ${chat.busy ? "disabled" : ""}>${escape(p.contact_create.summary)}</textarea>` : `<input name="contact-create-${field}" value="${escape(p.contact_create[field])}" ${field === "age" ? 'type="number" min="0" max="150" step="1"' : 'maxlength="200"'} ${field === "name" ? "required" : ""} ${chat.busy ? "disabled" : ""} />`}</label>`).join("")}
+        <p>Save this person to your Contacts? Only the information you approve will be saved in your profile.</p>
+        ${p.error ? `<p class="buddy-error" role="alert">${escape(p.error)}</p>` : ""}<div class="buddy-proposal-actions"><button type="button" data-buddy="latest" ${chat.busy ? "disabled" : ""}>Review latest</button><button type="button" data-buddy="archive" ${chat.busy ? "disabled" : ""}>Archive</button><button type="submit" class="primary" ${chat.busy || p.stale ? "disabled" : ""}>Approve & save</button></div></form>`;
+    }
+    if (p.proposal_type === "contact_update") {
+      const update = p.contact_update;
+      return `<form novalidate class="buddy-proposal" data-proposal="${p.proposal_id}"><span class="buddy-proposal-type">Contact information update</span><h3>${escape(proposalTitle(p))}</h3><blockquote>${escape(p.evidence)}</blockquote><p>${escape(p.reason)}</p><p>Current ${escape(update.field)}: ${escape(update.previous ?? "Not recorded")}</p>
+        <label>New ${escape(update.field)}<input name="contact-value" value="${escape(update.value)}" ${update.field === "age" ? 'type="number" min="0" max="150" step="1"' : `maxlength="${update.field === "summary" ? 4000 : 200}"`} ${update.field === "name" ? "required" : ""} ${chat.busy ? "disabled" : ""} /></label><p>Clearing the value removes this field. Only your saved contact is updated.</p>
+        ${p.error ? `<p class="buddy-error" role="alert">${escape(p.error)}</p>` : ""}<div class="buddy-proposal-actions"><button type="button" data-buddy="latest" ${chat.busy ? "disabled" : ""}>Review latest</button><button type="button" data-buddy="archive" ${chat.busy ? "disabled" : ""}>Archive</button><button type="submit" class="primary" ${chat.busy || p.stale ? "disabled" : ""}>Approve & save</button></div></form>`;
+    }
     const scopes = p.preference.personas.map(a => `${a.persona || "Identity-wide"} · ${a.affinity < 0 ? "Against" : a.affinity > 0 ? "For" : "Neutral"}`).join(", ");
     const origin = chat.data?.memory.conversations.find(c => c.conversation_id === p.conversation_id);
     return `<form novalidate class="buddy-proposal" data-proposal="${p.proposal_id}"><span class="buddy-proposal-type">${p.source ? "Suggested improvement" : "Suggested addition"}${origin?.mode === "diary" ? ` · Diary ${escape(dateLabel(origin.diary_date!))}` : ""}</span>
-      <blockquote>${escape(p.evidence)}</blockquote><p>${escape(p.reason)}</p>
+      <p class="buddy-scope"><strong>${p.target_contact_id ? `Contact: ${escape(p.target_name || p.target_contact_id)}` : "Your identity"}</strong></p><blockquote>${escape(p.evidence)}</blockquote><p>${escape(p.reason)}</p>
       ${p.source ? `<div class="buddy-original"><strong>Current: ${escape(p.source.keyword)}</strong><p>${escape(p.source.definition)}</p><small>Saving creates a new version and keeps the original wording in your record.</small></div>` : ""}
       <label>Title<input name="keyword" maxlength="120" required value="${escape(p.preference.keyword)}" ${chat.busy ? "disabled" : ""} /></label>
       <label>Description<textarea name="definition" rows="3" maxlength="4000" required ${chat.busy ? "disabled" : ""}>${escape(p.preference.definition)}</textarea></label>
@@ -367,15 +425,15 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     if (!archived.length) return '<div class="buddy-archive"><div class="buddy-empty"><h2>No archived recommendations</h2><p>Recommendations you archive will remain available here.</p></div></div>';
     const query = chat.archiveSearch.trim().toLocaleLowerCase();
     const filtered = archived.filter(p => {
-      const scopes = p.preference.personas.map(a => a.persona || "Identity-wide").join(" ");
+      const scopes = proposalScopes(p);
       return (chat.archiveCategory === "all" || p.category === chat.archiveCategory)
-        && (!query || `${p.preference.keyword} ${p.preference.definition} ${p.evidence} ${p.reason} ${categories[p.category]} ${scopes}`.toLocaleLowerCase().includes(query));
+        && (!query || `${proposalTitle(p)} ${proposalDescription(p)} ${p.evidence} ${p.reason} ${archiveCategories[p.category]} ${scopes} ${p.target_name || ""} ${p.target_contact_id || id}`.toLocaleLowerCase().includes(query));
     });
     const filteredEmpty = !filtered.length;
-    return `<div class="buddy-archive-view"><div class="buddy-archive-filters"><label><span>Search archive</span><input name="archive-search" type="search" value="${escape(chat.archiveSearch)}" placeholder="Search recommendations" /></label><label><span>Category</span><select name="archive-category">${[["all", "All categories"], ...Object.entries(categories)].map(([value, label]) => `<option value="${value}" ${chat.archiveCategory === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>${chat.archiveSearch || chat.archiveCategory !== "all" ? '<button type="button" class="text-button" data-buddy="clear-archive-filters">Clear filters</button>' : ""}</div>${filteredEmpty ? '<div class="buddy-archive buddy-empty"><h2>No matching recommendations</h2><p>Try a different search or category.</p></div>' : `<div class="buddy-archive" role="region" aria-label="Archived recommendations" tabindex="0"><table class="buddy-archive-table"><caption class="sr-only">Archived preference recommendations</caption><thead><tr><th scope="col">Recommendation</th><th scope="col">Category</th><th scope="col">Context</th><th scope="col">Evidence</th><th scope="col">Archived</th></tr></thead><tbody>${filtered.map(p => {
-      const scopes = p.preference.personas.map(a => a.persona || "Identity-wide").join(", ") || "Identity-wide";
+    return `<div class="buddy-archive-view"><div class="buddy-archive-filters"><label><span>Search archive</span><input name="archive-search" type="search" value="${escape(chat.archiveSearch)}" placeholder="Search recommendations" /></label><label><span>Category</span><select name="archive-category" aria-label="Category">${[["all", "All categories"], ...Object.entries(archiveCategories)].map(([value, label]) => `<option value="${value}" ${chat.archiveCategory === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>${chat.archiveSearch || chat.archiveCategory !== "all" ? '<button type="button" class="text-button" data-buddy="clear-archive-filters">Clear filters</button>' : ""}</div>${filteredEmpty ? '<div class="buddy-archive buddy-empty"><h2>No matching recommendations</h2><p>Try a different search or category.</p></div>' : `<div class="buddy-archive" role="region" aria-label="Archived recommendations" tabindex="0"><table class="buddy-archive-table"><caption class="sr-only">Archived preference recommendations</caption><thead><tr><th scope="col">Recommendation</th><th scope="col">Related to</th><th scope="col">Category</th><th scope="col">Dates</th><th scope="col">Status / actions</th></tr></thead><tbody>${filtered.map(p => {
+      const scopes = proposalScopes(p);
       const archivedAt = p.archived_at || p.created_at;
-      return `<tr><td data-label="Recommendation"><strong>${escape(p.preference.keyword)}</strong><span>${escape(p.preference.definition)}</span></td><td data-label="Category">${escape(categories[p.category])}</td><td data-label="Context">${escape(scopes)}</td><td data-label="Evidence"><span>${escape(p.evidence)}</span></td><td data-label="Archived"><time datetime="${escape(archivedAt)}">${escape(new Date(archivedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" }))}</time></td></tr>`;
+      return `<tr><td data-label="Recommendation"><strong>${escape(proposalTitle(p))}</strong><span>${escape(proposalDescription(p))}</span><details><summary>Evidence & history</summary><p>${escape(p.evidence)}</p><p>${escape(p.reason)}</p><p>Context: ${escape(scopes)}</p>${(p.history || [{ action: "archived", at: archivedAt }]).map(h => `<p>${escape(h.action)} · ${escape(new Date(h.at).toLocaleString("en-AU"))}</p>`).join("")}</details></td><td data-label="Related to">${p.target_contact_id ? `Contact: ${escape(p.target_name || p.target_contact_id)}` : `Your identity (${escape(id)})`}</td><td data-label="Category">${escape(archiveCategories[p.category])}</td><td data-label="Dates"><span>Created <time datetime="${escape(p.created_at)}">${escape(new Date(p.created_at).toLocaleDateString("en-AU"))}</time></span><span>Archived <time datetime="${escape(archivedAt)}">${escape(new Date(archivedAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" }))}</time></span></td><td data-label="Status / actions"><span>Archived</span><button type="button" data-restore="${escape(p.proposal_id)}" aria-label="Restore ${escape(proposalTitle(p))}" ${chat.busy ? "disabled" : ""}>Restore</button></td></tr>`;
     }).join("")}</tbody></table></div>`}</div>`;
   }
 

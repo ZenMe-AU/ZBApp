@@ -345,8 +345,9 @@ dialog>.text-button { margin-top: 15px; }
   .buddy-archive-table, .buddy-archive-table tbody, .buddy-archive-table tr, .buddy-archive-table td { display: block; width: 100%; }
   .buddy-archive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
   .buddy-archive-table tr { margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; background: white; }
-  .buddy-archive-table td { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  .buddy-archive-table td::before { content: attr(data-label); color: var(--muted); font-size: 10px; font-weight: 650; }
+  .buddy-archive-table td { display: grid; grid-template-columns: 100px minmax(0,1fr); gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .buddy-archive-table td>* { grid-column: 2; }
+  .buddy-archive-table td::before { grid-column: 1; grid-row: 1; content: attr(data-label); color: var(--muted); font-size: 10px; font-weight: 650; }
   main { padding: 12px; } #content { gap: 12px; } h1 { font-size: 21px; }
   .header-page { gap: 6px 8px; } .header-page h1 { font-size: 20px; } .heading-actions { gap: 6px; } .heading-actions button { font-size: 12px; padding: 7px 10px; }
   .filter-tabs { column-gap: 15px; } .filter-tabs button { min-height: 40px; }
@@ -385,3 +386,48 @@ dialog>.text-button { margin-top: 15px; }
   .buddy-conversation.is-empty .buddy-thread { padding: 8px 0; }
   .buddy-composer-shell { padding-top: 6px; padding-bottom: 8px; }
 }
+
+.contacts-workspace { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.contacts-workspace>.buddy-review-heading p, #content[data-view=archive] .buddy-review-heading p { margin: 0; color: var(--muted); }
+.contacts-layout { display: grid; grid-template-columns: minmax(180px,.35fr) minmax(0,1fr); gap: 20px; min-height: 0; flex: 1; }
+.contacts-list, .contact-editor { overflow-y: auto; min-height: 0; padding: 3px; }
+.contacts-list { display: flex; flex-direction: column; gap: 8px; }
+.contacts-list button { text-align: left; flex-direction: column; align-items: start; flex-shrink: 0; }
+.contacts-list button[aria-pressed=true] { background: #dceee6; border-color: var(--accent); }
+.contacts-list button span { font-size: 12px; color: var(--muted); }
+.contact-editor { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+.contact-editor fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.contact-editor legend { font-size: 20px; font-weight: 650; margin-bottom: 16px; }
+.contact-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.contact-summary { grid-column: 1 / -1; }
+.contact-detail { display: grid; grid-template-columns: minmax(0,.7fr) minmax(0,1fr) auto; align-items: start; gap: 8px; margin-bottom: 12px; }
+.contact-detail>button { margin-top: 22px; }
+.contact-details, .contact-preferences { margin: 20px 0; }
+.contact-preferences article { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.buddy-archive-table th:first-child { width: 34%; }
+.buddy-archive-table th:nth-child(2) { width: 15%; }
+.buddy-archive-table th:nth-child(3) { width: 13%; }
+.buddy-archive-table th:nth-child(4) { width: 23%; }
+.buddy-archive-table th:last-child { width: 15%; }
+.buddy-archive-table details { margin-top: 10px; }
+.buddy-archive-table summary { cursor: pointer; color: var(--muted); }
+.buddy-archive-table td button { margin-top: 8px; }
+@media (max-width: 900px) {
+  .sidebar { min-width: 0; }
+  .sidebar nav { overflow-x: auto; }
+  .sidebar nav button { flex-shrink: 0; }
+}
+@media (max-width: 600px) {
+  .sidebar nav button { min-width: 62px; }
+  .contacts-layout { grid-template-columns: 1fr; overflow-y: auto; display: block; }
+  .contacts-list { max-height: 150px; margin-bottom: 12px; }
+  .contact-editor { overflow: visible; padding: 12px; }
+  .contact-fields { grid-template-columns: 1fr; }
+  .contact-detail { grid-template-columns: minmax(0,1fr) auto; }
+  .contact-detail label:nth-child(2) { grid-column: 1; }
+  .contact-detail>button { grid-column: 2; grid-row: 1; }
+}
+
+.buddy-reply-feedback { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.buddy-reply-feedback button { min-height: 44px; padding: 7px 10px; font-size: 12px; background: transparent; }
+.buddy-message.user > small { display: block; font-size: 11px; margin-bottom: 3px; }

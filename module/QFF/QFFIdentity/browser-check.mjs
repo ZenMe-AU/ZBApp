@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
-import { startBuddyProvider, checkBuddy } from "./buddy-browser-check.mjs";
+import { startBuddyProvider, checkBuddy, checkReplyFeedback } from "./buddy-browser-check.mjs";
+import { checkContacts } from "./contacts-browser-check.mjs";
 import { checkEditorRegressions } from "./editor-browser-check.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,7 +57,7 @@ try {
   await page.getByRole("button", { name: "Create my profile" }).click();
   await page.getByText("Your profile is ready.", { exact: false }).waitFor();
   assert.equal(await page.locator(".statusbar #notice").count(), 1, "Feedback belongs in the status bar");
-  assert.equal(await page.locator("nav button svg").count(), 4, "Every navigation item has a consistent vector icon");
+  assert.equal(await page.locator("nav button svg").count(), 6, "Every navigation item has a consistent vector icon");
   for (const [menu, heading] of [["My profile", "My profile"], ["Contexts", "My contexts"], ["Preferences", "My preferences"]]) {
     await page.getByRole("button", { name: menu, exact: true }).click();
     assert.equal(await page.locator(".topbar h1").innerText(), heading, "The top bar follows the selected page");
@@ -326,8 +327,10 @@ try {
   assert.deepEqual(await readdir(temp), []);
   await page.addLocatorHandler(page.locator("#confirm-dialog[open]"), async dialog => { await dialog.locator('[value="confirm"]').click(); });
   await checkBuddy(page, backend, buddyProvider);
+  await checkContacts(page, backend, buddyProvider);
+  await checkReplyFeedback(page, backend, buddyProvider);
   assert.deepEqual(errors, []);
-  console.log("PASS: Profile CRUD, paging, gauges, responsive layout; Buddy chat → provider → reviewed approval → files, goals, duplicates, refinements, memory, failure recovery, profile isolation and unavailable state. No browser errors.");
+  console.log("PASS: Profile CRUD, paging, gauges, responsive layout; Buddy chat → provider → reviewed approval → files, goals, duplicates, refinements, memory, failure recovery, profile isolation unavailable state; Contacts CRUD, isolation, contact approval and standalone Archive restoration. Reply feedback, retry, draft preservation and conversation scope. No browser errors.");
 } finally {
   await browser?.close();
   for (const child of processes) {

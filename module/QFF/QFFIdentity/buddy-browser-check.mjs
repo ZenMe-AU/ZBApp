@@ -34,7 +34,10 @@ export async function checkBuddy(page, backend, provider) {
   const id = new URL(page.url()).searchParams.get("profile");
   const snapshot = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}`)).json());
   const memory = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}/buddy/memory`)).json());
-  const tab = view => page.locator(`[data-buddy-view="${view}"]`);
+  const tab = view => ({ click: async () => {
+    await page.locator(`nav button[data-view="${view === "archive" ? "archive" : "buddy"}"]`).click();
+    if (view !== "archive") await page.locator(`[data-buddy-view="${view}"]`).click();
+  } });
   const proposal = title => page.locator(".buddy-proposal").filter({ has: page.getByRole("textbox", { name: "Title", exact: true }).and(page.locator(`input[value="${title}"]`)) });
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).waitFor();
@@ -58,6 +61,8 @@ export async function checkBuddy(page, backend, provider) {
   });
   for (const viewport of [{ width: 1440, height: 1050 }, { width: 375, height: 812 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
+    // Let resize observers finish following the transcript before measuring modal effects.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await usageButton.focus();
     const before = await chatLayout();
     await page.keyboard.press("Enter");
@@ -180,9 +185,16 @@ export async function checkBuddy(page, backend, provider) {
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await tab("archive").click();
   await page.locator(".buddy-archive-table tbody tr").filter({ hasText: "Financial independence plan" }).waitFor();
+  await page.getByRole("button", { name: "Restore Financial independence plan", exact: true }).click();
+  await page.getByText("Restored to AI Buddy", { exact: false }).waitFor();
+  assert.equal((await memory()).memory.proposals.find(p => p.proposal_id === archived.proposal_id).status, "pending");
+  assert.equal((await snapshot()).profile.properties.preferences.length, 3, "Restore does not approve");
+  await tab("review").click();
+  await proposal("Financial independence plan").getByRole("button", { name: "Archive", exact: true }).click();
+  await page.getByText("Recommendation archived.", { exact: false }).waitFor();
   await tab("chat").click();
   await send("By independence I mean more freedom with my time", input => {
-    assert(input.decisions.some(d => d.startsWith("archived: Financial independence plan")));
+    assert(input.decisions.some(d => d.status === "archived" && d.recommendation?.keyword === "Financial independence plan"));
     return { reply: "That helps clarify your goal.", suggestions: [{ ...goal, category: "goal", evidence: "more freedom with my time", definition: "I want financial independence to have more freedom with my time.", source_preference_id: input.profile.preferences.find(p => p.keyword === "Financial independence").preference_id }] };
   });
   await page.getByText("That helps clarify your goal.", { exact: true }).waitFor();
@@ -381,4 +393,82 @@ async function checkChatExperience(page, backend, provider) {
   assert.equal(await input.inputValue(), "Preserve this draft during reload");
   assert.equal(provider.requests.length, calls, "Memory reload recovers delivery without another model call");
   assert.equal(provider.replies.length, 0);
+}
+
+export async function checkReplyFeedback(page, backend, provider) {
+  const id = "FEEDBACK_OWNER";
+  const created = await fetch(`${backend}/api/v1/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ external_id: id, identity: { name: "Feedback test" }, properties: { preferences: [] }, relations: { relations: [] } }) });
+  assert.equal(created.status, 201);
+  const origin = new URL(page.url()).origin;
+  const memory = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}/buddy/memory`)).json()).memory;
+  await page.goto(`${origin}/?profile=${id}`);
+  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message Buddy", exact: true });
+  provider.replies.push(() => ({ reply: "Try an outdoor activity.", suggestions: [] }));
+  await composer.fill("Plan a quiet afternoon without a car.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Try an outdoor activity.", { exact: true }).waitFor();
+  const initial = (await memory()).conversations[0].turns[0];
+  await composer.fill("Keep my unsent draft");
+  const composerY = (await page.locator("#buddy-compose").boundingBox()).y;
+  provider.replies.push(input => {
+    assert.equal(input.rewrite_request.original_question, "Plan a quiet afternoon without a car.");
+    assert.equal(input.rewrite_request.previous_reply, "Try an outdoor activity.");
+    assert.equal(input.rewrite_request.kind, "more_specific");
+    return { reply: "Walk to a quiet park and bring a book for a 30-minute break.", suggestions: [{ invalid: true }] };
+  });
+  await page.getByRole("button", { name: "Be more specific", exact: true }).click();
+  await page.getByText("Walk to a quiet park and bring a book for a 30-minute break.", { exact: true }).waitFor();
+  assert.equal(await composer.inputValue(), "Keep my unsent draft");
+  assert.equal((await page.locator("#buddy-compose").boundingBox()).y, composerY, "Feedback does not move the composer");
+  let saved = await memory();
+  assert.equal(saved.conversations[0].turns.length, 2);
+  assert.equal(saved.conversations[0].turns[0].reply, initial.reply);
+  assert.equal(saved.proposals.length, 0, "Rewriting never extracts recommendations");
+  for (const width of [1366, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const button = page.getByRole("button", { name: "You misunderstood", exact: true }).last();
+    await button.scrollIntoViewIfNeeded();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    const size = await button.boundingBox(); assert(size.height >= 44);
+    if (process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, `-reply-feedback-${width}.png`) });
+  }
+  await page.setViewportSize({ width: 1366, height: 844 });
+  provider.replies.push(() => ({ error: true }));
+  await page.getByRole("button", { name: "You misunderstood", exact: true }).last().click();
+  await page.getByRole("button", { name: "Try Buddy again", exact: true }).waitFor();
+  assert.equal(await composer.inputValue(), "Keep my unsent draft");
+  await page.reload();
+  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
+  provider.replies.push(input => {
+    assert.equal(input.rewrite_request.original_question, "Plan a quiet afternoon without a car.");
+    assert.equal(input.rewrite_request.kind, "misunderstood");
+    return { reply: "Let's focus on a quiet afternoon within walking distance.", suggestions: [] };
+  });
+  await page.getByRole("button", { name: "Try Buddy again", exact: true }).click();
+  await page.getByText("Let's focus on a quiet afternoon within walking distance.", { exact: true }).waitFor();
+  saved = await memory();
+  assert.equal(saved.conversations[0].turns.length, 3, "Retry reuses the failed feedback turn");
+  assert.equal(saved.conversations[0].turns[2].usage.length, 2);
+  provider.replies.push(input => {
+    assert.equal(input.rewrite_request.kind, "too_generic");
+    return { reply: "Pack water and a book, walk to a nearby quiet spot, and spend half an hour reading.", suggestions: [] };
+  });
+  await page.getByRole("button", { name: "Too generic", exact: true }).last().click();
+  await page.getByText("Pack water and a book, walk to a nearby quiet spot, and spend half an hour reading.", { exact: true }).waitFor();
+  provider.replies.push(input => {
+    assert.equal(input.conversation_feedback.length, 3); assert.equal(input.rewrite_request, undefined);
+    return { reply: "Bring water and a light snack.", suggestions: [] };
+  });
+  await composer.fill("What should I bring?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Bring water and a light snack.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  provider.replies.push(input => {
+    assert.deepEqual(input.conversation_feedback, []);
+    return { reply: "A fresh conversation.", suggestions: [] };
+  });
+  await composer.fill("Hello again");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("A fresh conversation.", { exact: true }).waitFor();
 }

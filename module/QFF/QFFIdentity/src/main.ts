@@ -5,6 +5,7 @@
 
 import "./style.css";
 import { api, ApiError } from "./api.ts";
+import { renderContacts } from "./contacts.ts";
 import { clearBuddyProfile, renderBuddy } from "./buddy.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
 import { clearFieldError, showFieldErrors, validateForm } from "./forms.ts";
@@ -22,6 +23,8 @@ const iconPaths = {
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   preferences: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
   contexts: '<path d="m12 3 10 5-10 5L2 8 12 3Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
+  contacts: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5"/>',
+  archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/>',
   buddy: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9H13a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
@@ -43,10 +46,11 @@ const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(sel
 const path = () => `/profiles/${encodeURIComponent(state.id)}`;
 const preferences = () => state.snapshot?.profile.properties.preferences.filter(p => !p.superseded_by) ?? [];
 const displayName = () => state.snapshot?.profile.identity.name || "Your profile";
-const contexts = () => [...new Set([
-  ...preferences().flatMap(p => p.personas.map(a => a.persona)),
+const contextKey = (name: string) => name.trim().normalize("NFKC").toLocaleLowerCase();
+const contexts = () => [...new Map([
   ...(state.snapshot?.profile.identity.personas ?? []).map(p => p.name),
-])].filter(Boolean).sort();
+  ...preferences().flatMap(p => p.personas.map(a => a.persona)),
+].filter(name => name.trim()).map(name => [contextKey(name), name.trim()])).values()].sort();
 function remember(id: string) {
   try { if (id) localStorage.setItem(storageKey, id); else localStorage.removeItem(storageKey); } catch { /* URL still supports returning to this profile. */ }
   const url = new URL(location.href);
@@ -101,7 +105,9 @@ function shell() {
         <button data-view="profile">${icon("profile")}My profile</button>
         <button data-view="preferences">${icon("preferences")}Preferences</button>
         <button data-view="contexts">${icon("contexts")}Contexts</button>
+        <button data-view="contacts">${icon("contacts")}Contacts</button>
         <button data-view="buddy">${icon("buddy")}AI Buddy</button>
+        <button data-view="archive">${icon("archive")}Archive</button>
       </nav><div class="sidebar-bottom"><div class="avatar" id="avatar">Q</div><div><strong id="account-name">Your space</strong><small>In your own words</small></div></div>
     </aside><main id="workspace" tabindex="-1"><div id="content"></div></main></div>
     <footer class="statusbar" aria-label="Profile status"><div id="notice" class="notice notice-success" role="status" aria-live="polite">${icon("check")}<span>Ready.</span></div><span class="saved-indicator" aria-live="polite"></span></footer>
@@ -117,8 +123,8 @@ function account() {
     ? `<button class="account-button" data-action="open-profiles">${escape(name)}<span aria-hidden="true">⌄</span></button>`
     : '<button data-action="open-profiles">Open saved profile</button>';
   $("#header-page").hidden = !state.snapshot;
-  $("#page-title").textContent = state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : "My preferences";
-  $("#page-actions").innerHTML = !state.snapshot || state.view === "buddy" ? "" : state.view === "profile"
+  $("#page-title").textContent = state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
+  $("#page-actions").innerHTML = !state.snapshot || ["buddy", "archive", "contacts"].includes(state.view) ? "" : state.view === "profile"
     ? `<button class="danger-outline" data-action="delete-profile">${icon("trash")}Delete profile</button><button class="primary" type="submit" form="identity-form">${icon("check")}Save profile</button>`
     : `<button class="primary" data-action="add-preference">${icon("plus")}Add preference</button>`;
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
@@ -151,9 +157,18 @@ function render() {
   if (!state.snapshot) { welcome(); return; }
   if (state.view === "profile") renderProfile();
   else if (state.view === "contexts") renderContexts();
-  else if (state.view === "buddy") {
+  else if (state.view === "contacts") {
     const id = state.id;
-    renderBuddy($("#content"), id, async () => { if (state.id === id) await load(id); });
+    renderContacts($("#content"), id, dirty => { if (state.id === id && state.view === "contacts") { state.dirty = dirty; savedStatus(); } });
+  }
+  else if (state.view === "buddy" || state.view === "archive") {
+    const id = state.id;
+    renderBuddy($("#content"), id, async () => {
+      const snapshot = await api<ProfileSnapshot>(`/profiles/${encodeURIComponent(id)}`);
+      if (state.id !== id) return;
+      state.snapshot = snapshot;
+      if (!state.dirty && state.view !== "contacts") render();
+    }, state.view);
   }
   else renderPreferences();
 }
@@ -173,7 +188,7 @@ function renderPreferences() {
 }
 
 function matchesType(p: Preference, filter: string) {
-  const affinities = state.context === "all" ? p.personas : p.personas.filter(a => a.persona === state.context);
+  const affinities = state.context === "all" ? p.personas : p.personas.filter(a => contextKey(a.persona) === contextKey(state.context));
   if (state.context === unassignedContext ? p.personas.length > 0 : state.context !== "all" && !affinities.length) return false;
   if (filter === "all") return true;
   if (filter === "likes") return p.kind === "interest" && affinities.some(a => a.affinity > 0);
@@ -209,7 +224,7 @@ function renderList() {
   list.innerHTML = (!filtered.length
     ? `<div class="empty-state"><div class="empty-symbol" aria-hidden="true">+</div><h2>${!preferences().length ? "What makes you, you?" : state.search.trim() || state.context !== "all" ? "No matching preferences" : `No ${filterOptions.find(([value]) => value === state.filter)![1].toLowerCase()} yet`}</h2><p>${!preferences().length ? "Add a like, a goal, a value, or a boundary." : state.search.trim() || state.context !== "all" ? "Try a different search or context." : "Add a preference whenever you’re ready."}</p>${state.search.trim() || state.context !== "all" ? '<button data-action="clear-filters">Clear filters</button>' : '<button data-action="add-preference">Add a preference</button>'}</div>`
     : `<div class="preference-scroll" role="region" aria-label="Preference list" tabindex="0"><div class="preference-table"><div class="table-heading"><span>Preference</span><span>Category</span><span class="affinity-heading" title="Against · Neutral · For">Affinity</span><span class="sr-only">Actions</span></div>${filtered.slice(start, start + pageSize).map(p => {
-      const affinities = state.context === "all" ? p.personas : p.personas.filter(a => a.persona === state.context);
+      const affinities = state.context === "all" ? p.personas : p.personas.filter(a => contextKey(a.persona) === contextKey(state.context));
       const positive = affinities.some(a => a.affinity > 0), negative = affinities.some(a => a.affinity < 0);
       const label = p.kind === "interest" ? (positive && negative ? "Mixed interest" : negative ? "Dislike" : positive ? "Like" : "Interest") : p.want_type === "goal" ? "Goal" : p.want_type === "wish" ? "Want" : labels[p.kind];
       return `<article data-preference-id="${p.preference_id}" class="preference-row ${state.highlighted === p.preference_id ? "is-saved" : ""} ${state.editing?.preference_id === p.preference_id ? "is-editing" : ""}"><button class="row-content" data-edit="${escape(p.preference_id)}"><strong>${escape(p.keyword)}</strong><span>${escape(p.definition)}</span></button><div class="row-meta"><span class="category category-${p.kind}">${label}</span></div><div class="row-affinities">${affinities.length ? affinities.map(affinityIndicator).join("") : '<span class="affinity-empty">Not set</span>'}</div><button class="icon-button edit-button" data-edit="${escape(p.preference_id)}" aria-label="Edit ${escape(p.keyword)}">${icon("edit")}</button></article>`;
@@ -263,7 +278,7 @@ function updateDetailRows() {
 function renderContexts() {
   const names = ["", unassignedContext, ...contexts()];
   $("#content").innerHTML = `<div class="context-list">${names.map(name => {
-    const count = preferences().filter(p => name === unassignedContext ? !p.personas.length : p.personas.some(a => a.persona === name)).length;
+    const count = preferences().filter(p => name === unassignedContext ? !p.personas.length : p.personas.some(a => contextKey(a.persona) === contextKey(name))).length;
     return `<button class="context-card" data-context="${escape(name)}"><div class="context-card-symbol" aria-hidden="true">${name === unassignedContext ? "—" : name ? escape(name[0].toUpperCase()) : "◎"}</div><div><h2>${escape(name === unassignedContext ? "Not set" : name || "Identity-wide")}</h2><p>${count} ${count === 1 ? "preference" : "preferences"}${name ? "" : " · Across every part of your life"}</p></div><span aria-hidden="true">→</span></button>`;
   }).join("")}</div><p class="workspace-footnote">To add a context, give it a name while editing a preference. No persona is required.</p>`;
 }
