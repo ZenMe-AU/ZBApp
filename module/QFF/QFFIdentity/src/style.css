@@ -267,13 +267,14 @@ dialog h2, dialog p { overflow-wrap: anywhere; }
 .buddy-similar input { width: 16px; min-height: 16px; flex-shrink: 0; }
 .buddy-scope { color: var(--accent); }
 .buddy-proposal-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: auto; }
-.statusbar { display: flex; align-items: center; gap: 24px; min-height: 36px; padding: 4px 20px; border-top: 1px solid var(--line); background: white; }
+.statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; padding: 1px 20px; border-top: 1px solid var(--line); background: white; }
 .notice { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.4; }
 .notice>span { min-width: 0; overflow-wrap: anywhere; }
 .notice>.icon { width: 16px; height: 16px; }
 .notice-success { color: #35634b; }
 .notice-error { color: #a0392d; }
-.notice button { min-height: 28px; font-size: 12px; padding: 4px 8px; flex-shrink: 0; }
+.notice button { min-height: 0; font-size: 12px; padding: 1px 8px; flex-shrink: 0; }
+.notice .retry-connection { flex: 0 1 auto; min-height: 0; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: underline; white-space: normal; }
 .saved-indicator { flex-shrink: 0; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
 .saved-indicator>span { width: 5px; height: 5px; background: #508b72; border-radius: 50%; }
 .saved-indicator.unsaved { color: #966019; }
@@ -362,7 +363,7 @@ dialog>.text-button { margin-top: 15px; }
   .profile-form { grid-template-columns: 1fr; overflow-y: auto; align-content: start; padding: 3px; margin: -3px; } .form-section { overflow: visible; } .form-fields, #personal-details { overflow: visible; }
   .field-pair { gap: 10px; } .form-section .section-heading .text-button { font-size: 11px; }
   .context-list { grid-template-columns: 1fr; } .workspace-footnote { font-size: 11px; }
-  .statusbar { gap: 8px; padding: 5px 12px max(5px, env(safe-area-inset-bottom)); min-height: 34px; }
+  .statusbar { gap: 0 8px; padding: 1px 12px max(1px, env(safe-area-inset-bottom)); }
   .notice { flex-wrap: wrap; gap: 5px; font-size: 11px; } .notice>span { flex: 1; } .notice button { margin-left: 21px; min-height: 36px; } .saved-indicator { display: none; }
   .saved-indicator.unsaved { display: flex; }
   .welcome { margin: 8px auto; padding: 12px 6px; } .welcome h1 { font-size: 36px; } .desktop-only { display: none; }

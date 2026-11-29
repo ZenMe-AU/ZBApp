@@ -32,6 +32,7 @@ flowchart LR
 
 | Local API | Behavior |
 | --- | --- |
+| `GET /api/v1/health` | Report that the Identity Repository HTTP service is responding; does not check fixture configuration or storage. |
 | `GET /api/v1/profiles` | List available fixture selectors as `profile_ids`. Each is also a simulated external ID. |
 | `GET /api/v1/profiles/{externalId}` | Resolve the ID and return identity, relations, preferences, properties `revision`, `identity_revision` and whole-document `profile_revision`. Include `profile.personas` only when optional test context is present, for compatibility with the scripted baseline. |
 | `POST /api/v1/profiles` | Create a fixture from a top-level `external_id` and `identity`, `relations`, and `properties` objects. The API sets each document's internal `identity_id`; callers need not supply it. An optional `personas` document is written as test context. Missing preference GUIDs are assigned; duplicate profile IDs are rejected. |
@@ -74,7 +75,7 @@ Production will resolve a verified, provider-scoped login ID (Entra ID or social
 
 ### AI Buddy workstation settings
 
-AI Buddy runs in this local Functions process. Configure each developer machine in `local.settings.json` using [local.settings.json.example](local.settings.json.example); copy it only when no local file exists, otherwise merge its keys. The real file is Git-ignored. Its `Values` use strings: `QFF_AI_MODE=live` enables the configured provider; missing mode, `disabled` and the former design-only `sample` value make no model calls. `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and `LLM_TIMEOUT_MS` configure the OpenAI-compatible endpoint on the backend. The tracked example defaults to disabled.
+AI Buddy runs in this local Functions process. Configure each developer machine in `local.settings.json` using [local.settings.json.example](local.settings.json.example); copy it only when no local file exists, otherwise merge its keys. The real file is Git-ignored. `AzureWebJobsStorage=UseDevelopmentStorage=true` points the Functions host at local Azurite (port 10000); the HTTP API works without it, but the host logs its storage health check as unhealthy. `languageWorkers__node__arguments=--inspect=7180` lets the VS Code **Start** launcher attach its debugger to the Node worker. Its `Values` use strings: `QFF_AI_MODE=live` enables the configured provider; missing mode, `disabled` and the former design-only `sample` value make no model calls. `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` and `LLM_TIMEOUT_MS` configure the OpenAI-compatible endpoint on the backend. The tracked example defaults to disabled.
 
 For DeepSeek, set the base URL to `https://api.deepseek.com` and model to `deepseek-flash`. Direct DeepSeek requests disable thinking, cap output at 1,536 tokens and request JSON. Buddy sends all saved conversation context and asks for concise replies; it never retries paid requests automatically. These controls reduce per-message usage, but do not impose a monthly spending cap. See [Buddy setup and cost controls](../QFFIdentity/ai-buddy-design.md#workstation-setup).
 

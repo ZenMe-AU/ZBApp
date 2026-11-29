@@ -8,7 +8,8 @@
     "strict": true,
     "erasableSyntaxOnly": true,
     "rewriteRelativeImportExtensions": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "sourceMap": true
   },
   "include": ["src/**/*.ts"]
 }

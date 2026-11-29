@@ -50,6 +50,13 @@ function fixtureOnly(handler: HttpHandler): HttpHandler {
   };
 }
 
+app.http("health", {
+  route: "v1/health",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async () => ({ jsonBody: { service: "Identity Repository" } }),
+});
+
 app.http("listProfiles", {
   route: "v1/profiles",
   methods: ["GET"],

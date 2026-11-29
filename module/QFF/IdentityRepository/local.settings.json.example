@@ -2,6 +2,8 @@
   "IsEncrypted": false,
   "Values": {
     "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "languageWorkers__node__arguments": "--inspect=7180",
     "QFF_FIXTURE_MODE": "1",
     "QFF_AI_MODE": "live",
     "LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai/",

@@ -4,7 +4,7 @@
  */
 
 import "./style.css";
-import { api, ApiError } from "./api.ts";
+import { api, ApiError, connectionError, monitorConnection, retryConnection } from "./api.ts";
 import { renderContacts } from "./contacts.ts";
 import { clearBuddyProfile, renderBuddy } from "./buddy.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
@@ -57,10 +57,16 @@ function remember(id: string) {
   if (id) url.searchParams.set("profile", id); else url.searchParams.delete("profile");
   history.replaceState(null, "", url);
 }
+let connectionStatus: "checking" | "retry" | "connected" = "connected";
+let restoreRetryFocus = false;
 function message(text = "", error = false, conflict = false) {
   const box = $("#notice");
+  if (!text && box.dataset.connection === "true" && connectionStatus !== "connected") return;
+  const connection = text === connectionError && connectionStatus !== "connected";
+  box.dataset.connection = String(connection);
+  if (connection) text += connectionStatus === "retry" ? " Click to retry." : " Checking connection…";
   box.className = `notice ${error ? "notice-error" : "notice-success"}`;
-  box.innerHTML = `${icon(error ? "alert" : "check")}<span title="${escape(text)}">${escape(text || "Ready.")}</span>${conflict ? '<button data-action="review-latest">Load latest & keep draft</button>' : ""}`;
+  box.innerHTML = `${icon(error ? "alert" : "check")}${connection && connectionStatus === "retry" ? `<button class="retry-connection" data-action="retry-connection">${escape(text)}</button>` : `<span title="${escape(text)}">${escape(text || "Ready.")}</span>`}${conflict ? '<button data-action="review-latest">Load latest & keep draft</button>' : ""}`;
 }
 async function discard() { return !state.dirty || await confirmAction({ title: "Discard unsaved changes?", message: "Your changes have not been saved.", danger: true }); }
 function savedStatus() {
@@ -143,10 +149,10 @@ function welcome() {
     <div class="welcome-note">You decide what to add. There are no questions to complete.</div></section>`;
 }
 
-async function load(id: string) {
+async function load(id: string, onlyIfPristine = false) {
   const request = ++state.request;
   const snapshot = await api<ProfileSnapshot>(`/profiles/${encodeURIComponent(id)}`);
-  if (request !== state.request) return;
+  if (request !== state.request || (onlyIfPristine && (state.dirty || state.snapshot || state.saving))) return;
   state.id = id; state.snapshot = snapshot; state.dirty = false;
   remember(id); render();
 }
@@ -334,8 +340,9 @@ root.addEventListener("click", async event => {
       case "add-detail": $("#personal-details").insertAdjacentHTML("beforeend", detailRow({ label: "", value: "" }, $("#personal-details").children.length)); updateDetailRows(); markDirty(); break;
       case "remove-detail": button.closest(".detail-row")?.remove(); updateDetailRows(); markDirty(); break;
       case "open-profiles": await openProfiles(); break;
+      case "retry-connection": restoreRetryFocus = true; retryConnection(); break;
       case "close-dialog": $<HTMLDialogElement>("#profile-dialog").close(); break;
-      case "new-profile": if (await discard()) { $<HTMLDialogElement>("#profile-dialog").close(); remember(""); welcome(); message(); } break;
+      case "new-profile": if (await discard()) { $<HTMLDialogElement>("#profile-dialog").close(); retrySelected = false; remember(""); welcome(); message(); } break;
       case "delete-preference": removeDialog(false); break;
       case "delete-profile": removeDialog(true); break;
       case "cancel-delete": $<HTMLDialogElement>("#delete-dialog").close(); break;
@@ -427,7 +434,22 @@ welcome();
 let saved = "";
 try { saved = localStorage.getItem(storageKey) ?? ""; } catch { /* Storage can be disabled. */ }
 const selected = new URL(location.href).searchParams.get("profile") ?? saved;
+let retrySelected = false;
+monitorConnection(status => {
+  connectionStatus = status;
+  message(status === "connected" ? "Identity Repository connected. Retry any failed action." : connectionError, status !== "connected");
+  if (status === "retry" && restoreRetryFocus) { root.querySelector<HTMLButtonElement>('[data-action="retry-connection"]')?.focus(); restoreRetryFocus = false; }
+  if (status === "connected") restoreRetryFocus = false;
+  if (status === "connected" && retrySelected && selected && !state.dirty && !state.snapshot && !state.saving) {
+    retrySelected = false;
+    void load(selected, true).catch(error => {
+      if (error instanceof ApiError && error.status === 0) retrySelected = true;
+      if (error instanceof ApiError && error.status === 404) remember("");
+      message((error as Error).message, true);
+    });
+  }
+});
 if (selected) {
   $("#content").innerHTML = '<div class="loading-state" role="status">Loading your profile…</div>';
-  load(selected).catch(error => { welcome(); if (error instanceof ApiError && error.status === 404) remember(""); message((error as Error).message, true); });
+  load(selected).catch(error => { welcome(); if (error instanceof ApiError && error.status === 0) retrySelected = true; if (error instanceof ApiError && error.status === 404) remember(""); message((error as Error).message, true); });
 }

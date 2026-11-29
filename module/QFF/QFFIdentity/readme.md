@@ -53,6 +53,8 @@ pnpm --dir module/QFF/QFFIdentity dev
 
 Open `http://127.0.0.1:5181`. Vite proxies `/api` to the local Functions host at `http://127.0.0.1:7181`. The backend needs `FUNCTIONS_WORKER_RUNTIME=node` and `QFF_FIXTURE_MODE=1` in its environment or Git-ignored `local.settings.json`; see [Identity Repository setup](../IdentityRepository/readme.md#technical-guidance). Existing saved profiles can be opened explicitly; new profiles start empty with only the name entered by the user.
 
+If the Identity Repository cannot be reached, the status bar reports the failure and checks its health endpoint once a second up to five times. If it is still unavailable, select the error to retry the check. Only the health endpoint changes the connection status: a failed request against a healthy backend shows a request error without marking the backend disconnected. Failed changes are not replayed; retry them after reconnection. A selected profile that failed to load is reopened automatically if no draft has been started.
+
 The existing selector is a **local development identity context, not authentication**. The API refuses requests outside its local fixture mode; production requires the verified identity/ownership resolver described below. Both development servers bind to loopback. Optional backend `QFF_IDENTITY_ROOT` selects a separate directory while retaining the same repository implementation and file format.
 
 ```sh
