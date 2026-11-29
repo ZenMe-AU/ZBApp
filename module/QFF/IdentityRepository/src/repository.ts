@@ -7,7 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Preference, PreferenceInput } from "./contracts.ts";
+import type { ContactSnapshot, ContactField, Identity, Preference, PreferenceInput } from "./contracts.ts";
 import { newPreferenceDuplicate, samePreference, similarPreferences } from "./buddy-preferences.ts";
 import { preferenceErrors, trimmedPreference, type FieldErrors } from "./preference-validation.ts";
 
@@ -15,6 +15,11 @@ export const fixtureRoot = process.env.QFF_IDENTITY_ROOT
   ? resolve(process.env.QFF_IDENTITY_ROOT)
   : fileURLToPath(new URL("../../Identities/", import.meta.url));
 const profileIdPattern = /^[a-z0-9_-]+$/i;
+export const contactIdPattern = /^[\p{L}\p{M}\p{N}_-]+$/u;
+export function resolveContactId(value: unknown, status = 404) {
+  if (typeof value !== "string" || !contactIdPattern.test(value) || value.length > 120) throw new RequestError(status, "Supply a valid contact ID.");
+  return value;
+}
 const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,20 +64,20 @@ export async function createFixtureProfile(input: unknown, root = fixtureRoot) {
   return identityId;
 }
 
-export async function profileIds(root = fixtureRoot) {
+export async function profileIds(root = fixtureRoot, pattern = profileIdPattern) {
   const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;
   });
-  return entries.filter(entry => entry.isDirectory() && profileIdPattern.test(entry.name)).map(entry => entry.name).sort();
+  return entries.filter(entry => entry.isDirectory() && pattern.test(entry.name)).map(entry => entry.name.normalize("NFC")).sort();
 }
 
-export async function resolveProfileFolder(id: string, root = fixtureRoot) {
-  if (!profileIdPattern.test(id)) throw new RequestError(404, "Profile not found.");
+export async function resolveProfileFolder(id: string, root = fixtureRoot, pattern = profileIdPattern) {
+  if (!pattern.test(id)) throw new RequestError(404, "Profile not found.");
   const folder = join(root, id);
   try {
     if ((await lstat(folder)).isDirectory()
-      && basename(await realpath(folder)) === id
+      && basename(await realpath(folder)).normalize("NFC") === id.normalize("NFC")
       && (await lstat(join(folder, `${id}-identity.json`))).isFile()) return folder;
   }
   catch (error) {
@@ -132,6 +137,7 @@ export async function replaceJson(file: string, update: (original: string) => un
 export async function migratePreferences(root = fixtureRoot) {
   for (const id of await profileIds(root)) {
     const folder = await resolveProfileFolder(id, root);
+    await migrateContactsDirectory(folder, id);
     await replaceJson(join(folder, `${id}-properties.json`), (original) => {
       const parsed = parsePreferences(original, id);
       let changed = false;
@@ -165,6 +171,7 @@ export async function migratePreferences(root = fixtureRoot) {
 }
 
 export async function readProfile(folder: string, id: string) {
+  await verifyIdentityOwner(folder, id);
   const read = (kind: string) => readFile(join(folder, `${id}-${kind}.json`), "utf8");
   const [identity, relations, text, testContext, buddyMemory, buddyArchive] = await Promise.all([
     read("identity"), read("relations"), read("properties"),
@@ -181,10 +188,11 @@ export async function readProfile(folder: string, id: string) {
       return undefined;
     }),
   ]);
+  const contacts = await readContacts(folder, id);
   return {
     revision: etag(text),
     identity_revision: etag(identity),
-    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive])])),
+    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive]), contacts])),
     profile: {
       identity: JSON.parse(identity) as unknown,
       ...(testContext === undefined ? {} : { personas: JSON.parse(testContext) as unknown }),
@@ -205,6 +213,8 @@ export async function createProfile(id: string, input: unknown, root = fixtureRo
     }
   }
 
+  const editableIdentity = Object.fromEntries(Object.entries(input.identity as Record<string, unknown>).filter(([key]) => ["name", "age", "gender", "location", "occupation", "summary", "details"].includes(key)));
+  if (Object.keys(editableIdentity).length) validateIdentity(editableIdentity);
   const properties = parsePreferences(JSON.stringify(input.properties), id);
   const preferenceIds = new Set<string>();
   for (const preference of properties.preferences) {
@@ -221,6 +231,7 @@ export async function createProfile(id: string, input: unknown, root = fixtureRo
   const target = join(root, id);
   await mkdir(temporary);
   try {
+    await mkdir(join(temporary, "contacts"));
     const documents = {
       identity: input.identity,
       ...(Object.hasOwn(input, "personas") ? { "test-context": input.personas } : {}),
@@ -335,8 +346,7 @@ export function deletePreference(folder: string, id: string, preferenceId: strin
   });
 }
 
-export function updateIdentity(folder: string, id: string, revision: string | null, input: unknown) {
-  if (!revision) throw new RequestError(428, "Supply the identity revision in If-Match.");
+export function validateIdentity(input: unknown): asserts input is Record<string, unknown> {
   const textFields = ["name", "gender", "location", "occupation", "summary"];
   if (!isRecord(input) || !Object.keys(input).length
     || Object.keys(input).some(key => ![...textFields, "age", "details"].includes(key))) {
@@ -358,6 +368,15 @@ export function updateIdentity(folder: string, id: string, revision: string | nu
       && typeof d.value === "string" && !!d.value.trim() && d.value.length <= 4000))) {
     throw new RequestError(400, "Supply up to 50 personal details with a label and value.");
   }
+  if (Array.isArray(input.details)) {
+    const labels = input.details.map(d => (d as { label: string }).label.trim().normalize("NFKC").toLocaleLowerCase());
+    if (new Set(labels).size !== labels.length) throw new RequestError(400, "Personal detail labels must be unique.");
+  }
+}
+
+export function updateIdentity(folder: string, id: string, revision: string | null, input: unknown) {
+  if (!revision) throw new RequestError(428, "Supply the identity revision in If-Match.");
+  validateIdentity(input);
   return replaceJson(join(folder, `${id}-identity.json`), original => {
     if (etag(original) !== revision) throw new RequestError(412, "Profile information changed. Reload before saving.");
     const identity = JSON.parse(original);
@@ -398,4 +417,153 @@ export async function deleteProfile(folder: string, id: string, revision: string
       await rm(join(currentFolder, lock.name), { force: true });
     }
   }
+}
+
+
+// Contacts are knowledge owned by this profile, never links to another private profile.
+async function contactsRoot(folder: string) {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const roots = entries.filter(e => e.name === "contacts" || e.name === "Contacts");
+  if (roots.length > 1) throw new RequestError(409, "Both contacts and Contacts exist. Keep both directories and resolve the naming conflict before continuing.");
+  if (roots.some(e => !e.isDirectory())) throw new RequestError(400, "Contacts must be a local directory.");
+  return join(folder, roots[0]?.name || "contacts");
+}
+
+export async function verifyIdentityOwner(folder: string, ownerId: string) {
+  resolveFixtureIdentityId(ownerId);
+  if (resolve(folder) !== await resolveProfileFolder(ownerId, dirname(resolve(folder)))) throw new RequestError(404, "Profile not found.");
+  const identity = JSON.parse(await readFile(join(folder, `${ownerId}-identity.json`), "utf8"));
+  if (identity.identity_id !== ownerId) throw new RequestError(404, "Profile ownership does not match.");
+}
+
+export async function migrateContactsDirectory(folder: string, ownerId: string) {
+  await withContactWrite(folder, ownerId, async () => {
+    const current = await contactsRoot(folder);
+    const target = join(folder, "contacts");
+    if (current !== target) await rename(current, target);
+    else await mkdir(target, { recursive: true });
+  });
+}
+
+export async function resolveContactFolder(folder: string, contactId: string) {
+  resolveContactId(contactId);
+  const root = await contactsRoot(folder);
+  const target = await resolveProfileFolder(contactId, root, contactIdPattern);
+  for (const kind of ["identity", "properties"]) {
+    if (!(await lstat(join(target, `${contactId}-${kind}.json`))).isFile()) throw new RequestError(400, "Contact files must be local files.");
+  }
+  return target;
+}
+
+export async function readContact(folder: string, ownerId: string, contactId: string): Promise<ContactSnapshot> {
+  await verifyIdentityOwner(folder, ownerId);
+  const target = await resolveContactFolder(folder, contactId);
+  const [identity, properties] = await Promise.all(["identity", "properties"].map(kind => readFile(join(target, `${contactId}-${kind}.json`), "utf8")));
+  const value = JSON.parse(identity);
+  const parsed = parsePreferences(properties, contactId);
+  if (value.identity_id !== contactId || value.owner_identity_id !== ownerId || (parsed as Record<string, unknown>).owner_identity_id !== ownerId) throw new RequestError(404, "Contact not found for this profile.");
+  return { contact_id: contactId, owner_identity_id: ownerId, identity_revision: etag(identity), revision: etag(properties), identity: value as Identity, preferences: parsed.preferences as unknown as Preference[] };
+}
+
+export async function readContacts(folder: string, ownerId: string): Promise<ContactSnapshot[]> {
+  await verifyIdentityOwner(folder, ownerId);
+  const root = await contactsRoot(folder);
+  const ids = await profileIds(root, contactIdPattern);
+  return Promise.all(ids.map(id => readContact(folder, ownerId, id)));
+}
+
+export async function withContactWrite<T>(folder: string, ownerId: string, action: () => Promise<T>) {
+  await verifyIdentityOwner(folder, ownerId);
+  // Share the owner's identity lock with profile deletion, including contact approvals.
+  let result!: T;
+  await replaceJson(join(folder, `${ownerId}-identity.json`), async () => { result = await action(); });
+  return result;
+}
+
+export const contactNameKey = (name: string) => name.trim().normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ");
+
+// IDs stay stable after creation even if the display name is edited later.
+export function contactIdFromName(name: string) {
+  return name.normalize("NFKC").toLocaleLowerCase().trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 100) || "contact";
+}
+
+export function validateContactCreation(input: unknown): asserts input is import("./contracts.ts").ContactCreation {
+  validateIdentity(input);
+  if (Object.keys(input).some(key => !["name", "age", "gender", "location", "occupation", "summary"].includes(key))
+    || typeof input.name !== "string" || !input.name.trim()
+    || Object.values(input).some(value => value === null)) throw new RequestError(400, "Supply a contact name and supported personal information.");
+}
+
+export async function createContact(folder: string, ownerId: string, input: unknown, approval?: { proposal_id: string; approved_at: string }) {
+  if (!isRecord(input)) throw new RequestError(400, "Supply contact information.");
+  const requestedId = input.contact_id === undefined ? undefined : resolveContactId(input.contact_id, 400);
+  validateIdentity(input.identity);
+  if (typeof input.identity.name !== "string" || !input.identity.name.trim()) throw new RequestError(400, "Supply a contact name.");
+  const fields = { ...Object.fromEntries(Object.entries(input.identity).filter(([, value]) => value !== null && value !== "")), name: input.identity.name.trim() };
+  return withContactWrite(folder, ownerId, async () => {
+    if (approval) {
+      const contacts = await readContacts(folder, ownerId);
+      const saved = contacts.find(c => c.identity.buddy_contact_creation?.proposal_id === approval.proposal_id);
+      if (saved) return saved;
+      if (contacts.some(c => contactNameKey(c.identity.name || "") === contactNameKey(fields.name))) {
+        throw new RequestError(409, "A contact with this name already exists. Use Contacts to review it, or give this person a distinguishing name before saving.");
+      }
+    }
+    const root = await contactsRoot(folder);
+    await mkdir(root, { recursive: true });
+    const occupied = new Set((await readdir(root)).map(name => name.normalize("NFKC").toLocaleLowerCase()));
+    const base = contactIdFromName(fields.name);
+    let contactId = requestedId ?? base;
+    if (!requestedId) {
+      for (let suffix = 2; occupied.has(contactId.normalize("NFKC").toLocaleLowerCase()); suffix++) contactId = `${base}-${suffix}`;
+    } else if (occupied.has(contactId.normalize("NFKC").toLocaleLowerCase())) {
+      throw new RequestError(409, "This contact ID already exists. Edit the existing contact.");
+    }
+    const identity = { ...fields, identity_id: contactId, owner_identity_id: ownerId,
+      ...(approval ? { buddy_contact_creation: { ...approval, identity: input.identity } } : {}) };
+    const temp = join(root, `.create-${randomUUID()}`);
+    await mkdir(temp);
+    try {
+      const documents = { identity, properties: { identity_id: contactId, owner_identity_id: ownerId, preferences: [] } };
+      for (const [kind, value] of Object.entries(documents)) await writeFile(join(temp, `${contactId}-${kind}.json`), JSON.stringify(value, null, 2) + "\n", { flag: "wx" });
+      try { await rename(temp, join(root, contactId)); }
+      catch (error) {
+        if (["EEXIST", "ENOTEMPTY", "EPERM"].includes((error as NodeJS.ErrnoException).code || "")) throw new RequestError(409, "This contact ID already exists. Edit the existing contact.");
+        throw error;
+      }
+    } finally { await rm(temp, { recursive: true, force: true }); }
+    return readContact(folder, ownerId, contactId);
+  });
+}
+
+export async function updateContact(folder: string, ownerId: string, contactId: string, revision: string | null, input: unknown) {
+  return withContactWrite(folder, ownerId, async () => {
+    await readContact(folder, ownerId, contactId);
+    if (isRecord(input) && Object.hasOwn(input, "name") && (typeof input.name !== "string" || !input.name.trim())) throw new RequestError(400, "Supply a contact name.");
+    await updateIdentity(await resolveContactFolder(folder, contactId), contactId, revision, input);
+    return readContact(folder, ownerId, contactId);
+  });
+}
+
+
+export async function commitContactUpdate(folder: string, ownerId: string, contactId: string, revision: string, proposalId: string, field: ContactField, value: unknown) {
+  if (!["name", "age", "gender", "location", "occupation", "summary"].includes(field)) throw new RequestError(400, "Unsupported contact field.");
+  validateIdentity({ [field]: value });
+  if (field === "name" && (typeof value !== "string" || !value.trim())) throw new RequestError(400, "A contact name is required.");
+  return withContactWrite(folder, ownerId, async () => {
+    const contact = await readContact(folder, ownerId, contactId);
+    const existing = contact.identity.buddy_contact_updates?.[proposalId];
+    if (existing) return { contact_id: contactId, identity_revision: contact.identity_revision, approved_at: existing.approved_at };
+    const target = await resolveContactFolder(folder, contactId);
+    const approved_at = new Date().toISOString();
+    const next = await replaceJson(join(target, `${contactId}-identity.json`), original => {
+      if (etag(original) !== revision) throw new RequestError(412, "Contact information changed. Review the latest contact before approving.");
+      const identity = JSON.parse(original) as Identity;
+      if (value === null || value === "") delete identity[field];
+      else Object.assign(identity, { [field]: value });
+      (identity.buddy_contact_updates ??= {})[proposalId] = { field, value: value as string | number | null, approved_at };
+      return identity;
+    });
+    return { contact_id: contactId, identity_revision: next, approved_at };
+  });
 }

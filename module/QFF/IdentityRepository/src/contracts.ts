@@ -21,6 +21,8 @@ export interface Preference extends PreferenceInput {
 export interface PersonalDetail { label: string; value: string }
 export interface Identity {
   identity_id: string;
+  buddy_contact_creation?: { proposal_id: string; approved_at: string; identity: ContactCreation };
+  buddy_contact_updates?: Record<string, { field: ContactField; value: string | number | null; approved_at: string }>;
   name?: string;
   age?: number;
   gender?: string;
@@ -41,10 +43,24 @@ export interface ProfileSnapshot {
   };
 }
 
+export interface ContactSnapshot {
+  contact_id: string;
+  owner_identity_id: string;
+  identity_revision: string;
+  revision: string;
+  identity: Identity;
+  preferences: Preference[];
+}
+
 export type BuddyCategory = "like" | "dislike" | "want" | "goal" | "value" | "boundary";
 export interface BuddyMessage { role: "user" | "assistant"; content: string }
-export interface BuddyProposal {
+export interface PreferenceProposal {
+  proposal_type?: "preference";
+  contact_create?: never;
+  contact_update?: never;
   proposal_id: string;
+  target_contact_id?: string;
+  target_name?: string;
   revision: string;
   category: BuddyCategory;
   preference: PreferenceInput;
@@ -53,6 +69,39 @@ export interface BuddyProposal {
   source?: Preference;
   similar: Preference[];
 }
+export type ContactField = "name" | "age" | "gender" | "location" | "occupation" | "summary";
+export interface ContactUpdateProposal {
+  proposal_type: "contact_update";
+  contact_create?: never;
+  proposal_id: string;
+  target_contact_id: string;
+  target_name: string;
+  revision: string;
+  category: "contact";
+  evidence: string;
+  reason: string;
+  contact_update: { field: ContactField; value: string | number | null; previous: string | number | null };
+  preference?: never;
+  source?: never;
+  similar?: never;
+}
+export type ContactCreation = Pick<Identity, "name" | "age" | "gender" | "location" | "occupation" | "summary"> & { name: string };
+export interface ContactCreateProposal {
+  proposal_type: "contact_create";
+  proposal_id: string;
+  target_contact_id: string;
+  target_name: string;
+  revision: string;
+  category: "contact";
+  evidence: string;
+  reason: string;
+  contact_create: ContactCreation;
+  contact_update?: never;
+  preference?: never;
+  source?: never;
+  similar?: never;
+}
+export type BuddyProposal = PreferenceProposal | ContactUpdateProposal | ContactCreateProposal;
 export type BuddyMode = "chat" | "diary";
 export type DiaryFocus = "today" | "future";
 export interface BuddyTokenUsage {
@@ -67,9 +116,17 @@ export interface BuddyTokenUsage {
 export interface BuddyUsage {
   created_at: string;
   tokens?: BuddyTokenUsage;
-  context: { characters: number; character_limit: number; messages: number; memories: number; preferences: number; decisions: number };
+  context: { characters: number; character_limit?: number; version?: number; truncated?: boolean; loaded_at?: string; messages: number; memories: number; preferences: number; decisions: number; contacts?: number; available_contacts?: number };
 }
+export const buddyFeedbackLabels = {
+  too_generic: "Too generic",
+  misunderstood: "You misunderstood",
+  more_specific: "Be more specific",
+} as const;
+export type BuddyFeedbackKind = keyof typeof buddyFeedbackLabels;
+export interface BuddyFeedback { kind: BuddyFeedbackKind; target_request_id: string }
 export interface BuddyTurn {
+  feedback?: BuddyFeedback;
   request_id: string;
   content: string;
   created_at: string;
@@ -90,13 +147,19 @@ export interface BuddyConversation {
   updated_at: string;
   turns: BuddyTurn[];
 }
-export interface SavedBuddyProposal extends BuddyProposal {
+export type SavedBuddyProposal = BuddyProposal & {
   conversation_id: string;
   request_id: string;
   created_at: string;
   status: "pending" | "approved" | "archived" | "dismissed";
+  original_preference?: PreferenceInput;
+  original_category?: BuddyCategory;
+  original_contact_update?: ContactUpdateProposal["contact_update"];
+  original_contact_create?: ContactCreation;
   archived_at?: string;
+  history?: { action: "archived" | "restored"; at: string }[];
   preference_id?: string;
+  approved_at?: string;
 }
 export interface BuddyMemory {
   version: 1;

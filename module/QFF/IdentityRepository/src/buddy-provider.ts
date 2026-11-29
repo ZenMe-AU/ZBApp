@@ -54,7 +54,19 @@ export function openAICompatibleBuddy(env = process.env, fetchFn: typeof fetch =
         headers: { "Content-Type": "application/json", ...(settings.key ? { Authorization: `Bearer ${settings.key}` } : {}) },
         body: JSON.stringify({ model: settings.model, ...budget, messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }] }),
       });
-      if (!response.ok) { await response.body?.cancel(); throw new RequestError(502, "Buddy's AI connection returned an error. Try again shortly."); }
+      if (!response.ok) {
+        let detail = "";
+        if (response.status === 400 || response.status === 413) {
+          const reader = response.body?.getReader();
+          if (reader) {
+            let size = 0;
+            try { while (size < 4096) { const { value, done } = await reader.read(); if (done) break; detail += Buffer.from(value.subarray(0, 4096 - size)).toString("utf8"); size += value.byteLength; } }
+            finally { await reader.cancel(); }
+          }
+        } else await response.body?.cancel();
+        if (response.status === 413 || /context[_ -]?length|context window|maximum.*tokens|too many tokens/i.test(detail)) throw new RequestError(413, "The saved context exceeds this model's capacity. Your entry is saved; no context was silently dropped. Use a model with a larger context window.");
+        throw new RequestError(502, "Buddy's AI connection returned an error. Try again shortly.");
+      }
       const reader = response.body?.getReader();
       if (!reader) throw new RequestError(502, "Buddy received an empty response. Please try again.");
       const chunks: Uint8Array[] = [];

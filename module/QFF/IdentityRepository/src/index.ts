@@ -4,7 +4,7 @@
  */
 
 import { app, type HttpHandler } from "@azure/functions";
-import { addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
+import { resolveContactId, createContact, readContact, readContacts, updateContact, addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
 import { BuddyService } from "./buddy.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
 
@@ -159,7 +159,7 @@ app.http("buddyMemory", {
   }),
 });
 
-for (const action of ["review", "archive"] as const) app.http(`buddyProposal${action}`, {
+for (const action of ["review", "archive", "restore"] as const) app.http(`buddyProposal${action}`, {
   route: `v1/profiles/{externalId}/buddy/proposals/{proposalId}/${action}`, methods: ["POST"], authLevel: "anonymous",
   handler: fixtureOnly(async request => {
     const id = resolveFixtureIdentityId(request.params.externalId);
@@ -174,5 +174,27 @@ app.http("deleteBuddyConversation", {
     const id = resolveFixtureIdentityId(request.params.externalId);
     await buddy.deleteConversation(await resolveProfileFolder(id), id, request.params.conversationId!, request.headers.get("if-match"));
     return { status: 204 };
+  }),
+});
+
+
+app.http("contacts", {
+  route: "v1/profiles/{externalId}/contacts", methods: ["GET", "POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    const folder = await resolveProfileFolder(id);
+    return request.method === "GET" ? { jsonBody: { contacts: await readContacts(folder, id) } }
+      : { status: 201, jsonBody: await createContact(folder, id, await readJsonBody(request)) };
+  }),
+});
+
+app.http("contact", {
+  route: "v1/profiles/{externalId}/contacts/{contactId}", methods: ["GET", "PATCH"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    const folder = await resolveProfileFolder(id);
+    const contactId = resolveContactId(request.params.contactId);
+    return { jsonBody: request.method === "GET" ? await readContact(folder, id, contactId)
+      : await updateContact(folder, id, contactId, request.headers.get("if-match"), await readJsonBody(request)) };
   }),
 });

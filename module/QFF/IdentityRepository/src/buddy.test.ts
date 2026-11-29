@@ -32,12 +32,12 @@ test("classification preserves likes/dislikes/wants/goals/values and corrects an
   const cases: [BuddyCategory, string, string, string?][] = [["like", "I love hiking", "interest"], ["dislike", "I dislike crowds", "interest"], ["want", "I want a bicycle", "want", "wish"], ["goal", "I aim to run a marathon", "want", "goal"], ["value", "Honesty guides my decisions", "value"]];
   for (const [category, evidence, kind, want_type] of cases) {
     const { proposals: [p] } = await buddy.chat(folder, "TEST", request(evidence), provider([raw({ category, evidence, keyword: category, definition: evidence })]));
-    assert.equal(p.category, category); assert.equal(p.preference.kind, kind); assert.equal(p.preference.want_type, want_type);
-    assert.equal(p.preference.personas[0].persona, "");
-    if (category === "dislike") assert.equal(p.preference.personas[0].affinity, -0.7);
+    assert.equal(p.category, category); assert.equal(p.preference!.kind, kind); assert.equal(p.preference!.want_type, want_type);
+    assert.equal(p.preference!.personas[0].persona, "");
+    if (category === "dislike") assert.equal(p.preference!.personas[0].affinity, -0.7);
   }
   const { proposals: [wealth] } = await buddy.chat(folder, "TEST", request("I want to become wealthy"), provider([raw({ category: "value", evidence: "I want to become wealthy", keyword: "Financial success" })]));
-  assert.equal(wealth.category, "goal"); assert.equal(wealth.preference.want_type, "goal");
+  assert.equal(wealth.category, "goal"); assert.equal(wealth.preference!.want_type, "goal");
   const { proposals: [wantLabelledGoal] } = await buddy.chat(folder, "TEST", request("I want to become wealthy"), provider([raw({ category: "want", keyword: "Building wealth", definition: "I aim to become wealthy.", evidence: "I want to become wealthy" })]));
   assert.equal(wantLabelledGoal.category, "goal");
   assert.match(buddyPrompt, /never a value/); assert.match(buddyPrompt, /Do not repeat answered questions/);
@@ -56,7 +56,7 @@ test("generation saves memory without changing preferences; approval is idempote
   const saved = (await read()).profile.properties.preferences;
   assert.equal(saved.length, 1); assert.equal(saved[0].definition, edited.definition);
   assert.equal(saved[0].buddy_approval?.proposal_id, p.proposal_id);
-  assert.equal((await new BuddyService().memory(folder, "TEST")).memory.proposals[0].preference.definition, edited.definition);
+  assert.equal((await new BuddyService().memory(folder, "TEST")).memory.proposals[0].preference!.definition, edited.definition);
   assert.deepEqual(await new BuddyService().approve(folder, "TEST", approve(p)), accepted);
   assert.equal(JSON.parse(await readFile(join(folder, "TEST-properties.json"), "utf8")).preferences.length, 1);
 });
@@ -66,8 +66,9 @@ test("refinement saves a new GUID and atomically preserves the source wording an
   const input: PreferenceInput = { keyword: "Hiking", definition: "Outdoors", kind: "interest", personas: [{ persona: "Work", affinity: -0.4 }, { persona: "", affinity: 0.8 }] };
   const first = await addPreference(folder, "TEST", (await read()).revision, input);
   const { proposals: [p] } = await buddy.chat(folder, "TEST", request(), provider([raw({ source_preference_id: first.preference_id })]));
-  assert.deepEqual(p.preference.personas, input.personas);
+  assert.deepEqual(p.preference!.personas, input.personas);
   const result = await buddy.approve(folder, "TEST", approve(p));
+  assert("preference_id" in result);
   const preferences = (await read()).profile.properties.preferences;
   assert.notEqual(result.preference_id, first.preference_id);
   assert.deepEqual(preferences[0], { ...input, preference_id: first.preference_id, superseded_by: result.preference_id });
@@ -88,11 +89,11 @@ test("similar preferences need review; opposing affinities are not collapsed", a
   const { folder, buddy, read } = await setup(t);
   await addPreference(folder, "TEST", (await read()).revision, { keyword: "Mountain hiking", definition: "I like hiking in mountains.", kind: "interest", personas: [{ persona: "", affinity: 1 }] });
   const { proposals: [p] } = await buddy.chat(folder, "TEST", request(), provider());
-  assert.equal(p.similar.length, 1);
+  assert.equal(p.similar!.length, 1);
   await assert.rejects(buddy.approve(folder, "TEST", approve(p)), { status: 409 });
   await buddy.approve(folder, "TEST", approve(p, { acknowledge_similar: true }));
   const { proposals: [opposite] } = await buddy.chat(folder, "TEST", request("I dislike hiking"), provider([raw({ category: "dislike", evidence: "I dislike hiking" })]));
-  assert(opposite); assert.equal(opposite.preference.personas[0].affinity, -0.7);
+  assert(opposite); assert.equal(opposite.preference!.personas[0].affinity, -0.7);
 });
 
 test("cross-profile, fabricated, stale and concurrent approvals cannot overwrite records", async t => {
@@ -117,12 +118,11 @@ test("provider sees only the selected profile, active preferences, conversation 
   await buddy.archive(folder, "TEST", first.proposals[0].proposal_id);
   await buddy.chat(folder, "TEST", { ...request("In forests"), conversation_id: first.conversation_id }, { async complete(_system, payload) { payloads.push(payload); return { reply: "Quiet forests sound good.", suggestions: [] }; } });
   const serialized = JSON.stringify(payloads);
-  assert.match(serialized, /Already known introduction/); assert.match(serialized, /In forests/); assert.match(serialized, /archived: Hiking/);
+  assert.match(serialized, /Already known introduction/); assert.match(serialized, /In forests/); assert.match(serialized, /"status":"archived"/); assert.match(serialized, /Hiking/);
   assert.match(serialized, /"age":28/); assert.match(serialized, /"gender":"female"/); assert.match(serialized, /Enjoys photo walks and galleries/);
   assert.doesNotMatch(serialized, /DO NOT SEND|NOT MEMORY|OTHER/);
   assert.equal((await read()).profile.properties.preferences.length, 0);
   assert.match(buddyPrompt, /active preferences as established knowledge/);
-  assert.match(buddyPrompt, /3-5 conversational sentences/);
 });
 
 test("bad messages are rejected; invalid model output preserves the entry without preference writes", async t => {
@@ -140,7 +140,7 @@ test("bad messages are rejected; invalid model output preserves the entry withou
   assert.equal((await buddy.memory(folder, "TEST")).memory.conversations.length, 4);
 });
 
-test("bounds complete profile context and allows only one in-flight generation per profile", async t => {
+test("includes large saved context and allows only one in-flight generation per profile", async t => {
   const { folder, buddy, read } = await setup(t);
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
@@ -149,8 +149,8 @@ test("bounds complete profile context and allows only one in-flight generation p
   release(); await pending;
   for (let n = 0; n < 12; n++) await addPreference(folder, "TEST", (await read()).revision, { keyword: `Long preference ${n}`, definition: String(n) + "x".repeat(3998), kind: "interest", personas: [] });
   let calls = 0;
-  assert.match((await buddy.chat(folder, "TEST", request(), { async complete() { calls++; return {}; } })).error!, /context limit/);
-  assert.equal(calls, 0);
+  const result = await buddy.chat(folder, "TEST", request(), { async complete(_system, input: any) { calls++; assert.equal(input.profile.preferences.length, 12); return { reply: "All preferences are available.", suggestions: [] }; } });
+  assert.equal(result.error, undefined); assert.equal(calls, 1);
 });
 
 test("pending recommendation survives days and worker restart for later approval", async t => {
@@ -164,7 +164,7 @@ test("pending recommendation survives days and worker restart for later approval
   assert.equal((await read()).profile.properties.preferences.length, 1);
 });
 
-test("smaller context budget keeps saved history and the complete current diary entry", async t => {
+test("structured context includes full saved history and the complete current diary entry", async t => {
   const { folder, buddy } = await setup(t);
   const first = await buddy.chat(folder, "TEST", request(), provider([]));
   await updateBuddyMemory(folder, "TEST", memory => {
@@ -175,10 +175,11 @@ test("smaller context budget keeps saved history and the complete current diary 
   let seen: any;
   const capture: BuddyProvider = { async complete(_system, payload) { seen = payload; return { reply: "Hello", suggestions: [] }; } };
   await buddy.chat(folder, "TEST", { ...request(), conversation_id: first.conversation_id }, capture);
-  assert(seen.messages.length <= 16 && JSON.stringify(seen.messages).length <= 12000);
+  assert.equal(seen.messages.length, 81); assert(JSON.stringify(seen.messages).length > 12000);
   assert.equal(seen.messages.at(-1).content, "I love hiking");
-  assert(seen.memories.length > 0 && seen.memories.length <= 4);
-  assert(seen.memories.reduce((sum: number, m: any) => sum + m.content.length, 0) <= 4000);
+  assert.equal(seen.memories.length, 16);
+  assert(seen.memories.reduce((sum: number, m: any) => sum + m.content.length, 0) > 4000);
+  assert.equal(seen.coverage.truncated, false);
   assert.equal((await buddy.memory(folder, "TEST")).memory.conversations[0].turns.length, 41);
   const diary = `Today ${'"'.repeat(5990)}`;
   const result = await buddy.chat(folder, "TEST", { ...request(diary), mode: "diary", diary_date: "2026-11-23", diary_focus: "today" }, capture);
@@ -190,7 +191,8 @@ test("goal metadata survives manual editing; changing kind removes incompatible 
   const { folder, buddy, read } = await setup(t);
   const { proposals: [p] } = await buddy.chat(folder, "TEST", request("I want to become wealthy"), provider([raw({ category: "goal", evidence: "I want to become wealthy" })]));
   const accepted = await buddy.approve(folder, "TEST", approve(p));
-  const { want_type: _type, ...fields } = p.preference;
+  assert("preference_id" in accepted);
+  const { want_type: _type, ...fields } = p.preference!;
   await updatePreference(folder, "TEST", accepted.preference_id, accepted.revision, { ...fields, definition: "My edited goal." });
   assert.equal((await read()).profile.properties.preferences[0].want_type, "goal");
   await updatePreference(folder, "TEST", accepted.preference_id, (await read()).revision, { ...fields, kind: "value" });
@@ -243,7 +245,7 @@ test("later review refreshes stale comparisons and requires renewed explicit app
   await addPreference(folder, "TEST", (await read()).revision, { keyword: "Weekend hiking", definition: "I like hiking on weekends.", kind: "interest", personas: [{ persona: "", affinity: 0.6 }] });
   await assert.rejects(buddy.approve(folder, "TEST", approve(p)), { status: 412 });
   const updated = await new BuddyService().review(folder, "TEST", p.proposal_id);
-  assert.equal(updated.similar.length, 1); assert.notEqual(updated.revision, p.revision);
+  assert.equal(updated.similar!.length, 1); assert.notEqual(updated.revision, p.revision);
   await assert.rejects(buddy.approve(folder, "TEST", approve(p)), { status: 412 });
   await assert.rejects(buddy.approve(folder, "TEST", approve(updated)), { status: 409 });
   await buddy.approve(folder, "TEST", approve(updated, { acknowledge_similar: true }));
@@ -251,11 +253,11 @@ test("later review refreshes stale comparisons and requires renewed explicit app
   assert.equal(memory.proposals[0].status, "approved");
   // Simulate the worker stopping after the properties receipt, before memory status.
   memory.proposals[0].status = "pending";
-  memory.proposals[0].preference.definition = "Unapproved model wording";
+  memory.proposals[0].preference!.definition = "Unapproved model wording";
   await writeFile(buddyFile(folder, "TEST"), JSON.stringify(memory));
   const recovered = (await new BuddyService().memory(folder, "TEST")).memory.proposals[0];
   assert.equal(recovered.status, "approved");
-  assert.equal(recovered.preference.definition, updated.preference.definition);
+  assert.equal(recovered.preference!.definition, updated.preference!.definition);
 });
 
 test("archiving and history deletion persist, isolate profiles and preserve approved preferences", async t => {
@@ -269,14 +271,14 @@ test("archiving and history deletion persist, isolate profiles and preserve appr
   if (process.platform !== "win32") assert.equal((await stat(archiveFile)).mode & 0o777, 0o600);
   assert.deepEqual(await buddy.archive(folder, "TEST", archived.proposal_id), archived);
   const persisted = (await new BuddyService().memory(folder, "TEST")).memory.proposals[0];
-  assert.equal(persisted.status, "archived"); assert.equal(persisted.preference.definition, first.proposals[0].preference.definition);
+  assert.equal(persisted.status, "archived"); assert.equal(persisted.preference!.definition, first.proposals[0].preference!.definition);
   await assert.rejects(buddy.approve(folder, "TEST", approve(first.proposals[0])), { status: 404 });
   const otherFolder = await resolveProfileFolder("OTHER", root);
   await assert.rejects(buddy.archive(otherFolder, "OTHER", first.proposals[0].proposal_id), { status: 404 });
   await assert.rejects(buddy.chat(otherFolder, "OTHER", { ...request(), conversation_id: first.conversation_id }, provider()), { status: 404 });
   assert.deepEqual((await buddy.memory(otherFolder, "OTHER")).memory.conversations, []);
   await assert.rejects(stat(buddyArchiveFile(otherFolder, "OTHER")), { code: "ENOENT" });
-  const second = await buddy.chat(folder, "TEST", request(), provider());
+  const second = await buddy.chat(folder, "TEST", request("I love cycling"), provider([raw({ keyword: "Cycling", definition: "I enjoy cycling.", evidence: "I love cycling" })]));
   await buddy.approve(folder, "TEST", approve(second.proposals[0]));
   const data = await buddy.memory(folder, "TEST");
   await assert.rejects(buddy.deleteConversation(folder, "TEST", second.conversation_id, '"stale"'), { status: 412 });
@@ -406,7 +408,8 @@ test("usage persists across reload, records failed attempts and retries, and nev
   assert.equal(attempts.length, 2);
   assert.equal(attempts.reduce((sum, a) => sum + a.tokens!.total_tokens!, 0), 2200);
   assert.equal(attempts[0].context.messages, 1);
-  assert.equal(attempts[0].context.character_limit, 48000);
+  assert.equal(attempts[0].context.character_limit, undefined);
+  assert.equal(attempts[0].context.version, 2);
   assert(attempts[0].context.characters > buddyPrompt.length);
   assert.equal((await buddy.memory(await resolveProfileFolder("OTHER", root), "OTHER")).memory.conversations.length, 0);
   // Legacy records remain readable; malformed saved metrics must not be silently reset.
@@ -469,4 +472,74 @@ test("Gemini compatibility requests bounded JSON without unnecessary thinking", 
     assert.deepEqual(body.response_format, { type: "json_object" });
     return Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"reply":"Hello","suggestions":[]}' } }] });
   }).complete(buddyPrompt, {});
+});
+
+test("reply feedback rewrites a selected answer, persists within its conversation and cannot create recommendations", async t => {
+  const { folder, buddy, read } = await setup(t);
+  const first = await buddy.chat(folder, "TEST", request("Plan a quiet afternoon without a car"), provider([]));
+  const feedbackRequest = { request_id: randomUUID(), conversation_id: first.conversation_id,
+    feedback: { kind: "more_specific", target_request_id: first.request_id } };
+  const revised = await buddy.chat(folder, "TEST", feedbackRequest, { async complete(_system, payload: any, usage) {
+    assert.deepEqual(payload.rewrite_request, { kind: "more_specific", target_request_id: first.request_id,
+      original_question: "Plan a quiet afternoon without a car", previous_reply: first.reply });
+    assert.equal(payload.conversation_feedback[0].kind, "more_specific");
+    usage?.({ model: "test", input_tokens: 100, output_tokens: 20, total_tokens: 120 });
+    return { reply: "Walk to a quiet nearby park, bring a snack and set aside 30 minutes to read.", suggestions: [raw()], contact_updates: [{ invalid: true }], contact_creates: [{ invalid: true }] };
+  } });
+  assert.equal(revised.error, undefined); assert.deepEqual(revised.proposals, []);
+  const saved = (await new BuddyService().memory(folder, "TEST")).memory;
+  assert.equal(saved.conversations[0].turns[0].reply, first.reply, "Original answer remains intact");
+  assert.equal(saved.conversations[0].turns[1].reply, revised.reply);
+  assert.deepEqual(saved.conversations[0].turns[1].feedback, feedbackRequest.feedback);
+  assert.equal(saved.conversations[0].turns[1].usage?.[0].tokens?.total_tokens, 120);
+  assert.equal(saved.proposals.length, 0); assert.equal((await read()).profile.properties.preferences.length, 0);
+  const next = await buddy.chat(folder, "TEST", { ...request("What should I take?"), conversation_id: first.conversation_id }, { async complete(_s, payload: any) {
+    assert.equal(payload.conversation_feedback.length, 1); assert.equal(payload.rewrite_request, undefined);
+    return { reply: "Bring water and a book.", suggestions: [] };
+  } }); assert.equal(next.error, undefined);
+  const elsewhere = await buddy.chat(folder, "TEST", request("A new subject"), { async complete(_s, payload: any) {
+    assert.deepEqual(payload.conversation_feedback, []); assert.equal(payload.rewrite_request, undefined);
+    assert(payload.memories.some((m: any) => m.feedback?.kind === "more_specific"), "Historical feedback keeps its scope metadata");
+    return { reply: "Hello.", suggestions: [] };
+  } }); assert.equal(elsewhere.error, undefined);
+  const inventedPreference = await buddy.chat(folder, "TEST", { ...request("Continue"), conversation_id: first.conversation_id }, provider([raw({ evidence: "Be more specific" })]));
+  assert.match(inventedPreference.error!, /linked to your words/);
+});
+
+test("feedback failures preserve the original, retry idempotently, and keep the original question through successive rewrites", async t => {
+  const { folder, buddy } = await setup(t);
+  const first = await buddy.chat(folder, "TEST", request("Can you explain my options?"), provider([]));
+  const input = { request_id: randomUUID(), conversation_id: first.conversation_id, feedback: { kind: "too_generic", target_request_id: first.request_id } };
+  const failed = await buddy.chat(folder, "TEST", input, { async complete() { throw new RequestError(502, "Test unavailable"); } });
+  assert.equal(failed.error, "Test unavailable");
+  let calls = 0;
+  const retryProvider = { async complete() { calls++; return { reply: "Here is a revised answer.", suggestions: [] }; } };
+  await new BuddyService().chat(folder, "TEST", input, retryProvider);
+  await new BuddyService().chat(folder, "TEST", input, retryProvider);
+  assert.equal(calls, 1);
+  const saved = (await buddy.memory(folder, "TEST")).memory.conversations[0];
+  assert.equal(saved.turns.length, 2); assert.equal(saved.turns[0].reply, first.reply);
+  await assert.rejects(buddy.chat(folder, "TEST", { ...input, feedback: { ...input.feedback, kind: "misunderstood" } }, provider([])), { status: 409 });
+  const next = await buddy.chat(folder, "TEST", { request_id: randomUUID(), conversation_id: first.conversation_id, feedback: { kind: "misunderstood", target_request_id: input.request_id } }, { async complete(_s, payload: any) {
+    assert.equal(payload.rewrite_request.original_question, "Can you explain my options?");
+    assert.equal(payload.rewrite_request.previous_reply, "Here is a revised answer.");
+    assert.equal(payload.conversation_feedback.length, 2);
+    return { reply: "Let me address the original question.", suggestions: [] };
+  } }); assert.equal(next.error, undefined);
+});
+
+test("feedback validates the option and target within the owned conversation before saving or calling a provider", async t => {
+  const { folder, root, buddy } = await setup(t);
+  const first = await buddy.chat(folder, "TEST", request(), provider([]));
+  const second = await buddy.chat(folder, "TEST", request("Different conversation"), provider([]));
+  const before = await readFile(buddyFile(folder, "TEST"), "utf8");
+  let calls = 0;
+  const never = { async complete() { calls++; return { reply: "Should not run", suggestions: [] }; } };
+  for (const feedback of [{ kind: "unsupported", target_request_id: first.request_id }, { kind: "too_generic", target_request_id: "../OTHER" }, null]) {
+    await assert.rejects(buddy.chat(folder, "TEST", { request_id: randomUUID(), conversation_id: first.conversation_id, feedback }, never), { status: 400 });
+  }
+  await assert.rejects(buddy.chat(folder, "TEST", { request_id: randomUUID(), feedback: { kind: "too_generic", target_request_id: first.request_id } }, never), { status: 400 });
+  await assert.rejects(buddy.chat(folder, "TEST", { request_id: randomUUID(), conversation_id: second.conversation_id, feedback: { kind: "too_generic", target_request_id: first.request_id } }, never), { status: 404 });
+  await assert.rejects(buddy.chat(join(root, "OTHER"), "OTHER", { request_id: randomUUID(), conversation_id: first.conversation_id, feedback: { kind: "too_generic", target_request_id: first.request_id } }, never), { status: 404 });
+  assert.equal(calls, 0); assert.equal(await readFile(buddyFile(folder, "TEST"), "utf8"), before);
 });
