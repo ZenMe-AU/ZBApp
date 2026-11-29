@@ -5,3 +5,6 @@
 *-buddy-archive.json
 *-buddy-archive.json.lock
 *-buddy-archive.json.*.tmp
+
+# Owned contact notes are private workstation data, not fixtures.
+contacts/
