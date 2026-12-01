@@ -65,30 +65,11 @@ pnpm --dir module/QFF/QFFIdentity test:browser
 
 The browser check uses the workspace Playwright dependency, installed Google Chrome and Azure Functions Core Tools. It starts isolated servers on ports 15181/17181, an empty temporary repository and a controlled OpenAI-compatible test server. It verifies editor CRUD, return visits, contexts, paging, conflict recovery and responsive layouts, plus Buddy chat, dated diary/future hopes, restored history, later approval, goals, duplicate prevention, preserved refinements, history deletion, provider retry and profile isolation. Test records and servers are removed afterward; checked-in identity records are never used for test writes and no live model is contacted.
 
-## Business context
+## Business Context
 
-Customers control their identity-owned source records and what their preferences say. An inferred interpretation or an analyst's concept/mapping decision does not count as customer approval. The diagram shows component boundaries, not individual lineage jobs or execution order.
+See [business-context.md](./business-context.md) for the complete bounded context diagram, user interaction model, application services, and design principles.
 
-```mermaid
-flowchart LR
-  User["Identity user"] -->|Edit profile, relations, preferences; approve suggestions| App["QFFIdentity<br/>Browser UI"]
-  Login["Verified Entra ID or social login<br/>Planned production identity"] -->|Verified provider claims| IdentityAPI["Identity Repository API<br/>Resolve identity; authorize; validate; commit"]
-  App -->|Read selected profile; submit edits and approvals| IdentityAPI
-  IdentityAPI -->|Profile snapshot and revision; write outcome| App
-  IdentityAPI -->|Read and write by internal identity_id| Stores["Identity repositories × N<br/>Authoritative source JSON"]
-  App -->|Request proposal from selected preferences| Assistance["Proposal handler<br/>Prototype: co-hosted in local Functions backend"]
-  Assistance -->|Resolve profile and source revision| IdentityAPI
-  Assistance -->|Live mode only; server-side credentials| AI["Workstation-configured<br/>OpenAI-compatible API"]
-  Assistance -->|Proposal and source references; no source edits| App
-```
-
-| From | To | Interaction |
-| --- | --- | --- |
-| Identity user | QFFIdentity | Select and act as a simulated profile in testing. In production, view/edit their own profile, relations and preferences, and explicitly approve proposed wording or personas. |
-| QFFIdentity | Identity Repository API | Read an editor snapshot; submit profile, relation and preference changes; submit a conditional customer-approval command. |
-| Identity Repository API | Identity repositories | Resolve the internal identity, enforce access and revisions, and persist source records. QFFIdentity never selects files directly. |
-
-QFFModeler and QFFViz are analyst tools; their approvals and overrides cannot stand in for customer consent. Matching remains in QFFMatcher. Semantic derivation and its vectors/mappings belong to the backend and QFF Repository, not the browser or identity source JSON.
+**Summary:** Customers directly manage their own profile, preferences, and affinity contexts. AI Buddy provides optional assistance through chat, diary, and proposals; all suggestions require explicit approval. Manual editing remains available at all times. All changes are revision-checked and atomic.
 
 ## Comparison and requirement coverage
 
