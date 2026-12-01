@@ -6,6 +6,8 @@ JavaScript modules; it is not part of the deployed React application. The
 dashboard presents each run's activity, participants, metrics, findings, judge
 results, relationships, questions, and chat in one interface.
 
+Users, systems and domain boundaries: [business context](business-context.md).
+
 ## Runtime shape
 
 ```mermaid
