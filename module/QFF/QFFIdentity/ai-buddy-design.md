@@ -1,5 +1,28 @@
 # QFF Identity AI Buddy
 
+## Missing Info
+
+The **Missing Info** navigation page lists original unanswered Quest questions, semantic groups, Buddy summary questions, priority and per-question resolution. It reuses the Archive table styling, with expandable originals, status filtering, loading/retry feedback and a mobile layout. **Discuss with Buddy** prepares an editable chat draft; **Ask in 7 days** postpones follow-up without losing questions.
+
+Each identity owns an optional private `<id>-missing-info.json` beside its existing JSON files. It is a work queue, not a second personal memory: confirmed information remains in the original identity/properties files. Records retain Quest question IDs and text; retrying a question does not inflate priority. Priority is the number of distinct unresolved originals in a semantic group, with recent questions breaking ties. Grouping and summaries use the configured Buddy provider; no embeddings service or new database is required. Original questions survive failed analysis. Writes use the existing file lock, atomic rename and owner checks; this file also participates in whole-profile deletion revision checks.
+
+Dashboard assesses a received question against the agent's own confirmed run snapshot before answering. Supported answers require exact source citations. Missing facts are recorded through an authenticated Dashboard agent operation which checks Quest access and reads canonical question text; caller-supplied identity/text cannot redirect that write. Known-but-private information is skipped, and provider failures are errors rather than missing facts. Semantic sufficiency and disclosure classification still depend on the model; exact citations check provenance, not logical entailment.
+
+Buddy rechecks a queue when new questions or approved profile revisions arrive, and includes only the current identity's queue in chat. It may ask one relevant summary question, respects conversation requests to defer, and suppresses repeated automatic prompts for 24 hours per question and for the next three conversation turns. Preferences use the existing reviewed approval path. Explicit personal fields use `identity_update` recommendations with quoted user evidence, an editable value and revision-checked approval; only the selected user's field changes. Pending or archived recommendations never resolve questions.
+
+After approval, Buddy evaluates each original question against current saved facts. It retains exact evidence references and leaves partially answered groups open. An analysis outage never rolls back an approved save: the UI reports that Missing Info needs review. **Review with Buddy** retries analysis. Saved fact changes invalidate analysis; deleted or superseded evidence can reopen questions.
+
+New knowledge applies to the **next new Dashboard test**, whose QFF snapshot is freshly loaded. Previously deferred question IDs remain excluded from automatic answering, even after resolution. No answer is sent back to an old Quest question. Contacts and automatic contact creation are not part of this workflow. Local fixture-only API restrictions remain unchanged; production login is still separate work.
+
+API additions under `/api/v1/profiles/{externalId}`:
+
+- `GET /missing-info`: owned queue, grouped view and analysis freshness.
+- `POST /missing-info`: idempotent original question recording.
+- `POST /missing-info/organise`: semantic grouping and resolution against saved facts.
+- `POST /missing-info/later`: postpone selected original question IDs for seven days.
+
+No migration is required: absent queue files mean empty queues. Private queue JSON is ignored by Git. Verification uses synthetic identities, temporary storage, the existing backend tests, `missing-info.test.ts`, Dashboard knowledge/access tests and the real browser → Functions → JSON workflow in `missing-info-browser-check.mjs`.
+
 ## Implemented scope
 
 AI Buddy is a self-service conversation and diary inside QFFIdentity. It reads the selected user's saved personal information, active preferences and relevant conversation memory, asks follow-up questions, and collects recommendations. Recommendations stay separate from confirmed preferences until the user reviews their evidence, category, description, context and similar records, optionally edits the wording/category, and chooses **Approve & save**. They can be reviewed later or archived.

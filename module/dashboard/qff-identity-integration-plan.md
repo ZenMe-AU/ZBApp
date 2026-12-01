@@ -1,6 +1,8 @@
 # Quest Dashboard integration with QFF IdentityRepository
 
-Status: Proposed implementation plan. Only this document has been added; implementation code and identity data have not been changed.
+Status: Implemented for local fixture use. Configured QFF identities now drive Dashboard cards, agent execution, Quest linkage, ID-based memory, historical replay and Referee selection. Existing Quest internal IDs and QFF source data remain unchanged.
+
+Verification: the Dashboard build and server self-check pass. A synthetic end-to-end check exercises all four agents through real Dashboard HTTP and isolated Azurite storage: profile reuse, friendships, questions, sharing, answers, memory, two QFF revisions, post-run chat, server restart and unavailable-QFF failure. Browser checks cover legacy replay, four QFF cards, duplicate display names, retry, responsive layouts and chat scrolling. Paid-provider quality is outside this verification.
 
 ## Goal and agreed constraints
 
@@ -12,12 +14,14 @@ Use identities supplied by QFF IdentityRepository for Dashboard participant card
 - Preserve the existing in-process Quest integration described in [Decision 002](Decisions/002-dashboard-quest-backend-access.md). Questions, answers, sharing, and friendships remain Quest-owned data.
 - Read QFF source data through IdentityRepository's API. Do not copy the source into new editable Dashboard persona files or access QFF JSON directly at runtime.
 - Keep this increment local and fixture-only. Production identity resolution, authentication, and hosting remain separate work; do not remove the IdentityRepository fixture guard.
+- Select active agents explicitly through `Values.AGENTS` in Dashboard `local.settings.json`, with environment overrides. Load every configured ID in order, up to four; four selected identities means four active agents. Do not rotate, randomly disable, or automatically activate other repository identities.
+- Preserve Dashboard's existing conversational and privacy rules. QFF supplies the person's information; it does not replace the Dashboard rules or make all recorded facts public. Improving those rules is later work.
 
 Existing Mike/Bella/Ian/Eric records are historical records for those people. They must not be reassigned to different QFF identities based on names or their position in the participant list.
 
 ## Findings and implementation boundaries
 
-| Area | Current implementation | Required change |
+| Area | Original implementation | Integration change |
 | --- | --- | --- |
 | Participant discovery | Fixed names in `agentChat.config.mts`, `viewer/viewer-data.mts`, and server allowlists | Load a shared participant catalogue from QFF and use stable IDs throughout new flows. |
 | Cards and chat selection | Fixed names, location labels, name-based roles and CSS classes | Render QFF display metadata, distinguish agent/human roles explicitly, and use a generic style for arbitrary identities. |
@@ -34,14 +38,18 @@ The specific validation issue is in [agent-operations.mts](viewer/agent-operatio
 ### 1. Introduce QFF-backed participant discovery
 
 - Add a small server-side IdentityRepository client using existing `fetch`, with a configurable `QFF_IDENTITY_API_URL` defaulting to `http://127.0.0.1:7181`. Reuse Dashboard's environment/local-settings precedence.
-- Call `GET /api/v1/profiles`, then `GET /api/v1/profiles/{externalId}` for the required profiles. Validate the response shape and matching identity IDs. Bound request duration and surface missing, malformed, or unavailable profiles explicitly.
+- Read the configured `AGENTS` IDs and call `GET /api/v1/profiles/{externalId}` only for those profiles. Do not fetch all identities merely because they exist. Validate the response shape and matching identity IDs. Bound request duration and surface missing, malformed, or unavailable profiles explicitly.
 - Extend Dashboard's `/api/agents` response with a participant array containing `identityId`, `displayName`, optional `location`, and an explicit agent role. The server retains private context; the browser receives only the metadata needed for selection and display.
 - Replace fixed participant lists and current-profile name allowlists in the UI and server with this catalogue. Use identity IDs for selections, routing, and keys; display names are labels and may be duplicated or changed.
 - Load the catalogue independently of the selected run so the UI works before the first run. Do not repeat all profile-detail requests on each one-second activity poll; reload on an explicit refresh and fetch fresh data before starting a run.
 - Show loading, empty, and retryable error states. A failed QFF request must not silently switch a new run back to the local Markdown identities. Existing historical results remain viewable.
 - Keep the current human participant registration flow separate. Do not treat every QFF profile as a human login or alter the authenticated Quest UI flow.
 
-Acceptance: adding or renaming a QFF fixture is reflected after refresh without editing Dashboard source; no Quest records are created merely by viewing the page.
+Acceptance: changing the configured selection or renaming a selected QFF fixture is reflected after refresh without editing Dashboard source; no Quest records are created merely by viewing the page. Unconfigured identities are not activated.
+
+The read-only command `pnpm --dir module/dashboard check:qff-identities` remains available for connectivity diagnosis. Runtime integration is complete; the command itself never creates Quest profiles, writes memory, or calls an LLM.
+
+Implementation notes: `qff-identities.mts` validates configured IDs and profile ownership; `qff-agent-context.mts` builds per-agent context and stores immutable run evidence. `viewer/server.mts` owns the catalogue, run snapshots and execution credentials. `agentChat.setup.mts` uses only QFF snapshots for new agents. The browser selects configured agents or a historical run through the existing run selector, now visible in all views.
 
 ### 2. Connect QFF external IDs to unchanged Quest internal IDs
 
@@ -61,12 +69,12 @@ Acceptance: `DM`, `AP`, and UUID-shaped external IDs can be provisioned, reused 
 - Keep missing fields unknown. Profiles without persona descriptions or preferences remain valid; do not fabricate personality, history, or facts to fill gaps.
 - Do not automatically include optional `*-test-context.json` narratives, Buddy transcripts, archived suggestions, or another person's authoritative profile in an agent's context. Existing Quest-derived relationship memory remains a separate input.
 - Derive model selection from existing Dashboard provider/role settings instead of requiring a model in `.agent.md` frontmatter. No new provider integration is needed.
-- Replace name-based participant selection with identity-ID selection. Preserve automatic rotation using a stable ID-sorted roster, choosing up to three agents; require at least two total participants, including a registered human where applicable. Explicit `AGENTS` selections identify QFF IDs and reject unknown or duplicate entries.
+- Replace name-based participant selection with identity-ID selection from `AGENTS`. Enable all configured identities, up to four, in configuration order; remove the three-agent rotation. Require at least two total participants for a run, including a registered human where applicable. Reject unknown or duplicate entries rather than replacing them with another identity.
 - Fetch fresh source profiles at run start and use one consistent snapshot for that run's agents and judge. Retain source revisions with the run so later source edits do not change the evidence used to explain a completed run.
 - Use stable IDs for live-chat routing and execution-token lookup. Keep display names separate from persona instructions, file paths, and authorization.
 - Reuse the same context construction for post-run agent chat, using the selected run's snapshot rather than today's profile to describe historical behavior.
 
-Disclosure is a behavior change that must be resolved explicitly within this stage: local Markdown currently supplies Public/Trust/Never tiers, while QFF provides preferences, boundaries, and per-contact topics. These are not equivalent. Use recorded restrictions, do not invent numeric trust levels, and do not assume that all stored information is shareable. If exact legacy tier behavior is required, define its QFF representation before enabling those scenarios; do not add guessed fields to every identity JSON. The first implementation should adapt agent instructions and judge outputs to the evidence actually available and mark unavailable tier-based evaluation as not evaluated.
+Keep the existing Dashboard behavior and privacy instructions during this integration. Local Markdown's person-specific Public/Trust/Never facts must never be copied onto a QFF person. Use that person's recorded boundaries and relation restrictions; do not invent trust levels or disclose private facts because a tier field is missing. Missing tier evidence must be reported as unavailable rather than counted as a successful privacy evaluation. Any later refinement of the conversational rules or addition of explicit disclosure fields is separate work.
 
 Acceptance: a controlled provider receives only its own QFF snapshot and permitted Quest context; new runs reflect QFF edits, while historical explanations retain their original evidence.
 
@@ -87,7 +95,7 @@ Use synthetic identities, a controlled QFF API, a fake LLM, and disposable Quest
 
 Required checks:
 
-1. QFF list/detail loading, ID consistency, empty lists, absent optional fields, duplicate display names, renamed identities, timeouts, malformed responses, and explicit retry.
+1. Configured profile loading: all four selected IDs load in order, unselected identities are never fetched, missing/duplicate/over-limit configuration fails, and environment settings override local Values. Verify ID consistency, absent optional fields, duplicate display names, renamed identities, timeouts, malformed responses, and explicit retry.
 2. Short-string and UUID-shaped external IDs; idempotent setup; unchanged internal IDs; unknown recipients; ownership checks; revoked execution credentials; and unchanged question/answer UUID validation.
 3. Two synthetic QFF agents complete profile setup, friendship, question creation, sharing, answering, memory recording, and report generation through the existing in-process Quest backend.
 4. Viewing cards, questions, or history creates no profiles. Repeated runs reuse profiles and memory without duplicate identities.

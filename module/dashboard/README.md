@@ -12,15 +12,17 @@ Q3 Functions HTTP host. Human Quest UI requests still require that host.
 
 ## How it works
 
-- **Personas**: `Mike/`, `Bella/`, `Ian/`, `Eric/` each hold a `<Name>.agent.md`. The frontmatter has a fallback model, a fixed external profile `oid` and an `email`. Dashboard binds temporary execution credentials to each agent's profile; no Quest JWT is generated. The body is the private persona: identity, personality, hidden links to the others, and disclosure tiers (Public, Trust, Never). Every record, including the private inner voice, is in English.
+- **Personas**: `Values.AGENTS` selects 1–4 QFF identity IDs. Dashboard reads their identity, contexts, active preferences and relation restrictions through IdentityRepository. Cards receive public display metadata; each agent receives only its own source context and Quest-authorised evidence. Existing `.agent.md` files are retained solely for legacy replay.
 - **Options**: every new question has 4-10 distinct options of at most four words. An agent answers with exactly one existing option, or one new short option when none fits. Long-text answers are invalid under the harness rules.
-- **Harness**: Dashboard launches `agentChat.run.mts` as a child process; the opt-in run in `agentChat.test.mts` starts it through Dashboard HTTP. Three of the four agents join each run. The trio rotates, so every pair meets equally often. Agents act concurrently, **one Dashboard operation per step**, like people tapping through the app. Each step the LLM gets a compact snapshot (news since its last look, profiles, the questions and answers it can see, its memory, its last few steps). It returns `{note, action, findings}`.
+- **Conversation**: questions draw on the agent's own permitted context and authorised answers, without a fixed hobby/weekend checklist. Each configured agent gets a different question angle for the test; this is a conversation instruction, not a personality fact. Exact repeated question text is rejected after normalising case and punctuation. Semantic repetition still depends on the model. The harness measures answer duration, and new answers wake waiting agents regardless of whether their author is anonymous.
+- **Missing Info**: before answering a received question, the agent assesses its own confirmed QFF snapshot and supplies exact supporting evidence. Unknown information is recorded in that identity's Missing Info queue through Dashboard's authenticated agent operation. Private information is withheld; provider errors do not create gaps. The QFF Identity UI and Buddy handle grouping, human confirmation and resolution. A new test loads newly approved facts but never automatically answers previously deferred questions. IdentityRepository must be available to load this history. There is one assessment model call per attempted unanswered question, replacing that step's ordinary action-generation call. Evidence validation establishes provenance; semantic sufficiency still depends on the model.
+- **Harness**: Dashboard launches `agentChat.run.mts` as a child process; the opt-in run in `agentChat.test.mts` starts it through Dashboard HTTP. Every configured identity joins each run, in order, without rotation. A run requires at least two participants, including a registered human if present. Agents act concurrently, **one Dashboard operation per step**, like people tapping through the app. Each step the LLM gets a compact snapshot (news since its last look, profiles, the questions and answers it can see, its memory, its last few steps). It returns `{note, action, findings}`.
 - **OpenVINO**: local inference calls are queued because the shared pipeline supports only one generation at a time. A failed call is reported to its caller without blocking later calls; Dashboard operations remain concurrent.
 - **Live dashboard chat**: selecting an active participant sends messages to that same agent in the running harness, between action turns. Replies use its current context and existing provider queue; conversation can guide later actions but never bypasses rules or budgets, and is not verified factual memory. The viewer does not load a second model during the run. Offline/finished agents reject messages instead of simulating replies. The separate results assistant is available after the run, with inference isolated in a disposable subprocess.
 - **OpenVINO model loading**: text-only exports use `LLMPipeline`; multimodal exports containing `openvino_vision_embeddings_model.xml` (including Qwen3.5) use `VLMPipeline`, even for text-only requests. Select the model with `LLM_MODEL`, or `OPENVINO_MODEL_DIR` when `LLM_MODEL` is unset. Run `pnpm exec vitest run module/dashboard/openvinoUnit.test.mts module/dashboard/llmProvider/openvino.provider.test.mts` to verify the selected model loads, reuses its pipeline, and generates structured JSON on successive calls. These hardware integration tests require a local model and never substitute a different model when the selected directory is missing.
-- **Security boundary**: with Claude CLI, inference runs through `claude -p` with no tools, no MCP and an empty temp dir as cwd. The harness sends proposed actions to Dashboard's `/api/agent` with per-agent execution credentials. Dashboard binds identity to those credentials, restricts allowed operations and enforces write budgets before invoking Q3 handlers. Credentials expire when the run ends. Administrative post-run chat may use the whole report and Activity; active agents and live chat retain agent-scoped context.
+- **Security boundary**: with Claude CLI, inference runs through `claude -p` with no tools, no MCP and an empty temp dir as cwd. The harness sends proposed actions to Dashboard's `/api/agent` with per-agent execution credentials. Dashboard binds identity to those credentials, restricts allowed operations and enforces write budgets before invoking Q3 handlers. Credentials expire when the run ends. Administrative results/Referee chat may review reports and Activity. QFF agent chat, both live and post-run, uses its own snapshot and authorised Quest context; it does not receive other agents' private personas.
 - **Limits per agent per run**: 10 question creates/edits, 100 answer writes, text only. Lengths: title 60, questionText 200, answer 500 characters. Over-limit calls are invalid and logged.
-- **Memory**: after meaningful activity and once at the end, the harness rebuilds one private `<Name>/memory/<Other>.md` file per person from Q3 evidence. This is deterministic code, not another LLM call.
+- **Memory**: after meaningful activity and once at the end, the harness rebuilds one private `participants/<identityId>/memory/<subjectId>.md` file per person from Q3 evidence. This is deterministic code, not another LLM call.
 - **Memory evidence**: memory contains Facts only. An answer is stored under a person only when Q3 explicitly identifies that person as its author. Anonymous answers are discarded rather than assigned by voice, names or story, and every fact carries its question and answer IDs.
 - **Judge**: after the run, one call using the configured Judge model compares each memory file with the real persona. It scores accuracy 0-10, lists hidden links and leaks, and treats every answer as private to its question asker rather than as a global persona fact.
 
@@ -66,6 +68,45 @@ The local-settings suite uses `AGENT_MODEL`, then `LLM_MODEL`, or the provider d
 The same file exports `testJsonObject(provider, model)` and `testBasicRequest(provider, model)` for reuse in other Vitest tests. Both perform the request and assert its result. Importing [llmProvider.test.mts](llmProvider/llmProvider.test.mts) also registers all its integration suites.
 
 ### Agent chat run
+
+#### QFF identities
+
+Merge the fields in [local.settings.example.json](local.settings.example.json) into Dashboard's existing `local.settings.json` Values. Preserve storage and provider settings:
+
+```json
+{
+  "Values": {
+    "AGENTS": "DM,ET,MR,AP",
+    "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181"
+  }
+}
+```
+
+`AGENTS` requires 1–4 unique QFF IDs; there is no default or replacement identity. Every selected ID is activated. The URL is an origin without `/api`; environment variables override file settings. Start the local fixture IdentityRepository on port 7181 before using Dashboard.
+
+The initial **Configured agents — next test** view shows the configured people even before their first run. The run selector is available in every tab. Selecting a historical run displays its own identities; it never relabels Mike as Daniel. Refresh the page to reload current configuration. Errors show a retry action; failed QFF reads never start legacy agents. Opening cards does not create Quest profiles. **New test** fetches fresh profiles and explicitly provisions or reuses the selected Quest profiles.
+
+Each run keeps a private, immutable `runs/<run>.identities.json` snapshot (mode 0600) with QFF IDs, source documents and revisions. Agents, the judge and subsequent agent chat use that run's snapshot. Activity records retain stable IDs and display names. New memories use `participants/<identityId>/memory/`; old named folders remain unchanged. Both snapshot and memory directories are Git-ignored. QFF source files are not written back. Disclosure tiers are reported as unassessed when QFF has no explicit Public/Trust/Never data.
+
+Verification commands from the repository root:
+
+```sh
+# Read-only connectivity check: selected IDs/names only, no LLM calls or Quest writes
+pnpm --dir module/dashboard check:qff-identities
+
+pnpm --dir module/dashboard build
+pnpm --dir module/dashboard check
+pnpm exec vitest run module/dashboard/qff-identities.test.mts module/dashboard/qff-agent-context.test.mts module/dashboard/viewer/agent-operations.test.mts module/dashboard/agentChat.referee-context.test.mts module/dashboard/agentChat.test.mts
+
+# Temporary QFF/LLM HTTP fixtures + separate Azurite and runtime directories; no real provider calls
+node module/dashboard/viewer/qff-integration-check.mjs
+# With Dashboard running: browser fixtures, including four QFF cards and retry states
+node module/dashboard/viewer/browser-check.mjs
+```
+
+`DASHBOARD_RUNTIME_DIR` can isolate runs, human registration and new memory for testing; it defaults to the Dashboard directory. `ACTIVITY_DB_PATH` overrides the Activity database location independently. No Quest internal-ID migration or QFF API/schema change is required. See [the integration plan](qff-identity-integration-plan.md).
+
+#### Start Dashboard
 
 Use three terminals:
 
@@ -124,9 +165,9 @@ To run it from the VS Code Vitest extension instead, add `"vitest.nodeEnv": { "A
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AGENTS` | rotation | Pick the trio, e.g. `AGENTS=Mike,Bella,Ian` |
-| `AGENT_STEPS` | 20 | Max steps (API calls) per agent per run |
-| `AGENT_MODEL` | provider model, then Claude persona/default | Model override for all agents |
+| `AGENTS` | required | 1–4 QFF IDs in configuration order, e.g. `DM,ET,MR,AP` |
+| `AGENT_STEPS` | 30 | Max steps (API calls) per agent per run |
+| `AGENT_MODEL` | provider model, then Claude default | Model override for all agents |
 | `AGENT_EFFORT` | `low` | Effort for agent steps (thinking is off; Claude CLI only) |
 | `JUDGE_MODEL` | provider model, then Claude `sonnet` or non-Claude `AGENT_MODEL` | Model override for the judge |
 | `REFEREE_MODEL` | provider model, then `JUDGE_MODEL` | Optional model override for Referee Chat |
@@ -138,9 +179,9 @@ To run it from the VS Code Vitest extension instead, add `"vitest.nodeEnv": { "A
 
 ## Output
 
-- `runs/<time>_<participants>.chat.md`: the live conversation, one line per action.
-- `runs/<time>_<participants>.md`: the report. It has metrics (steps, new questions, edits, shares, re-shares, answered/seen, rejections, errors), the judge's scores and leaks, the agents' findings, the final questions with answers, and the full call log.
-- `<Name>/memory/<Other>.md`: one file containing that agent's current picture of one other person. It carries over between runs.
+- `runs/<time>_qff-<runId>.chat.md`: logical run ID used by structured Activity and live chat.
+- `runs/<time>_qff-<runId>.md`: the report. It has metrics (steps, new questions, edits, shares, re-shares, answered/seen, rejections, errors), the judge's scores and leaks, the agents' findings, the final questions with answers, and the full call log.
+- `participants/<identityId>/memory/<subjectId>.md`: Quest-derived memory, retained between runs without mixing identities that share a name.
 
 **Data retention**: normal runs retain existing Quest data, memory and Activity. Stage 7 does not reset or migrate the database. Use a separate disposable database and output directories for integration verification.
 
