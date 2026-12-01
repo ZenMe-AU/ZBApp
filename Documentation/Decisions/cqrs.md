@@ -65,7 +65,7 @@ Combined pattern:
 4. Read models subscribe and update asynchronously
 5. Consumer sees updated state after propagation (eventually consistent)
 
-This complements the [BASE over distributed ACID](./001-base-over-distributed-acid.md) decision.
+This complements the [BASE over distributed ACID](./base-over-distributed-acid.md) decision.
 
 ## Relationship to Event Sourcing
 
