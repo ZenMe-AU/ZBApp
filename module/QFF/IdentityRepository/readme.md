@@ -4,29 +4,11 @@
 
 The Identity Repository is the API for identity-owned source records. The local adapter supports existing fixtures, the [QFFIdentity Profile Editor](../QFFIdentity/readme.md#implemented-profile-editor), and [AI Buddy chat/diary with private file memory and explicit recommendation approval](../QFFIdentity/ai-buddy-design.md), using the same identity folders and persistence implementation. Production sign-in, authorization and full QFF inference provenance remain planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).
 
-## Business context
+## Business Context
 
-Customers control their own preferences. Analysts need authorized cross-profile reads for analysis and data cleansing, but their edits and overrides do not count as customer approval. The diagram shows the current local flow.
+See [business-context.md](./business-context.md) for the complete bounded context diagram, aggregate definitions, domain services, and architectural decisions.
 
-```mermaid
-flowchart LR
-  User["User editing their own information"] --> Editor["QFFIdentity Profile Editor"]
-  Editor -->|Read, create, edit, delete| Identity
-  User --> Buddy["AI Buddy chat, diary and review"]
-  Buddy -->|Save memory; explicitly approve preferences| Identity
-  Analyst["Analyst using synthetic data"] -->|View profiles| Viz["QFFViz"]
-  Viz -->|Read profiles| Identity["Identity Repository API"]
-  Identity -->|Read or update source JSON| Files["Identity fixtures"]
-  Identity <-->|Same locks and atomic writes| Memory["Optional private buddy.json per identity"]
-```
-
-| From | To | Interaction |
-| --- | --- | --- |
-| User | QFFIdentity | Directly manage personal information and preferences without a questionnaire. |
-| QFFIdentity | Identity Repository API | Load saved profiles; submit validated, revision-checked identity and preference changes. |
-| Analyst using synthetic data | QFFViz | View fixture profiles for development and analysis. |
-| QFFViz | Identity Repository API | List and read profiles through the local development adapter. Legacy saves are disabled in QFFViz. |
-| Identity Repository API | Identity fixtures | Read the three source files and optional test context; create and delete profiles, edit identity fields, and create/edit/delete preferences under revision checks. |
+**Summary:** Customers control their own preferences through direct editing or AI Buddy assistance. Analysts read profiles for analysis. All changes are revision-checked and atomic. Buddy proposals require explicit approval before becoming saved preferences.
 
 ## Functional Requirements
 
