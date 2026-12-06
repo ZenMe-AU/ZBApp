@@ -6,7 +6,7 @@ import { buddyFeedbackLabels } from "./contracts.ts";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { BuddyMemory, BuddyMemorySnapshot, BuddyUsage, SavedBuddyProposal } from "./contracts.ts";
-import { etag, replaceJson, RequestError, validateContactCreation, contactIdPattern } from "./repository.ts";
+import { etag, replaceJson, RequestError, validateIdentity, validateContactCreation, contactIdPattern } from "./repository.ts";
 
 export const buddyMemoryLimit = 5 * 1024 * 1024;
 const emptyMemory = (id: string): BuddyMemory => ({ version: 1, identity_id: id, conversations: [], proposals: [] });
@@ -30,6 +30,11 @@ function validUsage(usage: BuddyUsage) {
 }
 
 function validContactUpdate(p: SavedBuddyProposal) {
+  if (p.proposal_type === "identity_update") {
+    try { validateIdentity({ [p.identity_update.field]: p.identity_update.value }); }
+    catch { return false; }
+    return p.category === "identity" && !p.target_contact_id && typeof p.revision === "string";
+  }
   if (p.proposal_type === "contact_create") {
     try { validateContactCreation(p.contact_create); } catch { return false; }
     return !!p.target_contact_id && p.category === "contact" && typeof p.revision === "string";
@@ -47,6 +52,8 @@ function parseMemory(text: string, id: string): BuddyMemory {
   try { value = JSON.parse(text); } catch { throw new RequestError(500, "Buddy memory could not be read. The saved file has been left unchanged."); }
   if (!value || value.version !== 1 || value.identity_id !== id || !Array.isArray(value.conversations) || !Array.isArray(value.proposals)
     || value.conversations.some(c => !c || typeof c.conversation_id !== "string" || !["chat", "diary"].includes(c.mode) || !Array.isArray(c.turns)
+      || (c.purpose !== undefined && (c.purpose !== "missing_info" || c.mode !== "chat"))
+      || (c.missing_question_id !== undefined && (c.purpose !== "missing_info" || typeof c.missing_question_id !== "string" || !/^[a-f0-9]{24}$/.test(c.missing_question_id)))
       || c.turns.some((t, index) => !t || typeof t.request_id !== "string" || typeof t.content !== "string" || !["processing", "complete", "failed"].includes(t.status)
         || (t.feedback !== undefined && (!t.feedback || !Object.hasOwn(buddyFeedbackLabels, t.feedback.kind)
           || typeof t.feedback.target_request_id !== "string"

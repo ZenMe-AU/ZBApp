@@ -6,7 +6,7 @@ The Identity Repository is the API for identity-owned source records. The local 
 
 ## Business Context
 
-See [business-context.md](./business-context.md) for the complete bounded context diagram, aggregate definitions, domain services, and architectural decisions.
+See [business-context.md](./business-context.md) for the users, systems and domain boundaries.
 
 **Summary:** Customers control their own preferences through direct editing or AI Buddy assistance. Analysts read profiles for analysis. All changes are revision-checked and atomic. Buddy proposals require explicit approval before becoming saved preferences.
 
@@ -121,3 +121,18 @@ Contact folder IDs are chosen at creation and remain stable after later display-
 The existing Buddy messages endpoint also accepts `{ request_id, conversation_id, feedback: { kind, target_request_id }, mode?, diary_date?, diary_focus? }`. Kinds are `too_generic`, `misunderstood` and `more_specific`; the server supplies the button text and requires a completed target reply in that same owned conversation. Diary requests retain the original diary metadata. Each click appends a feedback turn with its own idempotent request ID, preserving the original question/reply. Failed generation can be retried with that same request ID; usage records each actual attempt.
 
 Context includes `rewrite_request` (original question and selected previous reply) and `conversation_feedback` for this conversation. Feedback in other conversations remains tagged historical memory and does not set the active conversation's style. Feedback turns are excluded from quoted user evidence for preference/contact extraction. Rewrites never generate new recommendations, even if the provider returns them. Existing recommendations remain independently reviewable; feedback is not approval, rejection, a new preference or model training. Old Buddy files remain readable; optional turn metadata requires no migration.
+
+
+### Missing Info ingestion and question preparation
+
+`POST /api/v1/profiles/{externalId}/missing-info` persists the original request, then awaits one Buddy rewrite containing only `owner_identity_id` and `original_question`. It retains the original question ID/text and links the generated `buddy_questions` entry through `source_ids`. Existing fixture-mode guards and repository ownership checks apply; production login remains deferred.
+
+Dashboard Chat can use the same ingestion endpoint with optional `source: { kind: "dashboard_chat", run_id, message_id }`. Its question ID is a stable owner/run/message-scoped UUID, not a fabricated Quest question. Dashboard resolves the target identity from its selected run and agent; QFF retains the original text and provenance under that owner. Repeating an unchanged request does not duplicate the question or invoke Buddy again; changing an existing question's source is rejected. Existing Quest entries without source metadata remain compatible. This adds an optional JSON field and requires no migration.
+
+The response includes `rewrite.status`: `ready`, `processing`, or `failed`. A persisted request whose rewrite is pending/failed returns **202**, so Dashboard keeps it deferred instead of answering or dropping it. Dashboard allows 130 seconds for this call, covering the provider's maximum 120-second timeout. This is an awaited operation, not an untracked background promise. No new queue service is introduced.
+
+A private, persisted `rewrite_attempt` lease prevents concurrent duplicate model calls; it can be reclaimed after 150 seconds following a crash. `rewrite_failed` records retryable failures without storing provider error details. Edited source text invalidates its generated links and supersedes an in-flight rewrite. Unchanged requests with generated wording make no additional model call. Identical generated wording merges source links only within the same owner.
+
+`POST /api/v1/profiles/{externalId}/missing-info/prepare` prepares **one** outstanding original per call. Use this for retry or a bounded backfill of older source-only records; repeat while the question-list response reports pending work. Stop and investigate failed responses rather than retrying continuously. `GET .../missing-info/questions` remains AI-free and includes `preparation: { pending, failed, processing }` alongside the page. No raw source text is exposed in grid rows.
+
+Optional fields extend the existing private `<id>-missing-info.json`; no database migration is required. Back up existing files before a bulk backfill. Preparation does not change identity, preferences, contacts or source resolution status. Reconciliation after approval still uses the separate existing review workflow; its 100-source/60,000-character guard remains. JSON file scanning and the 5 MiB write limit remain local-fixture constraints, not a claim of production-scale storage.

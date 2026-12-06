@@ -15,22 +15,28 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { initRepository } from "quest3Tier/dist/repository/table/repository.mjs";
 import questContainer from "quest3Tier/dist/di/diContainer.mjs";
+import { identityFacts } from "../agentChat.knowledge.mjs";
 import { createAgentOperations } from "./agent-operations.mjs";
+import { loadMissingInfo } from "./missing-info.mjs";
 import { toExternalProfileId } from "quest3Tier/dist/handler/profileId.mjs";
-import { NAMES } from "../agentChat.config.mjs";
+import { NAMES, rules } from "../agentChat.config.mjs";
+import { loadQffIdentities, type QffIdentity } from "../qff-identities.mjs";
+import { qffCards, qffPersona, readRunIdentities, saveRunIdentities } from "../qff-agent-context.mjs";
 import { isLocalAzurite } from "../agentChat.reset.mjs";
 import { getLlmModel, loadRuntimeSettings } from "../agentChat.llm.mjs";
 import { createRefereeContextBuilder } from "../agentChat.referee-context.mjs";
 import { sendLiveChat } from "../agentChat.live.mjs";
 import { createActivityRepository } from "../activity/activity-repository.mjs";
-import { answerResults, readAgentMemory, greetingReply } from "./results-chat.mjs";
+import { answerResults, completeResults, readAgentMemory, greetingReply } from "./results-chat.mjs";
+import { answerDigitalTwin, saveChatGap, type TwinReply } from "../agentChat.digital-twin.mjs";
 import { answerRefereeChat } from "./referee-chat.mjs";
 
 const VIEWER_DIR = path.dirname(fileURLToPath(import.meta.url));
 const viewerParent = path.resolve(VIEWER_DIR, "..");
 const DASHBOARD_DIR = path.basename(viewerParent) === "dist" ? path.resolve(VIEWER_DIR, "../..") : viewerParent;
 const SOURCE_VIEWER_DIR = path.join(DASHBOARD_DIR, "viewer");
-const RUNS_DIR = path.join(DASHBOARD_DIR, "runs");
+const RUNTIME_DIR = process.env.DASHBOARD_RUNTIME_DIR ?? DASHBOARD_DIR;
+const RUNS_DIR = path.join(RUNTIME_DIR, "runs");
 const REPO_DIR = path.resolve(DASHBOARD_DIR, "../..");
 const RUN_SCRIPT = path.join(DASHBOARD_DIR, "dist/agentChat.run.mjs");
 const AZURITE_BIN = path.join(REPO_DIR, "node_modules/azurite/dist/src/azurite.js");
@@ -48,6 +54,7 @@ const STATIC_FILES = {
   "/viewer-profiles.mjs": ["viewer-profiles.mjs", "text/javascript; charset=utf-8"],
   "/viewer-results.mjs": ["viewer-results.mjs", "text/javascript; charset=utf-8"],
   "/viewer-questions.mjs": ["viewer-questions.mjs", "text/javascript; charset=utf-8"],
+  "/viewer-missing-info.mjs": ["viewer-missing-info.mjs", "text/javascript; charset=utf-8"],
 } as const;
 type RunState = {
   status: string;
@@ -64,7 +71,7 @@ const tableRepositoryState: { value?: Promise<ReturnType<typeof initRepository>>
 const pendingHuman: { profileId?: string; name?: string } = {};
 const registeredHuman: { profileId?: string; name?: string } = {};
 const HUMAN_STATE_PATH = path.join(RUNS_DIR, ".human.json");
-const activityRepository = createActivityRepository(process.env.ACTIVITY_DB_PATH ?? path.join(DASHBOARD_DIR, "activity.lancedb"));
+const activityRepository = createActivityRepository(process.env.ACTIVITY_DB_PATH ?? path.join(RUNTIME_DIR, "activity.lancedb"));
 let resultsChatPending = false;
 let refereeChatPending = false;
 let agentOperations: ReturnType<typeof createAgentOperations> | undefined;
@@ -85,7 +92,7 @@ async function localSettings() {
   return loadRuntimeSettings(CHILD_ENV);
 }
 
-async function getAgentOids(): Promise<Record<string, string>> {
+async function legacyAgentOids(): Promise<Record<string, string>> {
   const { AGENTS } = await import("./viewer-data.mjs");
   return Object.fromEntries(await Promise.all(AGENTS.map(async (name) => {
     const text = await readFile(path.join(DASHBOARD_DIR, name, `${name}.agent.md`), "utf8");
@@ -96,9 +103,32 @@ async function getAgentOids(): Promise<Record<string, string>> {
   })));
 }
 
-async function getQuestionsForAgent(name: string, externalId = toExternalProfileId) {
-  if (!AGENT_NAMES.has(name)) throw new Error("Unknown agent");
-  const profileId = await resolveQuestProfileId((await getAgentOids())[name]);
+let currentIdentities: { settings: string; loadedAt: number; identities: QffIdentity[] } | undefined;
+async function getCurrentIdentities(fresh = false) {
+  const env = await localSettings();
+  const settings = JSON.stringify([env.AGENTS, env.QFF_IDENTITY_API_URL]);
+  if (!fresh && currentIdentities?.settings === settings && Date.now() - currentIdentities.loadedAt < 30_000) return currentIdentities.identities;
+  const identities = await loadQffIdentities(env);
+  currentIdentities = { settings, loadedAt: Date.now(), identities };
+  return identities;
+}
+
+async function getAgentCards(run = "", fresh = false): Promise<Array<{ identityId: string; displayName: string; location?: string; externalId?: string; role: "agent" }>> {
+  const identities = run ? await readRunIdentities(RUNS_DIR, run) : await getCurrentIdentities(fresh);
+  if (identities) return qffCards(identities);
+  const oids = await legacyAgentOids();
+  return NAMES.map(name => ({ identityId: name, displayName: name, location: "Brisbane", externalId: oids[name], role: "agent" as const }));
+}
+
+async function getAgentOids(run = ""): Promise<Record<string, string>> {
+  const cards = await getAgentCards(run);
+  return Object.fromEntries(cards.map(card => [card.identityId, card.externalId ?? card.identityId]));
+}
+
+async function getQuestionsForAgent(name: string, externalId = toExternalProfileId, run = "") {
+  const oids = await getAgentOids(run);
+  if (!Object.hasOwn(oids, name)) throw new Error("Unknown agent");
+  const profileId = await resolveQuestProfileId(oids[name]);
   const repository = await getTableRepository();
   const list = await repository.getCombinationListByUser(profileId);
   if (!Array.isArray(list)) throw new Error("Quest repository returned an invalid question list");
@@ -113,9 +143,8 @@ async function getQuestionsForAgent(name: string, externalId = toExternalProfile
   })));
 }
 
-async function getAnswersForAgent(name: string, questionId: string, externalId = toExternalProfileId) {
-  if (!AGENT_NAMES.has(name)) throw new Error("Unknown agent");
-  const questions = await getQuestionsForAgent(name, externalId);
+async function getAnswersForAgent(name: string, questionId: string, externalId = toExternalProfileId, run = "") {
+  const questions = await getQuestionsForAgent(name, externalId, run);
   if (!questions.some((question) => question && typeof question === "object" && "id" in question && question.id === questionId)) return undefined;
   const repository = await getTableRepository();
   const list = await repository.getAnswerListByQuestionId(questionId);
@@ -123,7 +152,7 @@ async function getAnswersForAgent(name: string, questionId: string, externalId =
   if (list.some((answer) => !answer || typeof answer !== "object" || answer.questionId !== questionId)) {
     throw new Error("Quest repository returned data for a different question");
   }
-  const participants = Object.entries(await getAgentOids());
+  const participants = (await getAgentCards(run)).map(card => [card.displayName, card.externalId ?? card.identityId]);
   if (registeredHuman.profileId) participants.push([registeredHuman.name ?? "Participant", registeredHuman.profileId]);
   const namesByProfileId = new Map<string, string>();
   for (const [name, oid] of participants) {
@@ -139,14 +168,13 @@ async function getAnswersForAgent(name: string, questionId: string, externalId =
   }));
 }
 
-async function readRefereeApi(actor: string, apiPath: string, externalId = toExternalProfileId) {
-  if (apiPath === "/questions") return getQuestionsForAgent(actor, externalId);
+async function readRefereeApi(actor: string, apiPath: string, externalId = toExternalProfileId, run = "") {
+  if (apiPath === "/questions") return getQuestionsForAgent(actor, externalId, run);
   const answers = apiPath.match(/^\/question\/([A-Za-z0-9-]+)\/answers$/);
-  if (answers) return getAnswersForAgent(actor, answers[1], externalId);
+  if (answers) return getAnswersForAgent(actor, answers[1], externalId, run);
   throw new Error(`Referee API path is not implemented: ${apiPath}`);
 }
 
-const buildRefereeContext = createRefereeContextBuilder({ dashboardDir: DASHBOARD_DIR, repositoryDir: REPO_DIR, activity: activityRepository, readApi: readRefereeApi });
 
 const spawnPnpm = (args: string[], cwd: string, env = CHILD_ENV) =>
   spawn(process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "pnpm", process.platform === "win32" ? ["/d", "/s", "/c", "pnpm", ...args] : args, {
@@ -200,7 +228,7 @@ async function getTableRepository(loadSettings = localSettings, initialize = ini
 async function resolveQuestProfileId(externalId: string): Promise<string> {
   const repository = await getTableRepository();
   const profile = await repository.findProfileByExternalId(externalId);
-  if (!profile) throw new Error(`Quest profile not found for external ID: ${externalId}`);
+  if (!profile) throw Object.assign(new Error(`Quest profile not found for external ID: ${externalId}`), { code: "PROFILE_NOT_PROVISIONED" });
   return profile.id;
 }
 
@@ -233,7 +261,7 @@ function send(response, status, contentType, body) {
 }
 
 const sendJson = (response, status, body) => send(response, status, "application/json; charset=utf-8", JSON.stringify(body));
-const isSameOrigin = (request) => request.headers.origin === `http://${HOST}:${PORT}`;
+const isSameOrigin = (request) => [`http://${HOST}:${PORT}`, `http://localhost:${PORT}`].includes(request.headers.origin);
 const isQuestUiOrigin = (request) => ["http://localhost:5186", "http://127.0.0.1:5186"].includes(request.headers.origin ?? "");
 const sendJoinJson = (response, status, body, origin) => {
   response.writeHead(status, {
@@ -251,9 +279,17 @@ const CHAT_SCHEMA = {
   properties: { answer: { type: "string" } },
   required: ["answer"],
 };
-const AGENT_NAMES = new Set(["Mike", "Bella", "Ian", "Eric"]);
 
 const chatModel = (env: NodeJS.ProcessEnv, fallback = "") => getLlmModel("CHAT", env, fallback);
+
+function chatFailureMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/Answer has no valid confirmed evidence|proposed answer could not be verified|Invalid knowledge assessment|Invalid digital twin answer/.test(message)) {
+    return "The answer could not be verified against this person's saved information. Please try again. No question was saved to Missing Info because a verification failure does not establish that information is missing.";
+  }
+  if (message.includes("ECONNREFUSED 127.0.0.1:10002")) return "The local question storage is unavailable. Restart Dashboard to reconnect, then try again.";
+  return message;
+}
 
 async function readJson(request) {
   const chunks: Buffer[] = [];
@@ -270,36 +306,36 @@ async function answerAboutRun(run: string, message: string, history: unknown[], 
         if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
       }
     }
-    const agentFile = await readFile(path.join(DASHBOARD_DIR, agent, `${agent}.agent.md`), "utf8");
-    const match = agentFile.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-    if (!match) throw new Error(`Invalid agent profile for ${agent}`);
-    const model = match[1].match(/^model:\s*(\S+)\s*$/m)?.[1] ?? "";
-    const memory = await readAgentMemory(path.join(DASHBOARD_DIR, agent));
-    const report = await readFile(path.join(RUNS_DIR, run.replace(/\.chat\.md$/, ".md")), "utf8").catch(() => "");
-    const legacyChat = await readFile(path.join(RUNS_DIR, run), "utf8").catch(() => "");
-    const structuredEvents = legacyChat ? [] : await activityRepository.listByRun(run);
+    const identities = await readRunIdentities(RUNS_DIR, run);
+    const identity = identities?.find(item => item.identityId === agent);
+    let persona: string, model = "", memory: string;
+    if (identities) {
+      if (!identity) throw new Error("Agent did not participate in this run");
+      persona = qffPersona(identity);
+      memory = await readAgentMemory(path.join(RUNTIME_DIR, "participants", identity.identityId));
+    } else {
+      if (!NAMES.includes(agent)) throw new Error("Unknown historical agent");
+      const agentFile = await readFile(path.join(DASHBOARD_DIR, agent, `${agent}.agent.md`), "utf8");
+      const match = agentFile.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+      if (!match) throw new Error(`Invalid agent profile for ${agent}`);
+      model = match[1].match(/^model:\s*(\S+)\s*$/m)?.[1] ?? "";
+      persona = match[2];
+      memory = await readAgentMemory(path.join(DASHBOARD_DIR, agent));
+    }
+    const report = identity ? "" : await readFile(path.join(RUNS_DIR, run.replace(/\.chat\.md$/, ".md")), "utf8").catch(() => "");
+    const legacyChat = identity ? "" : await readFile(path.join(RUNS_DIR, run), "utf8").catch(() => "");
+    const structuredEvents = legacyChat ? [] : (await activityRepository.listByRun(run)).filter(event => !identity || event.actorName === agent);
+    const questions = identity ? await getQuestionsForAgent(agent, toExternalProfileId, run) : undefined;
     const chat = legacyChat || structuredEvents.map((event) =>
       `[${event.occurredAt}] ${event.actorName ?? "System"} ${event.eventType} ${JSON.stringify(event.eventData)}`
     ).join("\n");
     const env = await localSettings();
-    return answerResults(
-      {
-        systemPrompt: `You are ${agent}. Stay in character using the supplied persona, saved relationship memory and completed Q3 run. Continue the conversation naturally. Do not call tools, claim to perform Q3 actions, or reveal private persona facts that your disclosure rules prohibit.`,
-        input: {
-          message,
-          history: history.slice(-12),
-          persona: match[2].slice(0, 12000),
-          memory: memory.slice(-12000),
-          report: report.slice(-20000),
-          runChat: chat.slice(-12000),
-        },
-        model: chatModel(env, model),
-        schema: CHAT_SCHEMA,
-        sandbox: RUNS_DIR,
-        options: { effort: "low", thinking: false, maxTokens: 512 },
-      },
-      env
-    );
+    return answerDigitalTwin({ owner_identity_id: identity?.identityId ?? agent, display_name: identity?.displayName ?? agent,
+      message, history: history.slice(-12), confirmed_facts: identity ? identityFacts(identity) : {},
+      disclosure_rules: `${rules(identity?.displayName ?? agent)}\n${persona}`,
+      context: { questions, memory: memory.slice(-12000), report: report.slice(-20000), runChat: chat.slice(-12000) },
+    }, (systemPrompt, input, schema) => completeResults({ systemPrompt, input, schema, model: chatModel(env, model), sandbox: RUNS_DIR,
+      options: { effort: "low", thinking: false, maxTokens: 1200 } }, env));
   }
   if (state.runProcess || ["starting", "waiting-for-human"].includes(state.run.status)) {
     throw new Error("The results assistant is available after the run ends. Select an active agent to chat during the run.");
@@ -371,17 +407,27 @@ async function startRun(humanProfileId?: string, humanName = "Human") {
   const humanMode = Boolean(humanProfileId);
   state.run = { status: "starting", humanMode, ...(humanProfileId && { humanProfileId, humanName }), startedAt: new Date().toISOString() };
   console.log(`Starting agent run${humanMode ? " with a Q3 human participant" : ""}...`);
+  const identities = await getCurrentIdentities(true);
+  if (identities.length + Number(humanMode) < 2) throw new Error("Select at least two agents, or one agent and a registered human.");
+  const runId = `${new Date().toISOString().replaceAll(":", "-")}_qff-${randomUUID()}.chat.md`;
+  await saveRunIdentities(RUNS_DIR, runId, identities);
   await ensureServices();
   questContainer.register("repository", await getTableRepository());
-  const operations = createAgentOperations(await getAgentOids());
+  const operations = createAgentOperations(Object.fromEntries(identities.map(identity => [identity.identityId, identity.identityId])),
+    Object.fromEntries(identities.map(identity => [identity.identityId, identity.displayName])),
+    Object.fromEntries(identities.map(identity => [identity.identityId, identityFacts(identity)])));
   agentOperations = operations;
-  const childEnv = { ...(await localSettings()), AGENT_RUN: "1",
+  const childEnv = { ...(await localSettings()), AGENT_RUN: "1", QFF_RUN_ID: runId, HUMAN_NAME: humanName,
     DASHBOARD_URL: `http://${HOST}:${PORT}`, AGENT_EXECUTION_TOKENS: JSON.stringify(operations.tokens) };
   if (humanMode) Object.assign(childEnv, { HUMAN_RUN: "1", HUMAN_PROFILE_ID: humanProfileId });
   const child = spawn(process.execPath, [RUN_SCRIPT], {
     cwd: DASHBOARD_DIR,
     env: childEnv,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let failureMessage = "";
+  child.on("message", (message: unknown) => {
+    if (message && typeof message === "object" && "type" in message && message.type === "run.failed" && "error" in message && typeof message.error === "string") failureMessage = message.error.slice(0, 2000);
   });
   state.runProcess = child;
   state.run = { ...state.run, status: "running" };
@@ -396,7 +442,7 @@ async function startRun(humanProfileId?: string, humanName = "Human") {
     else console.log("Agent run completed.");
   };
   child.once("error", (error) => finish("failed", { error: error.message }));
-  child.once("exit", (code) => finish(code === 0 ? "passed" : "failed", { exitCode: code }));
+  child.once("exit", (code) => finish(code === 0 ? "passed" : "failed", { exitCode: code, ...(code !== 0 && { error: failureMessage || `Agent process exited with code ${code}. Check the Dashboard server log.` }) }));
 }
 
 async function waitForPendingHuman(timeoutMs = 2000) {
@@ -432,13 +478,18 @@ async function handle(request, response) {
       const greeting = greetingReply(message);
       if (greeting) return sendJson(response, 200, { answer: greeting, evidence: { scope: body.scope ?? "selected-run", activity: [], memories: [], repository: [], api: [] } });
       refereeChatPending = true;
-      const context = await buildRefereeContext({ runId: run, question: message, scope: body.scope, apiRequests: NAMES.map((actor) => ({ actor, path: "/questions" })) });
+      const identities = await readRunIdentities(RUNS_DIR, run);
+      const actors = Object.keys(await getAgentOids(run));
+      const builder = createRefereeContextBuilder({ dashboardDir: DASHBOARD_DIR, repositoryDir: REPO_DIR, activity: activityRepository,
+        actors, memoryRoot: identities ? path.join(RUNTIME_DIR, "participants") : DASHBOARD_DIR,
+        readApi: (actor, apiPath) => readRefereeApi(actor, apiPath, toExternalProfileId, run) });
+      const context = await builder({ runId: run, question: message, scope: body.scope, apiRequests: actors.map(actor => ({ actor, path: "/questions" })) });
       const env = await localSettings();
       const result = await answerRefereeChat({ message, history: body.history, context, model: getLlmModel("REFEREE", env, env.JUDGE_MODEL ?? ""), env });
       return sendJson(response, 200, result);
     } catch (error) {
       console.error("Referee chat failed:", error);
-      return sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
+      return sendJson(response, 503, { error: chatFailureMessage(error) });
     } finally {
       refereeChatPending = false;
     }
@@ -452,15 +503,31 @@ async function handle(request, response) {
       const message = typeof body.message === "string" ? body.message.trim() : "";
       const agent = typeof body.agent === "string" ? body.agent : "";
       if (!isRunName(run) || !runs.some((item) => item.name === run)) return sendJson(response, 404, { error: "Run not found" });
-      if (agent && !AGENT_NAMES.has(agent)) return sendJson(response, 400, { error: "Unknown agent" });
+      if (agent && !Object.hasOwn(await getAgentOids(run), agent)) return sendJson(response, 400, { error: "Unknown agent" });
       if (!message || message.length > 1000) return sendJson(response, 400, { error: "Message must be 1-1000 characters" });
+      if (body.request_id !== undefined && (typeof body.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.request_id))) return sendJson(response, 400, { error: "Invalid chat request ID" });
       const greeting = greetingReply(message);
       if (greeting) return sendJson(response, 200, { answer: greeting });
       const result = await answerAboutRun(run, message, Array.isArray(body.history) ? body.history : [], agent);
+      if (agent) {
+        const reply = result as TwinReply;
+        if (!["supported", "general", "private", "missing"].includes(reply.disposition)) throw new Error("This agent reply did not pass digital twin verification. Restart the run and retry.");
+        if (reply.disposition === "missing") {
+          const owner = (await readRunIdentities(RUNS_DIR, run))?.find(identity => identity.identityId === agent);
+          if (!owner) return sendJson(response, 200, { ...reply, answer: `${reply.answer} This legacy run has no QFF identity, so the question could not be saved.`, missing_info: { saved: false } });
+          const requestId = body.request_id?.toLowerCase() ?? "";
+          try {
+            const saved = await saveChatGap(owner.identityId, run, message, requestId, await localSettings());
+            return sendJson(response, 200, { ...reply, answer: `${reply.answer} I've saved the question to ${owner.displayName}'s Missing Info.${saved.preparation === "ready" ? "" : " Buddy's question wording is not ready yet."}`, missing_info: { saved: true, ...saved } });
+          } catch {
+            return sendJson(response, 200, { ...reply, answer: `${reply.answer} I couldn't confirm that the question was saved to Missing Info. Please retry.`, missing_info: { saved: false } });
+          }
+        }
+      }
       return sendJson(response, 200, { answer: result.answer });
     } catch (error) {
       console.error("Run chat failed:", error);
-      return sendJson(response, 503, { error: error instanceof Error ? error.message : String(error) });
+      return sendJson(response, 503, { error: chatFailureMessage(error) });
     }
   }
   if (request.method === "POST" && url.pathname === "/api/answers") {
@@ -469,9 +536,10 @@ async function handle(request, response) {
       const body = await readJson(request);
       const person = typeof body.person === "string" ? body.person : "";
       const questionId = typeof body.questionId === "string" ? body.questionId.trim() : "";
-      if (!AGENT_NAMES.has(person)) return sendJson(response, 400, { error: "Select a known agent" });
+      const run = typeof body.run === "string" ? body.run : "";
+      if (!Object.hasOwn(await getAgentOids(run), person)) return sendJson(response, 400, { error: "Select a known agent" });
       if (!questionId) return sendJson(response, 400, { error: "Question ID is required" });
-      const answers = await getAnswersForAgent(person, questionId);
+      const answers = await getAnswersForAgent(person, questionId, toExternalProfileId, run);
       if (!answers) return sendJson(response, 403, { error: "Question is not accessible to this person" });
       const activity = await activityRepository.listByQuestion(questionId);
       const runStarts = (await Promise.all([...new Set(activity.map((event) => event.runId))].map((runId) => activityRepository.listByRun(runId))))
@@ -581,16 +649,33 @@ async function handle(request, response) {
   if (url.pathname === "/api/run") return sendJson(response, 200, state.run);
   if (url.pathname === "/api/questions") {
     const person = url.searchParams.get("person") ?? "";
-    if (!AGENT_NAMES.has(person)) return sendJson(response, 400, { error: "Select a known agent" });
+    const run = url.searchParams.get("run") ?? "";
     try {
-      return sendJson(response, 200, { questions: await getQuestionsForAgent(person) });
+      if (!Object.hasOwn(await getAgentOids(run), person)) return sendJson(response, 400, { error: "Select a known agent" });
+      return sendJson(response, 200, { questions: await getQuestionsForAgent(person, toExternalProfileId, run) });
     } catch (error) {
+      if (error.code === "PROFILE_NOT_PROVISIONED") return sendJson(response, 200, { questions: [], needsSetup: true });
       console.error(`Could not load questions for ${person}:`, error);
       return sendJson(response, 502, { error: error instanceof Error ? error.message : String(error) });
     }
   }
   if (url.pathname === "/api/runs") return sendJson(response, 200, { runs: await listRuns() });
-  if (url.pathname === "/api/agents") return sendJson(response, 200, { oids: await getAgentOids() });
+  if (url.pathname === "/api/missing-info") {
+    try {
+      const run = url.searchParams.get("run") ?? "";
+      if (run && (!isRunName(run) || !(await listRuns()).some(item => item.name === run))) return sendJson(response, 404, { error: "Run not found" });
+      const identities = run ? await readRunIdentities(RUNS_DIR, run) : await getCurrentIdentities();
+      if (!identities) return sendJson(response, 409, { error: "This legacy run has no QFF identity snapshot. Select Configured agents or a QFF run." });
+      return sendJson(response, 200, await loadMissingInfo(identities, await localSettings()));
+    } catch { return sendJson(response, 502, { error: "Could not load Missing Info from Identity Repository." }); }
+  }
+  if (url.pathname === "/api/agents") {
+    try {
+      const run = url.searchParams.get("run") ?? "";
+      const agents = await getAgentCards(run, true);
+      return sendJson(response, 200, { agents, oids: Object.fromEntries(agents.map(agent => [agent.identityId, agent.externalId ?? agent.identityId])) });
+    } catch (error) { return sendJson(response, 503, { error: error instanceof Error ? error.message : "Could not load QFF identities" }); }
+  }
   if (url.pathname === "/api/activity") {
     const runs = await listRuns();
     const requestedRun = url.searchParams.get("run");
@@ -642,6 +727,9 @@ async function handle(request, response) {
 }
 
 async function selfCheck() {
+  assert.match(chatFailureMessage(new Error("Answer has no valid confirmed evidence; no answer was released.")), /could not be verified.*No question was saved/);
+  assert.match(chatFailureMessage(new Error("connect ECONNREFUSED 127.0.0.1:10002")), /local question storage is unavailable/);
+  assert.equal(chatFailureMessage(new Error("Provider offline")), "Provider offline");
   const storageKeys = ["AzureWebJobsStorage", "AzureWebJobsStorage__tableServiceUri", "AzureWebJobsStorage__clientId"];
   const savedStorage = storageKeys.map((key) => process.env[key]);
   try {
@@ -721,10 +809,14 @@ async function selfCheck() {
   const { groupQuestions } = await import("./viewer-questions.mjs");
   assert.equal(isRunName("../secret.chat.md"), false);
   assert.equal(isSameOrigin({ headers: { origin: `http://${HOST}:${PORT}` } }), true);
+  assert.equal(isSameOrigin({ headers: { origin: `http://localhost:${PORT}` } }), true);
+  assert.equal(isSameOrigin({ headers: { origin: `http://localhost:${PORT + 1}` } }), false);
+  assert.equal(isSameOrigin({ headers: { origin: `http://localhost.evil.test:${PORT}` } }), false);
+  assert.equal(isSameOrigin({ headers: {} }), false);
   assert.equal(isSameOrigin({ headers: { origin: "https://example.com" } }), false);
   assert.equal(isQuestUiOrigin({ headers: { origin: "http://localhost:5186" } }), true);
   assert.equal(isQuestUiOrigin({ headers: { origin: "https://example.com" } }), false);
-  const agentOids = await getAgentOids();
+  const agentOids = await getAgentOids("self-check.chat.md");
   const repository = await getTableRepository();
   const originalRepository = { ...repository };
   const originalFetch = globalThis.fetch;
@@ -753,23 +845,23 @@ async function selfCheck() {
       answerReads++;
       return [answer, { ...answer, id: "a-2", profileId: "unknown-author", answerCount: 1 }];
     };
-    const questions = await readRefereeApi("Mike", "/questions", externalId);
+    const questions = await readRefereeApi("Mike", "/questions", externalId, "self-check.chat.md");
     assert.equal(questions[0].profileId, agentOids.Mike);
     assert.equal(questions[0].latestAnswer.profileId, agentOids.Mike);
     assert.equal(questions[0].isOwner, true);
     assert.equal(questions[1].profileId, agentOids.Bella);
     assert.equal(questions[1].isOwner, false);
-    const answers = await readRefereeApi("Mike", "/question/q-1/answers", externalId);
+    const answers = await readRefereeApi("Mike", "/question/q-1/answers", externalId, "self-check.chat.md");
     assert.equal(answers[0].answeredBy, "Mike");
     assert.equal(answers[0].isEdited, true);
     assert.equal(answers[0].profileId, undefined);
     assert.equal(answers[0].answerCount, undefined);
     assert.equal(answers[1].answeredBy, "Unknown participant");
     assert.equal(answers[1].isEdited, false);
-    assert.equal(await getAnswersForAgent("Mike", "unrelated", externalId), undefined);
+    assert.equal(await getAnswersForAgent("Mike", "unrelated", externalId, "self-check.chat.md"), undefined);
     assert.equal(answerReads, 1);
     repository.getAnswerListByQuestionId = async () => [{ ...answer, questionId: "wrong" }];
-    await assert.rejects(() => getAnswersForAgent("Mike", "q-1", externalId), /different question/);
+    await assert.rejects(() => getAnswersForAgent("Mike", "q-1", externalId, "self-check.chat.md"), /different question/);
     repository.listFriends = async (id) => {
       assert.equal(id, "internal-Mike");
       return [{ id: "internal-Bella", name: "Bella", degree: 1, path: [id, "internal-Bella"] }];
@@ -779,10 +871,10 @@ async function selfCheck() {
     assert.deepEqual(network.Mike, [{ id: agentOids.Bella, name: "Bella", degree: 1, path: [agentOids.Mike, agentOids.Bella] }]);
     assert.deepEqual(await getRunNetwork("empty.chat.md", externalId, async () => ""), {});
     repository.findProfileByExternalId = async () => null;
-    await assert.rejects(() => getQuestionsForAgent("Mike", externalId), /Quest profile not found/);
+    await assert.rejects(() => getQuestionsForAgent("Mike", externalId, "self-check.chat.md"), /Quest profile not found/);
     await assert.rejects(() => getRunNetwork("historical.chat.md", externalId, report), /Quest profile not found/);
     repository.findProfileByExternalId = async () => { throw new Error("Storage unavailable"); };
-    await assert.rejects(() => getQuestionsForAgent("Mike", externalId), /Storage unavailable/);
+    await assert.rejects(() => getQuestionsForAgent("Mike", externalId, "self-check.chat.md"), /Storage unavailable/);
   } finally {
     Object.assign(repository, originalRepository);
     globalThis.fetch = originalFetch;
@@ -913,7 +1005,7 @@ if (process.argv.includes("--check")) {
   await selfCheck();
 } else {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error("AGENT_VIEW_PORT must be a valid port");
-  await getTableRepository();
+  await ensureServices();
   const server = createServer((request, response) =>
     handle(request, response).catch((error) => {
       console.error(error);

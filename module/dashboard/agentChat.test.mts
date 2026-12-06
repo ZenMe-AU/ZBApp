@@ -8,13 +8,13 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { TableClient } from "@azure/data-tables";
-import { invalidAction, learningCoverage, needsAnswer, offlineActionReason, participantFriends, rules } from "./agentChat.config.mjs";
+import { invalidAction, learningCoverage, needsAnswer, offlineActionReason, participantFriends, rules, withAnswerDuration, repeatedQuestionReason } from "./agentChat.config.mjs";
 import { factMemory, promptMemory } from "./agentChat.memory.mjs";
 import { assertLlmReady, getLlmProvider, getLlmModel, loadRuntimeSettings, getProviderInstance, llm, OpenvinoProvider, ClaudeProvider, OpenaiCompatibleProvider } from "./agentChat.llm.mjs";
 import { list, receiveDashboardMessage, replyToDashboard, runAgentChat } from "./agentChat.run.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { report } from "./agentChat.report.mjs";
-import { HUMAN_NAME, pickParticipants, writeMemory } from "./agentChat.setup.mjs";
+import { HUMAN_NAME, writeMemory } from "./agentChat.setup.mjs";
 import { belongsToExperiment, isLocalAzurite, resetExperiment } from "./agentChat.reset.mjs";
 
 const originalFetch = globalThis.fetch;
@@ -61,9 +61,9 @@ describe("Dashboard agent transport", () => {
 describe("agent option rules", () => {
   test("prioritises reusable factual questions", () => {
     const prompt = rules("Mike");
-    expect(prompt).toContain("Maximise verified facts learned per question");
-    expect(prompt).toContain("hobbies and interests, weekend activities, entertainment preferences");
-    expect(prompt).toContain("Re-use each strong question");
+    expect(prompt).not.toContain("Early questions should establish, in order");
+    expect(prompt).toContain("an answer this person actually gave you");
+    expect(prompt).toContain("Re-use your own question with another person only when it is relevant");
     expect(prompt).toContain("Creating a question does not publish it");
     expect(prompt).toContain("one fact dimension at a time");
     expect(prompt).toContain("A question directly shared with you through Q3 is valid");
@@ -82,7 +82,7 @@ describe("agent option rules", () => {
 
   test("asks about person attributes and never guesses identity", () => {
     const prompt = rules("Mike");
-    expect(prompt).toContain("What do you enjoy doing on weekends?");
+    expect(prompt).toContain("there is no shared topic order to complete");
     expect(prompt).toContain("Do not ask for a full name, phone number, email, home address or exact location");
     expect(prompt).toContain("Never decide who someone is from a single question or answer");
     expect(prompt).toContain("Never state or store a guess as a fact");
@@ -236,7 +236,7 @@ describe("learning coverage", () => {
     expect(learningCoverage(agent, questions)["Person E123"]).toEqual({
       known: ["work"],
       missing: ["hobby", "weekend", "entertainment", "lifestyle"],
-      phase: "basics",
+      phase: "connections",
     });
   });
 });
@@ -453,7 +453,8 @@ describe("live dashboard conversation", () => {
     vi.stubEnv("LLM_PROVIDER", "openvino");
     const provider = getProviderInstance();
     if (!(provider instanceof OpenvinoProvider)) throw new Error("Expected OpenVINO provider");
-    const generate = vi.fn().mockResolvedValue({ texts: ['{"answer":"I will consider sharing next."}'] });
+    const generate = vi.fn().mockResolvedValueOnce({ texts: ['{"status":"general","answer":"I will consider sharing next.","evidence":[]}'] })
+      .mockResolvedValueOnce({ texts: ['{"verdict":"general"}'] });
     const getPipeline = vi.spyOn(provider, "getPipeline").mockResolvedValue({ generate });
     globalThis.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ return: { list: [] } })));
     const agent = {
@@ -481,8 +482,9 @@ describe("live dashboard conversation", () => {
     expect(context.dashboardChat).toEqual([{ role: "user", content: "Share questions with Jake" }]);
     expect(context.recent).toBeDefined();
     expect(context.memory).toEqual({ Mike: "### Facts\n- Known Q3 fact" });
-    await expect(replyToDashboard(agent, context, os.tmpdir(), say)).resolves.toBe("I will consider sharing next.");
-    expect(getPipeline).toHaveBeenCalledExactlyOnceWith("haiku");
+    await expect(replyToDashboard(agent, context, os.tmpdir(), say)).resolves.toEqual({ answer: "I will consider sharing next.", disposition: "general" });
+    expect(getPipeline).toHaveBeenCalledTimes(2);
+    expect(getPipeline.mock.calls.every(([model]) => model === "haiku")).toBe(true);
     const prompt = generate.mock.calls[0][0];
     expect(prompt).toContain("Share questions with Jake");
     expect(prompt).toContain("Waiting for answers");
@@ -513,27 +515,37 @@ describe.skipIf(!process.env.AGENT_RUN)("agent chat run", () => {
   }, 60 * 60 * 1000);
 });
 
+test("answer duration is measured by the harness, including when the model omits or invents it", () => {
+  const omitted = { method: "POST", path: "/question/q-1/answer", body: { option: "Walks" } };
+  expect(withAnswerDuration(omitted, 1234.6).body).toEqual({ option: "Walks", duration: 1235 });
+  expect(omitted.body).toEqual({ option: "Walks" });
+  expect(withAnswerDuration({ ...omitted, body: { option: "Walks", duration: "a while" } }, 50).body.duration).toBe(50);
+  const create = { method: "POST", path: "/question", body: { title: "Walks" } };
+  expect(withAnswerDuration(create, 50)).toBe(create);
+  expect(withAnswerDuration({ ...omitted, body: null }, 50).body).toBeNull();
+});
 
-test("rotates all agents after completed human runs, ignoring chat logs and unrelated files", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "agent-rotation-"));
-  vi.stubEnv("AGENTS", "");
-  try {
-    await writeFile(path.join(directory, "README.md"), "notes");
-    await writeFile(path.join(directory, "2026-11-17T05-52-29.396Z_Ian-Eric-Mike-Josh Kim (Zenedu).chat.md"), "incomplete");
-    const expected = [
-      ["Mike", "Bella", "Ian"],
-      ["Bella", "Ian", "Eric"],
-      ["Ian", "Eric", "Mike"],
-      ["Eric", "Mike", "Bella"],
-      ["Mike", "Bella", "Ian"],
-    ];
-    for (let count = 0; count < expected.length; count++) {
-      expect(await pickParticipants(directory)).toEqual(expected[count]);
-      await writeFile(path.join(directory, `2026-11-17T05-52-0${count}.396Z_Ian-Eric-Mike-Josh Kim (Zenedu).md`), "report");
-    }
-    vi.stubEnv("AGENTS", "Bella, Eric, Mike");
-    expect(await pickParticipants(directory)).toEqual(["Bella", "Eric", "Mike"]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+test("a named participant's new answer wakes a waiting agent and is not announced twice", async () => {
+  globalThis.fetch = vi.fn(async (_url, init) => {
+    const { path } = JSON.parse(String(init.body));
+    const list = path === "/questions" ? [{ id: "q1", profileId: "DM", title: "Music", questionText: "Which music?", latestAnswer: null }]
+      : path.endsWith("/answers") ? [{ id: "a1", profileId: "ET", optionAnswerList: ["Jazz"] }]
+      : [{ id: "ET", name: "Contact" }];
+    return Response.json({ return: { list } });
+  });
+  const agent = { name: "DM", profileId: "DM", token: "test", shareableIds: new Set(["ET"]), labelsById: { ET: "Person 1" },
+    labelsByName: { DM: "you", ET: "Person 1" }, realNamesById: { DM: "DM", ET: "ET" }, seen: new Set(["q1"]), digested: new Set(),
+    memory: {}, recent: [], used: { questionWrites: 1, answerWrites: 0 }, steps: 1, online: ["Person 1"], dashboardChat: [], waiting: true, idle: 1 };
+  const first = await receiveDashboardMessage(agent, "Continue", vi.fn());
+  expect(first.news).toEqual(['New answer on "Music": Jazz']);
+  const second = await receiveDashboardMessage(agent, "Continue", vi.fn());
+  expect(second.news).toEqual([]);
+});
+
+test("repeated visible question text is rejected without blocking a new dimension or an edit", () => {
+  const visible = [{ id: "q1", text: "What do you photograph?" }];
+  expect(repeatedQuestionReason("POST", "/question", { questionText: "What DO you photograph !" }, visible)).toContain("already-visible:q1");
+  expect(repeatedQuestionReason("POST", "/question", { questionText: "What would you like to learn next?" }, visible)).toBeNull();
+  expect(repeatedQuestionReason("PATCH", "/question/q1", { questionText: visible[0].text }, visible)).toBeNull();
+  expect(repeatedQuestionReason("POST", "/question", { questionText: visible[0].text }, [])).toBeNull();
 });

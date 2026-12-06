@@ -16,9 +16,17 @@ flowchart LR
 
   subgraph Repo["Identity Repository"]
     API["Identity Repository API"]
-    Files["Identity fixture files<br/>Identities/{id}/"]
+    subgraph Records["Current user's saved records"]
+      ProfileData["Profile records"]
+      PreferenceData["Preference and context records"]
+      ContactData["Contact records<br/>What this user knows about others"]
+      MemoryData["Buddy memory and recommendation records"]
+      MissingData["Missing Info records"]
+    end
+    BuddyBackend["AI Buddy backend<br/>Prepares context and generates replies"]
   end
 
+  Dashboard["Dashboard<br/>Identity agents"]
   LLM["Configured LLM provider<br/>OpenAI-compatible"]
 
   User -->|"Select profile; edit own details"| Profile

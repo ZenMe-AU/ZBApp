@@ -120,7 +120,7 @@ export async function checkEditorRegressions(page, backend) {
   await page.getByRole('dialog', { name: 'Open a profile' }).waitFor();
   assert.equal(await page.locator('#profile-select').inputValue(), id);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'My profile', exact: true }).click();
+  await page.locator(".sidebar-bottom").click();
   await page.getByLabel('Age', { exact: true }).fill('151');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.getByText('Age must be between 0 and 150.', { exact: true }).waitFor();

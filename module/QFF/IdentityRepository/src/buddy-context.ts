@@ -6,6 +6,8 @@ import type { BuddyConversation, BuddyMemory, BuddyMessage, ContactSnapshot, Ide
 import { verifyIdentityOwner, readContacts, readProfile, RequestError } from "./repository.ts";
 import { readBuddyMemory } from "./buddy-memory.ts";
 
+import { buddyMissingInfoContext } from "./missing-info.ts";
+
 function personalInformation(identity: Identity) {
   const { identity_id, name, age, gender, location, occupation, summary, details, personas } = identity;
   return { identity_id, name, age, gender, location, occupation, summary, details, personas };
@@ -26,6 +28,11 @@ function conversationMessages(c: BuddyConversation) {
 // Receipts win after an interrupted write between the target file and Buddy memory.
 export function reconcileBuddyApprovals(memory: BuddyMemory, snapshot: ProfileSnapshot, contacts: ContactSnapshot[]) {
   for (const p of memory.proposals) {
+    if (p.proposal_type === "identity_update") {
+      const receipt = snapshot.profile.identity.buddy_identity_updates?.[p.proposal_id];
+      if (receipt) { p.original_identity_update ??= structuredClone(p.identity_update); p.identity_update.value = receipt.value; p.status = "approved"; p.approved_at = receipt.approved_at; }
+      continue;
+    }
     const target = contacts.find(c => c.contact_id === p.target_contact_id);
     if (p.proposal_type === "contact_create") {
       const created = contacts.find(c => c.identity.buddy_contact_creation?.proposal_id === p.proposal_id);
@@ -82,8 +89,12 @@ export async function loadBuddyContext(folder: string, id: string, conversationI
   const preferences = snapshot.profile.properties.preferences.filter(p => !p.superseded_by);
   const decisions = memory.proposals.map(p => ({ proposal_id: p.proposal_id, status: p.status,
     target_contact_id: p.target_contact_id, created_at: p.created_at, archived_at: p.archived_at,
-    preference_id: p.preference_id, ...(p.status === "approved" ? {} : { category: p.category, recommendation: p.preference, contact_update: p.contact_update, contact_create: p.contact_create }) }));
+    preference_id: p.preference_id, ...(p.status === "approved" ? {} : { category: p.category, recommendation: p.preference, identity_update: p.proposal_type === "identity_update" ? p.identity_update : undefined, contact_update: p.contact_update, contact_create: p.contact_create }) }));
+  const missing = conversation.purpose === "missing_info"
+    ? await buddyMissingInfoContext(folder, id, conversation.missing_question_id)
+    : { groups: [] };
   const payload = {
+    missing_info: { ...missing, may_ask: conversation.purpose === "missing_info" && !rewrite_request && conversation.mode === "chat" },
     context_version: 2, owner_identity_id: id, loaded_at: new Date().toISOString(),
     sources: { identity_revision: snapshot.identity_revision, preferences_revision: snapshot.revision, memory_revision: memorySnapshot.revision,
       contacts: contacts.map(c => ({ contact_id: c.contact_id, identity_revision: c.identity_revision, preferences_revision: c.revision })) },

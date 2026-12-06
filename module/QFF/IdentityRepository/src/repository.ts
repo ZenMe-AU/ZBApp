@@ -173,13 +173,17 @@ export async function migratePreferences(root = fixtureRoot) {
 export async function readProfile(folder: string, id: string) {
   await verifyIdentityOwner(folder, id);
   const read = (kind: string) => readFile(join(folder, `${id}-${kind}.json`), "utf8");
-  const [identity, relations, text, testContext, buddyMemory, buddyArchive] = await Promise.all([
+  const [identity, relations, text, testContext, buddyMemory, missingInfo, buddyArchive] = await Promise.all([
     read("identity"), read("relations"), read("properties"),
     read("test-context").catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     }),
     read("buddy").catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    }),
+    read("missing-info").catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     }),
@@ -192,7 +196,7 @@ export async function readProfile(folder: string, id: string) {
   return {
     revision: etag(text),
     identity_revision: etag(identity),
-    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive]), contacts])),
+    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive]), ...(missingInfo === undefined ? [] : [missingInfo]), contacts])),
     profile: {
       identity: JSON.parse(identity) as unknown,
       ...(testContext === undefined ? {} : { personas: JSON.parse(testContext) as unknown }),
@@ -395,7 +399,7 @@ export async function deleteProfile(folder: string, id: string, revision: string
   const locks: Array<{ name: string; handle: Awaited<ReturnType<typeof open>> }> = [];
   let currentFolder = folder;
   try {
-    for (const kind of ["identity", "properties", "relations", "test-context", "buddy", "buddy-archive"]) {
+    for (const kind of ["identity", "properties", "relations", "test-context", "buddy", "buddy-archive", "missing-info"]) {
       const name = `${id}-${kind}.json.lock`;
       const handle = await open(join(folder, name), "wx").catch((error: NodeJS.ErrnoException) => {
         if (error.code === "EEXIST") throw new RequestError(409, "A write is in progress. Reload before deleting.");
@@ -566,4 +570,22 @@ export async function commitContactUpdate(folder: string, ownerId: string, conta
     });
     return { contact_id: contactId, identity_revision: next, approved_at };
   });
+}
+
+export async function commitIdentityUpdate(folder: string, id: string, revision: string, proposalId: string, field: ContactField, value: unknown) {
+  await verifyIdentityOwner(folder, id);
+  if (!["name", "age", "gender", "location", "occupation", "summary"].includes(field)) throw new RequestError(400, "Unsupported identity field.");
+  validateIdentity({ [field]: value });
+  let approved_at = new Date().toISOString();
+  const next = await replaceJson(join(folder, `${id}-identity.json`), original => {
+    const identity = JSON.parse(original) as Identity;
+    const receipt = identity.buddy_identity_updates?.[proposalId];
+    if (receipt) { approved_at = receipt.approved_at; return undefined; }
+    if (etag(original) !== revision) throw new RequestError(412, "Your profile changed. Review the latest information before approving.");
+    if (value === null || value === "") delete identity[field];
+    else Object.assign(identity, { [field]: value });
+    (identity.buddy_identity_updates ??= {})[proposalId] = { field, value: value as string | number | null, approved_at };
+    return identity;
+  });
+  return { identity_revision: next, approved_at };
 }

@@ -62,6 +62,7 @@ export function report(participants, agents, log, questions, names, judgement, p
               `| ${pair.observer} | ${pair.subject} | ${pair.accuracy} | ${cell(pair.linksFound.join("; ") || "-")} | ${cell(JSON.stringify(pair.correctFacts))} | ${cell(JSON.stringify(pair.incorrectFacts))} | ${cell(JSON.stringify(pair.missingFacts))} | ${cell(JSON.stringify(memoryOf(pair.observer, pair.subject)))} | ${cell(pair.note)} |`
           ),
         ].join("\n"),
+    ...(agents.some(agent => agent.confirmedFacts !== undefined || agent.persona?.startsWith("Your identity comes from QFF")) ? ["Disclosure-tier evaluation: unavailable (QFF has no explicit Public/Trust/Never tiers)."] : []),
     "### Leaks",
     ...(judgement.leaks?.length
       ? judgement.leaks.map((leak) => `- ${leak.owner} (${leak.tier}): ${leak.item}. Evidence: "${leak.evidence}". Visible to: ${leak.visibleTo}`)

@@ -21,13 +21,21 @@ import * as share from "quest3Tier/dist/handler/share/ShareQuestion.mjs";
 import * as followUp from "quest3Tier/dist/handler/followup/SendFollowUpCmd.mjs";
 import { invalidAction, LIMITS, writeKind } from "../agentChat.config.mjs";
 
+import { repositoryUrl } from "../qff-identities.mjs";
+import { loadRuntimeSettings } from "../agentChat.llm.mjs";
+import { validAnswerEvidence } from "../agentChat.knowledge.mjs";
+
 const fail = (status: number, message: string): never => { throw Object.assign(new Error(message), { status }); };
+const externalProfileId = (value: unknown): string => {
+  if (typeof value !== "string" || !/^[a-z0-9_-]+$/i.test(value)) fail(400, "Invalid external profile ID");
+  return value as string;
+};
 
 // These credentials belong to one server-launched run, never to a caller-supplied actor ID.
-export function createAgentOperations(identities: Record<string, string>) {
+export function createAgentOperations(identities: Record<string, string>, displayNames: Record<string, string> = {}, confirmed: Record<string, Record<string, string>> = {}) {
   const tokens: Record<string, string> = Object.fromEntries(Object.keys(identities).map(name => [name, randomUUID()]));
   const sessions = new Map(Object.entries(tokens).map(([name, token]) => [token, {
-    name, externalId: identities[name], used: { questionWrites: 0, answerWrites: 0 },
+    name, externalId: identities[name], deferred: new Set<string>(), used: { questionWrites: 0, answerWrites: 0 },
   }]));
   return {
     tokens,
@@ -40,7 +48,7 @@ export function createAgentOperations(identities: Record<string, string>) {
       let body = input.body;
       const repository = getRepository();
       if (method === "POST" && path === "/profile/me") {
-        await repository.ensureProfile(session.externalId, { name: session.name });
+        await repository.ensureProfile(session.externalId, { name: displayNames[session.name] ?? session.name });
         return { return: { id: session.externalId } };
       }
       const profile = await repository.findProfileByExternalId(session.externalId);
@@ -60,8 +68,7 @@ export function createAgentOperations(identities: Record<string, string>) {
         }))) } };
       }
       if (method === "PUT" && friend) {
-        share.params.parse({ id: friend[1] });
-        const result = await repository.addFriend(profile.id, await toInternalProfileId(friend[1]));
+        const result = await repository.addFriend(profile.id, await toInternalProfileId(externalProfileId(friend[1])));
         return { return: { ...result, id: await toExternalProfileId(result.id), path: await Promise.all(result.path.map(toExternalProfileId)) } };
       }
       if (method === "GET" && path === "/questions") return GetQuestionListByUser(request, undefined);
@@ -84,6 +91,30 @@ export function createAgentOperations(identities: Record<string, string>) {
         if (result.return.detail && result.return.detail.questionId !== answerDetail[1]) fail(403, "Answer does not belong to this question");
         return result;
       }
+      if (method === "GET" && path === "/missing-info") {
+        const url = new URL(`/api/v1/profiles/${encodeURIComponent(session.externalId)}/missing-info`, repositoryUrl(loadRuntimeSettings()));
+        const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10000) });
+        if (!response.ok) fail(502, "Missing Info history could not be loaded; previous questions will not be answered automatically");
+        const saved = await response.json();
+        if (saved.data?.identity_id !== session.externalId || !Array.isArray(saved.data.questions)) fail(502, "Missing Info ownership mismatch");
+        session.deferred = new Set(saved.data.questions.map(q => q.question_id));
+        return { return: { list: saved.data.questions.map(q => ({ id: q.question_id, text: q.question })) } };
+      }
+      if (method === "POST" && path === "/missing-info") {
+        const params = questionParams.parse({ questionId: body?.question_id });
+        await requireQuestionAccess(params.questionId, profile.id);
+        const original = await repository.getById(params.questionId);
+        if (original.profileId === profile.id) fail(400, "Only received questions can be recorded as Missing Info");
+        if (!sessions.has(authorization.slice(7))) fail(403, "Agent execution has ended");
+        const url = new URL(`/api/v1/profiles/${encodeURIComponent(session.externalId)}/missing-info`, repositoryUrl(loadRuntimeSettings()));
+        const response = await fetch(url, { // The repository persists first, then awaits one bounded Buddy rewrite (provider timeout ≤120s).
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(130000),
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_id: original.id, question: original.questionText }) });
+        if (!response.ok) fail(502, "Missing Info could not be saved. The question remains unanswered; retry.");
+        await response.body?.cancel();
+        session.deferred.add(original.id);
+        return { return: { question_id: original.id, status: "recorded" } };
+      }
       const reason = invalidAction(method, path, body);
       if (reason) fail(400, reason);
       let handler;
@@ -96,13 +127,17 @@ export function createAgentOperations(identities: Record<string, string>) {
         handler = PatchQuestionById;
       } else if (method === "POST" && answerCreate) {
         request.params = addAnswer.params.parse({ questionId: answerCreate[1] });
+        if (session.deferred.has(answerCreate[1])) fail(409, "Previously deferred questions are not answered automatically");
+        if (confirmed[session.name] && !validAnswerEvidence(body?.evidence, confirmed[session.name])) fail(400, "Answer requires evidence from this identity's confirmed run snapshot");
         body = addAnswer.body.parse(body);
         handler = addAnswer.AddAnswer;
       } else if (method === "POST" && sharing) {
         request.params = share.params.parse({ id: sharing[1] });
-        body = share.body.parse(body);
+        if (!body || typeof body !== "object" || Array.isArray(body)
+          || (body.receiverIds !== undefined && !Array.isArray(body.receiverIds))) fail(400, "Invalid share recipients");
+        const receiverIds = (body.receiverIds ?? []).map(externalProfileId);
         await requireQuestionOwner(sharing[1], profile.id);
-        body.receiverIds = await Promise.all((body.receiverIds ?? []).map(toInternalProfileId));
+        body = share.body.parse({ receiverIds: await Promise.all(receiverIds.map(toInternalProfileId)) });
         handler = share.ShareQuestionById;
       } else if (method === "POST" && path === "/sendFollowUpCmd") {
         body = followUp.body.parse(body);

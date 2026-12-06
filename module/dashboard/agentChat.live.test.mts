@@ -46,6 +46,14 @@ it("rejects offline and finished agents instead of simulating their persona", as
   await expect(sendLiveChat(runPath, "Ian", "hello")).rejects.toThrow("finished");
 });
 
+it("preserves a verified Missing Info disposition through the live bridge for server-owned persistence", async () => {
+  const result = sendLiveChat(runPath, "Ian", "Which school did Ian attend?");
+  await vi.waitFor(async () => {
+    expect(await bridge.drain("Ian", async () => ({ answer: "I don't have verified information.", disposition: "missing" }))).toBe(true);
+  });
+  await expect(result).resolves.toEqual({ answer: "I don't have verified information.", disposition: "missing" });
+});
+
 it("surfaces inference errors without closing the live agent endpoint", async () => {
   const result = sendLiveChat(runPath, "Ian", "hello");
   const rejected = expect(result).rejects.toThrow("inference failed");

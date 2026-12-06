@@ -40,6 +40,7 @@ export const elements = typeof document === "undefined" ? null : {
   runList: select<HTMLElement>("#run-list"),
   runParticipants: select<HTMLElement>("#run-participants"),
   runStatus: select<HTMLElement>("#run-status"),
+  runError: select<HTMLElement>("#run-error"),
   runTitle: select<HTMLElement>("#run-title"),
   viewTabs: select<HTMLElement>("#view-tabs"),
   viewTitle: select<HTMLElement>("#view-title"),

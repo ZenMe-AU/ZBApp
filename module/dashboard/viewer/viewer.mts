@@ -3,15 +3,17 @@
  * @license SPDX-License-Identifier: MIT
  */
 
-import { AGENTS, classifyFinding, KINDS, parseReport, presentActivityEvents, presentLegacyActivityEvents, VIEWS } from "./viewer-data.mjs";
+import { classifyFinding, KINDS, parseReport, presentActivityEvents, presentLegacyActivityEvents, VIEWS } from "./viewer-data.mjs";
 import { elements } from "./viewer-elements.mjs";
 import { renderProfileCards } from "./viewer-profiles.mjs";
 import { renderQuestions } from "./viewer-questions.mjs";
+import { createMissingInfoView } from "./viewer-missing-info.mjs";
 import { renderNetwork, renderOverview, renderRelationships } from "./viewer-results.mjs";
 
 declare const agGrid: { createGrid(element: HTMLElement, options: Record<string, unknown>): any };
 
 let activityGridApi;
+const missingInfoView = elements ? createMissingInfoView(renderInspector) : null;
 let questionRefreshPending = false;
 let updatePending = false;
 let expandedActivityId = "";
@@ -25,7 +27,7 @@ type RefereeEvidence = {
   repository?: Array<{ path: string; line: number }>;
   api?: Array<{ actor: string; path: string; data?: unknown }>;
 };
-type ChatMessage = { role: "user" | "assistant"; content: string; evidence?: RefereeEvidence };
+type ChatMessage = { role: "user" | "assistant"; content: string; evidence?: RefereeEvidence; failed?: boolean };
 type RunOption = { name: string; mtime: number; completed: boolean };
 // Visible columns use fields shared by LanceDB events and legacy .chat.md logs.
 const activityColumns: any[] = [
@@ -67,6 +69,7 @@ const state = {
   refereeRunScope: "selected-run" as "selected-run" | "all-runs",
   runs: [] as RunOption[],
   latestRun: "",
+  runsLoaded: false,
   renderedSignature: "",
   announcedRun: "",
   announcedCount: 0,
@@ -78,6 +81,9 @@ const state = {
   currentReport: parseReport(""),
   network: {},
   agentOids: {} as Record<string, string>,
+  agents: [] as { identityId: string; displayName: string; location?: string }[],
+  agentsRun: null as string | null,
+  agentsError: "",
   selectedEventId: null,
   chatMessages: [] as ChatMessage[],
   selectedChatMessage: -1,
@@ -88,6 +94,8 @@ const state = {
   refereeStatus: "" as "" | "Investigating…" | "Answering…",
   refereeEvidence: null as RefereeEvidence | null,
   questionPerson: "",
+  questionError: "",
+  questionNeedsSetup: false,
   questionStatus: "idle" as "idle" | "loading" | "ready" | "error",
   questions: [] as Array<{ id: string; profileId: string; title: string | null; questionText: string; optionList: string[] | null; createdAt?: string }>,
   selectedQuestionId: "",
@@ -98,12 +106,13 @@ const state = {
 };
 
 const detailsForRun = (name) => {
+  if (!name) return { title: "Configured agents", agents: "Next test" };
   const match = name.match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-[^_]+_(.+)\.chat\.md$/);
   if (!match) return { title: name.replace(".chat.md", ""), agents: "" };
   const [, date, hour, minute, names] = match;
   const [year, month, day] = date.split("-").map(Number);
   const monthName = new Intl.DateTimeFormat("en", { month: "short" }).format(new Date(year, month - 1, day));
-  return { title: `${monthName} ${day}, ${hour}:${minute}`, agents: names.replaceAll("-", ", ") };
+  return { title: `${monthName} ${day}, ${hour}:${minute}`, agents: names.startsWith("qff-") ? "QFF identities" : names.replaceAll("-", ", ") };
 };
 
 function setCount(name, value) {
@@ -294,8 +303,11 @@ function renderInspector(event) {
 }
 
 async function loadQuestions(person: string) {
+  const run = state.selectedRun;
   state.questionPerson = person;
   state.questionStatus = "loading";
+  state.questionNeedsSetup = false;
+  state.questionError = "";
   state.questions = [];
   state.selectedQuestionId = "";
   state.answerQuestionId = "";
@@ -304,20 +316,23 @@ async function loadQuestions(person: string) {
   state.questionActivity = [];
   renderFeed();
   try {
-    const response = await fetch(`/api/questions?person=${encodeURIComponent(person)}`, { cache: "no-store" });
+    const response = await fetch(`/api/questions?person=${encodeURIComponent(person)}&run=${encodeURIComponent(state.selectedRun)}`, { cache: "no-store" });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? "Could not load questions");
-    if (state.questionPerson !== person) return;
+    if (state.selectedRun !== run || state.questionPerson !== person) return;
     state.questions = body.questions;
+    state.questionNeedsSetup = body.needsSetup === true;
     state.questionStatus = "ready";
-  } catch {
-    if (state.questionPerson !== person) return;
+  } catch (error) {
+    if (state.selectedRun !== run || state.questionPerson !== person) return;
+    state.questionError = error instanceof Error && error.message.includes("Quest profile not found") ? "This identity has not joined a test yet. Start a new test to create its Quest profile." : "";
     state.questionStatus = "error";
   }
   renderFeed();
 }
 
 async function loadAnswers(person: string, questionId: string) {
+  const run = state.selectedRun;
   state.answerQuestionId = questionId;
   state.answerStatus = "loading";
   state.answers = [];
@@ -327,16 +342,16 @@ async function loadAnswers(person: string, questionId: string) {
     const response = await fetch("/api/answers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ person, questionId }),
+      body: JSON.stringify({ person, questionId, run: state.selectedRun }),
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? "Could not load answers");
-    if (state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
+    if (state.selectedRun !== run || state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
     state.answers = body.answers;
     state.questionActivity = presentActivityEvents(body.activity ?? []);
     state.answerStatus = "ready";
   } catch {
-    if (state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
+    if (state.selectedRun !== run || state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
     state.answerStatus = "error";
   }
   renderFeed();
@@ -346,21 +361,23 @@ async function refreshQuestions() {
   if (questionRefreshPending || state.activeView !== "questions" || !state.activeAgent || state.questionPerson !== state.activeAgent) return;
   questionRefreshPending = true;
   const person = state.activeAgent;
+  const run = state.selectedRun;
   const questionId = state.selectedQuestionId;
   try {
     const [questionsResponse, answersResponse] = await Promise.all([
-      fetch(`/api/questions?person=${encodeURIComponent(person)}`, { cache: "no-store" }),
+      fetch(`/api/questions?person=${encodeURIComponent(person)}&run=${encodeURIComponent(state.selectedRun)}`, { cache: "no-store" }),
       questionId ? fetch("/api/answers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ person, questionId }),
+        body: JSON.stringify({ person, questionId, run: state.selectedRun }),
       }) : undefined,
     ]);
     const questionsBody = await questionsResponse.json();
     const answersBody = answersResponse ? await answersResponse.json() : undefined;
     if (!questionsResponse.ok || (answersResponse && !answersResponse.ok)) return;
-    if (state.activeView !== "questions" || state.activeAgent !== person || state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
+    if (state.selectedRun !== run || state.activeView !== "questions" || state.activeAgent !== person || state.questionPerson !== person || state.selectedQuestionId !== questionId) return;
     state.questions = questionsBody.questions;
+    state.questionNeedsSetup = questionsBody.needsSetup === true;
     state.questionStatus = "ready";
     if (answersBody) {
       state.answers = answersBody.answers;
@@ -374,6 +391,8 @@ async function refreshQuestions() {
   }
 }
 
+const agentLabel = (id: string) => state.agents.find(agent => agent.identityId === id)?.displayName ?? id;
+
 const resultContext = () => ({ activeAgent: state.activeAgent, elements, network: state.network, report: state.currentReport, renderInspector });
 
 function setChatTarget(agent = "") {
@@ -385,19 +404,19 @@ function setChatTarget(agent = "") {
   renderChat();
 }
 
-function inspectChatMessage(message: { role: "user" | "assistant"; content: string }, index: number) {
+function inspectChatMessage(message: ChatMessage, index: number) {
   state.selectedChatMessage = index;
-  const sender = message.role === "user" ? "You" : state.chatAgent || "Test assistant";
+  const sender = message.failed ? "Dashboard" : message.role === "user" ? "You" : agentLabel(state.chatAgent) || "Test assistant";
   renderInspector({
     kind: "system",
     title: `${sender} chat message`,
     actorLabel: sender,
-    kindLabel: message.role === "user" ? "Sent" : "Response received",
+    kindLabel: message.failed ? "Request failed" : message.role === "user" ? "Sent" : "Response received",
     time: "Not recorded",
     text: [
       `Sender\n${sender}`,
       "Timestamp\nNot provided by the chat API",
-      `Response status\n${message.role === "assistant" ? "Received" : "Sent"}`,
+      `Response status\n${message.failed ? "Failed" : message.role === "assistant" ? "Received" : "Sent"}`,
       `Response content\n${message.content}`,
     ].join("\n\n"),
   });
@@ -407,21 +426,22 @@ function inspectChatMessage(message: { role: "user" | "assistant"; content: stri
 function inspectRefereeMessage(message: ChatMessage, index: number) {
   state.selectedRefereeMessage = index;
   if (message.evidence) state.refereeEvidence = message.evidence;
-  const sender = message.role === "user" ? "You" : "Referee";
+  const sender = message.failed ? "Dashboard" : message.role === "user" ? "You" : "Referee";
   renderInspector({
     kind: "system",
     title: `${sender} chat message`,
     actorLabel: sender,
-    kindLabel: message.role === "user" ? "Sent" : "Response received",
+    kindLabel: message.failed ? "Request failed" : message.role === "user" ? "Sent" : "Response received",
     time: "Not recorded",
     text: [
       `Sender\n${sender}`,
       "Timestamp\nNot provided by the Referee API",
+      `Response status\n${message.failed ? "Failed" : message.role === "assistant" ? "Received" : "Sent"}`,
       `Response content\n${message.content}`,
     ].join("\n\n"),
   });
   const evidence = message.evidence;
-  if (message.role === "assistant") {
+  if (message.role === "assistant" && !message.failed) {
     const content = document.createElement("div");
     content.className = "referee-detail";
     const section = (label: string, text: string) => {
@@ -473,7 +493,7 @@ function inspectRefereeMessage(message: ChatMessage, index: number) {
 
 function renderChatView(participants = new Set<string>()) {
   delete document.body.dataset.activityMode;
-  const names = [...new Set([...AGENTS, ...participants])];
+  const names = state.agents.map(agent => agent.identityId);
   const filteredAgent = state.activeAgent && names.includes(state.activeAgent) ? state.activeAgent : "";
   const chatTarget = filteredAgent || (state.chatAgent && names.includes(state.chatAgent) ? state.chatAgent : names[0] ?? "");
   elements.feed.hidden = true;
@@ -486,13 +506,13 @@ function renderChatView(participants = new Set<string>()) {
   renderInspector({
     kind: "system",
     title: "Chat details",
-    actorLabel: state.chatAgent || "Test assistant",
+    actorLabel: agentLabel(state.chatAgent) || "Test assistant",
     kindLabel: "Chat",
     time: "Ready",
     text: "Select a message to inspect its sender, status and content.",
   });
   elements.viewTitle.textContent = "Chat";
-  elements.filterNote.textContent = state.chatAgent || "Choose a participant";
+  elements.filterNote.textContent = agentLabel(state.chatAgent) || "Choose a participant";
 }
 
 function renderRefereeChatView() {
@@ -521,10 +541,12 @@ function renderProfiles(participants) {
     activeProfile: state.activeAgent,
     container: elements.profileCards,
     events: state.currentEvents,
-    network: state.network,
     participants,
     agentOids: state.agentOids,
-    questions: state.currentReport.questionList,
+    agents: state.agents,
+    configured: !state.selectedRun,
+    error: state.agentsError,
+    retry: () => { state.agentsRun = null; state.agentsError = ""; void update(); },
     onSelect: (name) => {
       state.activeAgent = state.activeAgent === name ? "" : name;
       state.selectedEventId = null;
@@ -536,6 +558,7 @@ function renderProfiles(participants) {
 }
 
 function renderFeed() {
+  missingInfoView?.render({ active: state.activeView === "missing-info", run: state.selectedRun, agent: state.activeAgent });
   document.body.toggleAttribute("data-conversation", state.activeView === "chat" || state.activeView === "referee-chat");
   const view = VIEWS[state.activeView];
   if (state.activeView === "chat") return renderChatView(participantsFor(state.currentEvents));
@@ -552,12 +575,14 @@ function renderFeed() {
   if (state.activeView === "overview") return renderOverview(resultContext());
   if (state.activeView === "relationships") return renderRelationships(resultContext());
   if (state.activeView === "questions") {
-    if (state.activeAgent && AGENTS.includes(state.activeAgent) && state.questionPerson !== state.activeAgent) void loadQuestions(state.activeAgent);
+    if (state.activeAgent && state.agents.some(agent => agent.identityId === state.activeAgent) && state.questionPerson !== state.activeAgent) void loadQuestions(state.activeAgent);
     return renderQuestions({
       activeAgent: state.activeAgent,
       elements,
       questions: state.questionPerson === state.activeAgent ? state.questions : [],
       status: state.questionPerson === state.activeAgent ? state.questionStatus : "idle",
+      error: state.questionError,
+      needsSetup: state.questionNeedsSetup,
       selectedQuestionId: state.selectedQuestionId,
       answers: state.answerQuestionId === state.selectedQuestionId ? state.answers : [],
       answerStatus: state.answerQuestionId === state.selectedQuestionId ? state.answerStatus : "idle",
@@ -568,6 +593,11 @@ function renderFeed() {
       },
       renderInspector,
     });
+  }
+  if (state.activeView === "missing-info") {
+    elements.feed.hidden = true;
+    elements.feedHead.hidden = true;
+    return;
   }
   if (state.activeView === "activity") return renderActivityGrid();
   const events = visibleEvents();
@@ -644,11 +674,13 @@ function renderChat(scrollToLatest = false) {
   const messages = referee ? state.refereeMessages : state.chatMessages;
   const statusText = referee ? state.refereeStatus : state.chatStatus;
   const selectedMessage = referee ? state.selectedRefereeMessage : state.selectedChatMessage;
+  elements.chatSend.disabled = !state.selectedRun || Boolean(statusText);
+  elements.chatInput.placeholder = !state.selectedRun ? referee ? "Select a saved run above to chat" : "Select a run in Referee Chat first" : referee ? "Ask the Referee about this run…" : "Message this participant…";
   renderRefereeEvidence(referee ? state.refereeEvidence : null);
   if (!messages.length) {
     const empty = document.createElement("li");
     empty.className = "chat-empty";
-    empty.textContent = referee
+    empty.textContent = !state.selectedRun ? `${referee ? "Select a saved run above" : "Select a saved run in Referee Chat"} to chat with its participants. If there are no saved runs, start a New agent test first.` : referee
       ? "Ask the Referee about agent behaviour, memory, activity or repository evidence."
       : "Ask about scores, answers, leaks or agent behaviour.";
     elements.chatMessages.replaceChildren(empty);
@@ -723,7 +755,7 @@ function renderRefereeEvidence(evidence: RefereeEvidence | null) {
 function render(events, mtime) {
   state.currentEvents = events.map((event, index) => ({ ...event, id: event.id ?? index }));
   const participants = participantsFor(state.currentEvents);
-  if (state.activeAgent && !AGENTS.includes(state.activeAgent) && !participants.has(state.activeAgent)) state.activeAgent = "";
+  if (state.activeAgent && !state.agents.some(agent => agent.identityId === state.activeAgent) && !participants.has(state.activeAgent)) state.activeAgent = "";
   const latest = state.currentEvents.at(-1);
   const complete = state.currentEvents.some((event) => event.text.startsWith("Report saved:"));
   const grading = state.currentEvents.some((event) => event.text === "Judge is grading...");
@@ -733,7 +765,7 @@ function render(events, mtime) {
   elements.runStatus.dataset.state = complete ? "complete" : fresh ? "live" : "idle";
   const runDetails = detailsForRun(state.selectedRun);
   elements.runTitle.textContent = runDetails.title;
-  elements.runParticipants.textContent = [...participants].join(", ");
+  elements.runParticipants.textContent = [...participants].map(id => state.agents.find(agent => agent.identityId === id)?.displayName ?? id).join(", ");
 
   renderProfiles(participants);
   renderFeed();
@@ -757,14 +789,16 @@ async function loadRuns() {
   state.runs = runs;
   const names = runs.map((run) => run.name);
   const newestRun = names[0] ?? "";
-  if (!state.selectedRun || !names.includes(state.selectedRun) || state.selectedRun === state.latestRun) state.selectedRun = newestRun;
+  if (state.runsLoaded && newestRun !== state.latestRun && (!state.selectedRun || state.selectedRun === state.latestRun)) state.selectedRun = newestRun;
+  if (state.selectedRun && !names.includes(state.selectedRun)) state.selectedRun = "";
   state.latestRun = newestRun;
+  state.runsLoaded = true;
   const signature = names.join("\n");
   if (elements.runList.dataset.signature !== signature) {
     elements.runList.dataset.signature = signature;
     elements.runList.replaceChildren(
-      ...runs.map((run) => {
-        const details = detailsForRun(run.name);
+      ...[{ name: "__configured__" }, ...runs].map((run) => {
+        const details = detailsForRun(run.name === "__configured__" ? "" : run.name);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "run-item";
@@ -787,6 +821,7 @@ async function loadRuns() {
 
 function renderRunScopeSelector() {
   const referee = state.activeView === "referee-chat";
+  elements.chatRunSelect.closest<HTMLElement>(".chat-run-picker").hidden = !referee;
   const all = document.createElement("option");
   all.value = "__all__";
   all.textContent = "Select All Runs";
@@ -802,18 +837,29 @@ function renderRunScopeSelector() {
     }));
     return group;
   }).filter((group) => group.children.length);
-  elements.chatRunSelect.replaceChildren(...(referee ? [all, ...groups] : groups));
+  const configured = document.createElement("option");
+  configured.value = "__configured__";
+  configured.textContent = "Configured agents — next test";
+  elements.chatRunSelect.replaceChildren(configured, ...(referee ? [all, ...groups] : groups));
   elements.chatRunLabel.textContent = referee ? "Run scope" : "Run";
-  elements.chatRunSelect.value = referee && state.refereeRunScope === "all-runs" ? "__all__" : state.selectedRun;
+  elements.chatRunSelect.value = referee && state.refereeRunScope === "all-runs" ? "__all__" : state.selectedRun || "__configured__";
   elements.chatRunSelect.disabled = !state.runs.length;
 }
 
 function selectRun(run: string) {
-  if (!run || run === state.selectedRun) return;
+  if (run === "__configured__") { run = ""; state.agentsRun = null; }
+  if (run === state.selectedRun) { void update(); return; }
   state.selectedRun = run;
   state.renderedSignature = "";
   state.announcedRun = "";
   state.announcedCount = 0;
+  state.questionPerson = "";
+  state.questions = [];
+  state.answers = [];
+  state.selectedQuestionId = "";
+  state.answerQuestionId = "";
+  state.questionStatus = "idle";
+  state.answerStatus = "idle";
   state.selectedEventId = null;
   state.chatAgent = "";
   state.chatMessages = [];
@@ -865,20 +911,49 @@ async function loadRunState() {
           ? "Waiting for human..."
         : elements.agentStartButton.dataset.idleLabel;
   elements.agentStartButton.title = state.error ?? (state.status === "failed" ? `Test exited with code ${state.exitCode ?? "unknown"}` : "");
+  elements.runError.hidden = state.status !== "failed";
+  elements.runError.textContent = state.status === "failed" ? state.error || "The agent test failed. Check the Dashboard server log." : "";
+}
+
+async function refreshAgents() {
+  const run = state.selectedRun;
+  if (state.agentsRun === run) return;
+  state.agents = [];
+  state.agentOids = {};
+  state.agentsError = "";
+  renderProfiles(new Set());
+  try {
+    const response = await fetch(`/api/agents?run=${encodeURIComponent(run)}`, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error ?? "Could not load identities");
+    if (state.selectedRun !== run) return;
+    state.agents = data.agents;
+    state.agentOids = data.oids;
+  } catch (error) {
+    if (state.selectedRun !== run) return;
+    state.agentsError = error instanceof Error ? error.message : "Could not load identities";
+  }
+  state.agentsRun = run;
+  state.renderedSignature = "";
+  renderProfiles(participantsFor(state.currentEvents));
 }
 
 async function refreshLog() {
-  if (!state.selectedRun) return render([], 0);
+  if (!state.selectedRun) {
+    state.currentReport = parseReport("");
+    state.network = {};
+    render([], 0);
+    elements.runStatus.textContent = !elements.runError.hidden ? "Failed" : state.agentsError ? "Unavailable" : "Ready";
+    return;
+  }
   const run = state.selectedRun;
-  const [response, reportResponse, networkResponse, agentsResponse] = await Promise.all([
+  const [response, reportResponse, networkResponse] = await Promise.all([
     fetch(`/api/activity?run=${encodeURIComponent(state.selectedRun)}`, { cache: "no-store" }),
     fetch(`/api/report?run=${encodeURIComponent(state.selectedRun)}`, { cache: "no-store" }),
     fetch(`/api/network?run=${encodeURIComponent(state.selectedRun)}`, { cache: "no-store" }),
-    fetch("/api/agents", { cache: "no-store" }),
   ]);
   if (!response.ok) throw new Error("Could not load the selected run");
-  if (!agentsResponse.ok) throw new Error("Could not load agent OIDs");
-  const { oids } = await agentsResponse.json();
+  const oids = state.agentOids;
   const data = await response.json();
   const report = reportResponse.ok ? await reportResponse.json() : { text: "" };
   const network = networkResponse.ok ? await networkResponse.json() : { networks: {} };
@@ -913,9 +988,11 @@ async function update() {
   updatePending = true;
   try {
     await Promise.all([loadRuns(), loadRunState()]);
+    await refreshAgents();
     await refreshLog();
     await refreshAllActivity();
     await refreshQuestions();
+    void missingInfoView?.refresh();
   } catch (error) {
     elements.runStatus.textContent = "Unavailable";
     elements.runStatus.dataset.state = "idle";
@@ -965,6 +1042,8 @@ if (elements) {
       button.disabled = false;
       button.textContent = "Retry test";
       elements.announcer.textContent = error instanceof Error ? error.message : String(error);
+      elements.runError.hidden = false;
+      elements.runError.textContent = elements.announcer.textContent;
     }
   };
   elements.agentStartButton.addEventListener("click", () => startTest());
@@ -1004,8 +1083,8 @@ if (elements) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(referee
-          ? { run: state.selectedRun, scope: state.refereeRunScope, message, history: messages }
-          : { run: state.selectedRun, agent: state.chatAgent, message, history: messages }),
+          ? { run: state.selectedRun, scope: state.refereeRunScope, message, history: messages.filter(item => !item.failed) }
+          : { run: state.selectedRun, agent: state.chatAgent, message, history: messages.filter(item => !item.failed), request_id: crypto.randomUUID() }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Chat request failed");
@@ -1019,7 +1098,7 @@ if (elements) {
       if (referee) state.refereeStatus = "Answering…";
       else state.chatStatus = "Answering…";
       renderChat();
-      messages.push({ role: "assistant", content: `Unable to answer: ${error instanceof Error ? error.message : String(error)}` });
+      messages.push({ role: "assistant", failed: true, content: `Request failed: ${error instanceof Error ? error.message : String(error)}` });
     } finally {
       if (referee) state.refereeStatus = "";
       else state.chatStatus = "";

@@ -49,3 +49,6 @@ test-results
 playwright-report
 blob-report
 AzuriteConfig
+
+# Private, per-identity unanswered Quest questions
+module/QFF/Identities/**/*-missing-info.json

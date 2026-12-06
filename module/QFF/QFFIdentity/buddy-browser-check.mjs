@@ -34,15 +34,23 @@ export async function checkBuddy(page, backend, provider) {
   const id = new URL(page.url()).searchParams.get("profile");
   const snapshot = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}`)).json());
   const memory = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}/buddy/memory`)).json());
+  const checkBadge = async () => {
+    const count = (await memory()).memory.proposals.filter(p => p.status === "pending").length;
+    await page.waitForFunction(count => {
+      const badge = document.querySelector(".recommendation-count");
+      return badge && badge.hidden === (count === 0) && (!count || badge.textContent === (count > 99 ? "99+" : String(count)));
+    }, count);
+  };
   const tab = view => ({ click: async () => {
-    await page.locator(`nav button[data-view="${view === "archive" ? "archive" : "buddy"}"]`).click();
-    if (view !== "archive") await page.locator(`[data-buddy-view="${view}"]`).click();
+    await page.locator(`nav button[data-view="${view === "archive" ? "archive" : view === "review" ? "recommendations" : "buddy"}"]`).click();
+    if (!["archive", "review"].includes(view)) await page.locator(`[data-buddy-view="${view}"]`).click();
   } });
   const proposal = title => page.locator(".buddy-proposal").filter({ has: page.getByRole("textbox", { name: "Title", exact: true }).and(page.locator(`input[value="${title}"]`)) });
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).waitFor();
   assert.equal(provider.requests.length, 0, "Opening Buddy makes no model call");
   assert.equal((await memory()).memory.conversations.length, 0);
+  await checkBadge();
   const send = async (message, response) => {
     provider.replies.push(response);
     await page.getByRole("textbox", { name: "Message Buddy", exact: true }).fill(message);
@@ -51,6 +59,7 @@ export async function checkBuddy(page, backend, provider) {
   const goal = { category: "value", keyword: "Financial independence", definition: "I want to build wealth and become financially independent.", evidence: "I want to become wealthy", reason: "This is an outcome you want to achieve.", affinity: 0.6, context: "", source_preference_id: null };
   await send("I want to become wealthy", () => ({ reply: "What would wealth let you do?", suggestions: [goal] }));
   await page.getByText("What would wealth let you do?", { exact: true }).waitFor();
+  await checkBadge();
   assert.equal((await snapshot()).profile.properties.preferences.length, 0);
   const usagePanel = page.getByRole("dialog", { name: "AI usage", exact: true });
   const usageButton = page.getByRole("button", { name: "AI usage", exact: true });
@@ -85,8 +94,10 @@ export async function checkBuddy(page, backend, provider) {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.reload();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
+  await checkBadge();
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await page.getByText("What would wealth let you do?", { exact: true }).waitFor();
+  await checkBadge();
   assert.equal(provider.requests.length, 1, "Reloading saved history makes no model call");
   await usageButton.click();
   assert.equal(await usagePanel.locator("dd").allTextContents().then(values => values.join(",")), "1,000,100,1,100");
@@ -97,6 +108,7 @@ export async function checkBuddy(page, backend, provider) {
   await card.getByLabel("Description").fill("I want financial independence so I can choose how I spend my time.");
   await card.getByRole("button", { name: "Approve & save", exact: true }).click();
   await page.getByText('Saved “Financial independence” to your preferences.', { exact: true }).waitFor();
+  await checkBadge();
   let saved = (await snapshot()).profile.properties.preferences;
   assert.equal(saved.length, 1); assert.equal(saved[0].want_type, "goal");
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
@@ -171,6 +183,7 @@ export async function checkBuddy(page, backend, provider) {
   assert.equal(await similar.getByRole("button", { name: "Approve & save", exact: true }).isEnabled(), true);
   await similar.getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByText("Recommendation archived.", { exact: false }).waitFor();
+  await checkBadge();
   const archived = (await memory()).memory.proposals.find(p => p.preference.keyword === "Financial independence plan");
   assert.equal(archived.status, "archived"); assert.match(archived.archived_at, /^\d{4}-\d{2}-\d{2}T/);
   await tab("archive").click();
@@ -186,12 +199,14 @@ export async function checkBuddy(page, backend, provider) {
   await tab("archive").click();
   await page.locator(".buddy-archive-table tbody tr").filter({ hasText: "Financial independence plan" }).waitFor();
   await page.getByRole("button", { name: "Restore Financial independence plan", exact: true }).click();
-  await page.getByText("Restored to AI Buddy", { exact: false }).waitFor();
+  await page.getByText("Restored to Recommendations", { exact: false }).waitFor();
+  await checkBadge();
   assert.equal((await memory()).memory.proposals.find(p => p.proposal_id === archived.proposal_id).status, "pending");
   assert.equal((await snapshot()).profile.properties.preferences.length, 3, "Restore does not approve");
   await tab("review").click();
   await proposal("Financial independence plan").getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByText("Recommendation archived.", { exact: false }).waitFor();
+  await checkBadge();
   await tab("chat").click();
   await send("By independence I mean more freedom with my time", input => {
     assert(input.decisions.some(d => d.status === "archived" && d.recommendation?.keyword === "Financial independence plan"));
@@ -201,6 +216,7 @@ export async function checkBuddy(page, backend, provider) {
   await tab("review").click();
   await card.getByRole("button", { name: "Approve & save", exact: true }).click();
   await page.getByText('Saved “Financial independence” to your preferences.', { exact: true }).waitFor();
+  await checkBadge();
   saved = (await snapshot()).profile.properties.preferences;
   assert.equal(saved.length, 4); assert.equal(saved[0].superseded_by, saved[3].preference_id);
   await tab("history").click();

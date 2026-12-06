@@ -22,6 +22,7 @@ export interface PersonalDetail { label: string; value: string }
 export interface Identity {
   identity_id: string;
   buddy_contact_creation?: { proposal_id: string; approved_at: string; identity: ContactCreation };
+  buddy_identity_updates?: Record<string, { field: ContactField; value: string | number | null; approved_at: string }>;
   buddy_contact_updates?: Record<string, { field: ContactField; value: string | number | null; approved_at: string }>;
   name?: string;
   age?: number;
@@ -101,7 +102,23 @@ export interface ContactCreateProposal {
   source?: never;
   similar?: never;
 }
-export type BuddyProposal = PreferenceProposal | ContactUpdateProposal | ContactCreateProposal;
+export interface IdentityUpdateProposal {
+  proposal_type: "identity_update";
+  proposal_id: string;
+  revision: string;
+  category: "identity";
+  evidence: string;
+  reason: string;
+  identity_update: { field: ContactField; value: string | number | null; previous: string | number | null };
+  target_contact_id?: never;
+  target_name?: never;
+  contact_create?: never;
+  contact_update?: never;
+  preference?: never;
+  source?: never;
+  similar?: never;
+}
+export type BuddyProposal = IdentityUpdateProposal | PreferenceProposal | ContactUpdateProposal | ContactCreateProposal;
 export type BuddyMode = "chat" | "diary";
 export type DiaryFocus = "today" | "future";
 export interface BuddyTokenUsage {
@@ -126,6 +143,7 @@ export const buddyFeedbackLabels = {
 export type BuddyFeedbackKind = keyof typeof buddyFeedbackLabels;
 export interface BuddyFeedback { kind: BuddyFeedbackKind; target_request_id: string }
 export interface BuddyTurn {
+  missing_info_question_ids?: string[];
   feedback?: BuddyFeedback;
   request_id: string;
   content: string;
@@ -138,6 +156,8 @@ export interface BuddyTurn {
   usage?: BuddyUsage[];
 }
 export interface BuddyConversation {
+  purpose?: "missing_info";
+  missing_question_id?: string;
   conversation_id: string;
   title: string;
   mode: BuddyMode;
@@ -152,6 +172,7 @@ export type SavedBuddyProposal = BuddyProposal & {
   request_id: string;
   created_at: string;
   status: "pending" | "approved" | "archived" | "dismissed";
+  original_identity_update?: IdentityUpdateProposal["identity_update"];
   original_preference?: PreferenceInput;
   original_category?: BuddyCategory;
   original_contact_update?: ContactUpdateProposal["contact_update"];

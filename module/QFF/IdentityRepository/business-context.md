@@ -14,6 +14,14 @@ flowchart LR
 
   subgraph Repo["Identity Repository<br/>Bounded Context"]
     API["Identity Repository API<br/>Azure Functions + file storage"]
+    subgraph Records["Current user's saved records"]
+      ProfileData["Profile records"]
+      PreferenceData["Preference and context records"]
+      ContactData["Contact records<br/>What this user knows about others"]
+      MemoryData["Buddy memory and recommendation records"]
+    end
+    BuddyBackend["AI Buddy backend<br/>Prepares context and generates replies"]
+    Missing["Identity-owned Missing Info record<br/>Original request and linked Buddy question"]
   end
 
   LLM["LLM Provider<br/>OpenAI-compatible"]
@@ -57,7 +65,7 @@ flowchart LR
 | --- | --- | --- |
 | QFFIdentity | Identity Repository | Identity (user profile: name, age, gender, location, occupation, summary, custom fields) |
 | QFFIdentity | Identity Repository | Preference (setting, applicable context, revision state) |
-| QFFIdentity | Identity Repository | Contact (relation: name, age, gender, location, occupation, summary) |
+| QFFIdentity | Identity Repository | Contact knowledge (the current user's notes and preferences recorded about another person) |
 | QFFIdentity | Identity Repository | Buddy conversation (chat, diary entries, approval decisions) |
 | QFFIdentity | Identity Repository | Approval decision (accepted or rejected proposal for preference, profile field, contact) |
 | QFFIdentity | Identity Repository | Analyst Access Record (who can access this identity's public face and what fields) |

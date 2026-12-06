@@ -8,7 +8,51 @@ import { resolveContactId, createContact, readContact, readContacts, updateConta
 import { BuddyService } from "./buddy.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
 
+import { listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
+
 const buddy = new BuddyService();
+
+app.http("missingInfoQuestions", {
+  route: "v1/profiles/{externalId}/missing-info/questions", methods: ["GET"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    return { jsonBody: await listMissingInfoQuestions(await resolveProfileFolder(id), id, request.query) };
+  }),
+});
+
+app.http("missingInfo", {
+  route: "v1/profiles/{externalId}/missing-info", methods: ["GET", "POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId), folder = await resolveProfileFolder(id);
+    const rewrite = request.method === "POST"
+      ? await submitMissingInfo(folder, id, await readJsonBody(request), { complete: (...args) => openAICompatibleBuddy().complete(...args) }) : undefined;
+    return { status: rewrite && rewrite.status !== "ready" ? 202 : 200, jsonBody: { ...await missingInfoView(folder, id), ...(rewrite ? { rewrite } : {}) } };
+  }),
+});
+app.http("prepareMissingInfo", {
+  route: "v1/profiles/{externalId}/missing-info/prepare", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    const result = await prepareMissingInfo(await resolveProfileFolder(id), id, { complete: (...args) => openAICompatibleBuddy().complete(...args) });
+    return { status: result.status === "ready" ? 200 : 202, jsonBody: result };
+  }),
+});
+app.http("organiseMissingInfo", {
+  route: "v1/profiles/{externalId}/missing-info/organise", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId), folder = await resolveProfileFolder(id);
+    await organiseMissingInfo(folder, id, openAICompatibleBuddy(), true);
+    return { jsonBody: await missingInfoView(folder, id) };
+  }),
+});
+app.http("postponeMissingInfo", {
+  route: "v1/profiles/{externalId}/missing-info/later", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId), folder = await resolveProfileFolder(id);
+    const body = await readJsonBody(request) as { question_ids: string[] };
+    return { jsonBody: await postponeMissingInfo(folder, id, body?.question_ids) };
+  }),
+});
 
 async function readJsonBody(request: Parameters<HttpHandler>[0]) {
   if (!request.body) throw new RequestError(400, "A JSON request body is required.");
@@ -154,7 +198,11 @@ app.http("approveBuddyProposal", {
   handler: fixtureOnly(async request => {
     const id = resolveFixtureIdentityId(request.params.externalId);
     const folder = await resolveProfileFolder(id);
-    return { jsonBody: await buddy.approve(folder, id, await readJsonBody(request)) };
+    const result = await buddy.approve(folder, id, await readJsonBody(request));
+    // Approval is durable even if the subsequent AI analysis is unavailable.
+    try { await organiseMissingInfo(folder, id, { complete: (...args) => openAICompatibleBuddy().complete(...args) }); }
+    catch { return { jsonBody: { ...result, missing_info_notice: "Saved. Missing Info has not been updated yet." } }; }
+    return { jsonBody: result };
   }),
 });
 
