@@ -1,5 +1,7 @@
 # QFF Quest Friend Finder
 
+See the [business context](./business-context.md) for the ecosystem's users and information flows, and the [system architecture](./ARCHITECTURE_DIAGRAM.md) for component dependencies.
+
 ## Scenario
 
 You are on a two-hour flight with about 100 passengers. Among them are likely to be people you would enjoy meeting, people who share your interests or goals, and people who may also want to meet you.

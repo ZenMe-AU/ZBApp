@@ -92,7 +92,7 @@ Enable authorized external parties to query identity patterns and insights, whil
 ### Clear Boundaries
 - **Identity Repository owns:** Biographical data, preferences, relations, contacts, Buddy state, approval workflows, access control
 - **IDT owns:** Analytical insights only (computed on-demand, not stored)
-- **QFF Repository owns:** Vectors, mappings, semantic derivations
+- **QFF Repository owns:** Vectors, mappings, semantic derivations; IDT does not depend on them or access QFF Repository.
 
 ## Running Locally
 
@@ -103,7 +103,6 @@ pnpm start  # Port 7183 (loopback)
 
 **Prerequisites:**
 - Identity Repository (7181) running
-- QFF Repository (7182) running
 
 **Integration:**
 - IDT reads identity data via Identity Repository API

@@ -3,7 +3,7 @@
 ## Task
 Create comprehensive documentation for QFF Expert module, including:
 - README for func and UI workspaces
-- Business context for func, UI, and module level
+- Shared business context for func, UI, and module level
 - Update related business contexts (IDT, Identity Repository)
 
 ## Deliverables
@@ -18,12 +18,6 @@ Create comprehensive documentation for QFF Expert module, including:
 - Owned resources specification
 - Run and verify instructions
 
-**[func/business-context.md](./func/business-context.md)**
-- Bounded context: Privacy-preserving analytical data collection engine
-- User interactions: Specialists execute custom agents and collect insights
-- System/Domain Interactions: QFF Expert obtains pairwise IDs and authorization from QFFMatcher, then queries IDT, which accesses Identity Repository
-- Related Contexts: QFFMatcher service, IDT Agent, Identity Repository, QFF Expert UI, QFF Repository
-
 ### 2. QFF Expert UI
 
 **[ui/README.md](./ui/README.md)**
@@ -34,20 +28,16 @@ Create comprehensive documentation for QFF Expert module, including:
 - Privacy & security guarantees
 - Run and verify instructions
 
-**[ui/business-context.md](./ui/business-context.md)**
-- Bounded context: Specialist interface for defining and executing analytical agents
-- User interactions: Specialists define agents, execute, and analyze results
-- System/Domain Interactions: Specialist → QFF Expert UI → QFF Expert Func
-- Related Contexts: QFF Expert Func, IDT Agent, Identity Repository
-
 ### 3. QFF Expert Module Level
 
+**[README.md](./README.md)** - Overview of the complete component and its planned integrations.
+
 **[business-context.md](./business-context.md)**
-- Bounded context: Privacy-preserving analytical research platform
+- Shared UI and function bounded context: Privacy-preserving analytical research platform
 - Complete system overview showing all actors and components
 - User interactions: Specialists conduct research, maintain role separation, identity owners control access
-- System/Domain Interactions: Full workflow from specialist to IDT to external analysis
-- Related Contexts: IDT Agent, Identity Repository, QFF Repository
+- System/Domain Interactions: QFF Expert obtains pairwise IDs and authorization from QFFMatcher, then queries IDT, which accesses Identity Repository
+- Related Contexts: QFFMatcher service, IDT Agent, Identity Repository, storage, LLM Provider, and QFF Repository
 
 ### 4. Updated Related Business Contexts
 
@@ -98,11 +88,10 @@ Create comprehensive documentation for QFF Expert module, including:
 - Authorization record (specialist access approval)
 
 ## Files Created
-1. [QFFExpert/business-context.md](./business-context.md)
-2. [QFFExpert/func/README.md](./func/README.md)
-3. [QFFExpert/func/business-context.md](./func/business-context.md)
+1. [QFFExpert/README.md](./README.md)
+2. [QFFExpert/business-context.md](./business-context.md)
+3. [QFFExpert/func/README.md](./func/README.md)
 4. [QFFExpert/ui/README.md](./ui/README.md)
-5. [QFFExpert/ui/business-context.md](./ui/business-context.md)
 
 ## Files Updated
 1. [IDT/func/business-context.md](../IDT/func/business-context.md) - Added QFF Expert to Related Contexts

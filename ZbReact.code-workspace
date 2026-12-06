@@ -65,6 +65,18 @@
       "path": "./module/QFF",
     },
     {
+      "name": "IDT Func",
+      "path": "./module/QFF/IDT/func",
+    },
+    {
+      "name": "QFF Expert Func",
+      "path": "./module/QFF/QFFExpert/func",
+    },
+    {
+      "name": "QFF Expert UI",
+      "path": "./module/QFF/QFFExpert/ui",
+    },
+    {
       "name": "QFFIdentity",
       "path": "./module/QFF/QFFIdentity",
     },

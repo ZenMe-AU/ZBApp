@@ -22,6 +22,8 @@ Every user interface (UI) or user-accessible API must include a **business-conte
 2. **User interactions table**: User type | System component | Business outcome (what the user achieves)
 3. **System/domain interactions table**: Source system | Target system | Information asset (not operations)
 
+Place the system diagram before both tables, followed by the user interactions table and then the system/domain interactions table.
+
 The business context is **not** API documentation. Technical details (endpoints, HTTP methods, payload schemas) belong in separate `api-specification.md` or similar.
 
 ### Information Assets vs. CRUD Operations

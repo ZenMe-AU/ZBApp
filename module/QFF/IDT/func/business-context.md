@@ -6,6 +6,8 @@ The Identity Digital Twin (IDT) Function App represents the identity as a **quer
 
 The IDT is the **identity's public face**—queryable, analytical, and transparent about its sources.
 
+IDT represents an individual identity and does not depend on shared concepts or QFF Repository.
+
 ## User Interactions
 
 | User Type | System Component | Business Outcome |

@@ -101,6 +101,6 @@ pnpm --dir module/QFF/QFFExpert/ui test:browser
 
 ## Business Context
 
-See [business-context.md](../func/business-context.md) for users, systems, and domain boundaries.
+See [business-context.md](../business-context.md) for users, systems, and domain boundaries.
 
 **Summary:** Specialists define custom agents to analyze IDT identities. Privacy-preserving pairwise IDs prevent dataset merging. Analytical results are downloadable for external analysis.

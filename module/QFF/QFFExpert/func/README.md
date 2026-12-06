@@ -91,6 +91,6 @@ pnpm --dir module/QFF/QFFExpert/ui test:browser
 
 ## Business Context
 
-See [business-context.md](./business-context.md) for users, systems, and domain boundaries.
+See [business-context.md](../business-context.md) for users, systems, and domain boundaries.
 
 **Summary:** Specialists define custom agents to analyze IDT identities. Each specialist/identity pair uses a privacy-preserving pairwise ID, preventing dataset merging. Analytical results are stored in LanceDB and downloadable for external analysis.

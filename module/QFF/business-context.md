@@ -1,0 +1,138 @@
+# QFF - Business Context
+
+## Bounded Context
+
+Quest Friend Finder (QFF) helps people describe themselves and their preferences, discover compatible connections, and decide how to interact. It also supports analytical research and stewardship of the information used for matching, while keeping identity-owned information separate from derived information.
+
+This is the combined ecosystem view. Some interactions, including IDT and QFF Expert, are planned; fixture-mode identities are simulated. See the [system architecture](./ARCHITECTURE_DIAGRAM.md) and component documentation for implementation status.
+
+## System Diagram
+
+```mermaid
+flowchart LR
+  Person["Identity user"]
+  External["External party"]
+  Analyst["Data analyst"]
+  Modeler["Canonical modeler"]
+  Specialist["Domain specialist"]
+  Operator["Lineage viewer"]
+  LLM["LLM provider"]
+  LineageRecords["Lineage records"]
+
+  subgraph Identity["Identity and interaction"]
+    IdentityUI["QFFIdentity"]
+    IdentityRepo["Identity Repository"]
+    IDT["Identity Digital Twin"]
+  end
+
+  subgraph Matching["Matching and derived information"]
+    Matcher["QFFMatcher"]
+    QFFRepo["QFF Repository"]
+    Derivation["Semantic derivation"]
+  end
+
+  subgraph Analysis["Research and stewardship"]
+    Expert["QFF Expert"]
+    Viz["QFFViz"]
+    ModelerUI["QFFModeler"]
+    Lineage["QFFLineage"]
+  end
+
+  Person -->|Manage identity and preferences| IdentityUI
+  Person -->|Discover connections| Matcher
+  External -->|Interact with a twin| IDT
+  Analyst -->|Analyze information| Viz
+  Modeler -->|Curate concepts| ModelerUI
+  Specialist -->|Collect research insights| Expert
+  Operator -->|Explore lineage| Lineage
+
+  IdentityUI -->|Identity and preferences| IdentityRepo
+  IdentityUI -->|Twin query| IDT
+  IdentityRepo -->|Identity and observations| IDT
+  IDT -->|External observation| IdentityRepo
+  IdentityRepo -->|Identity and preferences| Matcher
+  QFFRepo -->|Derived matching information| Matcher
+  Matcher -->|Pairwise identities| Expert
+  Expert -->|Twin query| IDT
+  IDT -->|Analytical insight| Expert
+  Expert -->|Dataset| Specialist
+  Expert -->|Analytical result| QFFRepo
+  IdentityRepo -->|Identity information| Viz
+  Viz -->|Identity corrections| IdentityRepo
+  QFFRepo -->|Derived information| Viz
+  Viz -->|Analyst override| QFFRepo
+  IdentityRepo -->|Preferences| Derivation
+  QFFRepo -->|Concept catalogue| Derivation
+  Derivation -->|Derived mappings| QFFRepo
+  ModelerUI -->|Derivation request| Derivation
+  IdentityRepo -->|Preferences| ModelerUI
+  ModelerUI -->|Concept and mapping decisions| QFFRepo
+  QFFRepo -->|Concept catalogue| ModelerUI
+  LineageRecords -->|Lineage metadata| Lineage
+  IdentityRepo -->|Buddy request| LLM
+  LLM -->|Buddy response| IdentityRepo
+  IDT -->|Analytical context| LLM
+  LLM -->|Analytical response| IDT
+  Expert -->|Analytical instructions| LLM
+  LLM -->|Analytical response| Expert
+```
+
+## User Interactions
+
+| User type | System component | Business outcome |
+| --- | --- | --- |
+| Identity user | QFFIdentity | **Manage identity.** Maintain profile, preferences and contacts; interact with Buddy and review proposals. |
+| Identity user | QFFIdentity and IDT | **View the digital twin.** Explore insights representing the individual's identity. |
+| Identity user | QFFMatcher | **Discover connections.** Receive matching suggestions and explanations without exposing another person's private information. |
+| External party | IDT | **Interact with a twin.** Query insights and contribute observations without directly changing identity information. |
+| Data analyst | QFFViz | **Analyze information.** Explore identity and derived information and review corrections or overrides. |
+| Canonical modeler | QFFModeler | **Curate shared concepts.** Review the catalogue and mappings used for matching and analysis. |
+| Domain specialist | QFF Expert | **Collect research insights.** Define agents, analyze twins, and export datasets across specialist roles. |
+| Lineage viewer | QFFLineage | **Understand lineage.** Explore declared datasets and observed runs. |
+
+## System/Domain Interactions
+
+| Source system | Target system | Information asset |
+| --- | --- | --- |
+| QFFIdentity | Identity Repository | Identity |
+| QFFIdentity | Identity Repository | Preference |
+| QFFIdentity | Identity Repository | Contact |
+| QFFIdentity | Identity Repository | Buddy conversation |
+| QFFIdentity | IDT | Twin query |
+| External party | IDT | External observation |
+| Identity Repository | IDT | Identity |
+| Identity Repository | IDT | External observation |
+| IDT | Identity Repository | External observation |
+| Identity Repository | QFFMatcher | Identity |
+| Identity Repository | QFFMatcher | Preference |
+| QFF Repository | QFFMatcher | Derived matching information |
+| QFFMatcher | QFF Expert | Pairwise identity |
+| QFF Expert | IDT | Twin query |
+| IDT | QFF Expert | Analytical insight |
+| QFF Expert | QFF Repository | Analytical result |
+| Identity Repository | QFFViz | Identity |
+| QFFViz | Identity Repository | Identity correction |
+| QFF Repository | QFFViz | Derived information |
+| QFFViz | QFF Repository | Analyst override |
+| Identity Repository | Semantic derivation | Preference |
+| QFF Repository | Semantic derivation | Concept catalogue |
+| Semantic derivation | QFF Repository | Derived mapping |
+| QFFModeler | Semantic derivation | Derivation request |
+| Identity Repository | QFFModeler | Preference |
+| QFFModeler | QFF Repository | Concept decision |
+| QFFModeler | QFF Repository | Mapping decision |
+| QFF Repository | QFFModeler | Concept catalogue |
+| Lineage records | QFFLineage | Lineage metadata |
+| QFF Expert | Domain specialist | Dataset |
+| Identity Repository | LLM provider | Buddy request |
+| LLM provider | Identity Repository | Buddy response |
+| IDT | LLM provider | Analytical context |
+| LLM provider | IDT | Analytical response |
+| QFF Expert | LLM provider | Analytical instruction |
+| LLM provider | QFF Expert | Analytical response |
+
+## Related Contexts
+
+- [QFFIdentity](./QFFIdentity/business-context.md), [Identity Repository](./IdentityRepository/business-context.md), and [IDT](./IDT/func/business-context.md)
+- [QFFMatcher](./QFFMatcher/readme.md), [QFF Repository](./QFFRepository/business-context.md), and [QFF Expert](./QFFExpert/business-context.md)
+- [QFFViz](./QFFViz/readme.md), [QFFModeler](./QFFModeler/readme.md), and [QFFLineage](./QFFLineage/README.md)

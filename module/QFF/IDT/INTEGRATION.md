@@ -154,7 +154,7 @@ QFF System
 | Component | Relationship | Boundary |
 |-----------|--------------|----------|
 | **Identity Repository** | IDT reads identity data via Public API; writes never | IDT never modifies identity; never permanently stores identity data |
-| **QFF Repository** | IDT may read analytical data via API | IDT never writes vectors or mappings |
+| **QFF Repository** | Separate owner of shared concepts and derived data | IDT does not depend on or access QFF Repository |
 | **IDT Function App** | Backend for Analytical Agent and Public API | Sole runtime owner of analytical insights only |
 | **QFFIdentity** | Owner's control center; calls both services | Calls Identity Repo (edits/Buddy); calls IDT Public API (analyst insights) |
 | **QFFViz** | Shows QFF-owned analytical data (vectors, mappings) | QFFViz for QFF analytics; IDT for behavior/interaction analysis |
@@ -175,12 +175,12 @@ Identity Repository          QFF Repository               IDT
 
 Authority: Identity JSON    Authority: LanceDB          Authority: Computed
            for identity              for analytical            on-demand from
-           source data              data                     source APIs only
+           source data              data                     Identity Repository
 ```
 
 ## Running IDT Locally
 
-### Start All Components
+### Start IDT and Its Consumers
 
 ```powershell
 # Terminal 1: Identity Repository (port 7181)
@@ -188,17 +188,12 @@ $env:FUNCTIONS_WORKER_RUNTIME = "node"
 $env:QFF_FIXTURE_MODE = "1"
 pnpm --filter qff-identity-repository start
 
-# Terminal 2: QFF Repository (port 7182)
-$env:FUNCTIONS_WORKER_RUNTIME = "node"
-$env:QFF_FIXTURE_MODE = "1"
-pnpm --filter qff-repository start
-
-# Terminal 3: IDT Function App (port 7183)
+# Terminal 2: IDT Function App (port 7183)
 $env:FUNCTIONS_WORKER_RUNTIME = "node"
 cd D:\D\ZBReactJake2\module\QFF\IDT\func
 pnpm start
 
-# Terminal 4: QFFIdentity (port 5181) - consumes both Identity Repo (Private API) and IDT (Public API)
+# Terminal 3: QFFIdentity (port 5181) - consumes both Identity Repo (Private API) and IDT (Public API)
 cd D:\D\ZBReactJake2\module\QFFIdentity
 pnpm dev
 ```
