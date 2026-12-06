@@ -136,8 +136,8 @@ Business context diagrams may become stale as systems evolve. When updating:
 
 ## Related Decisions
 
-- [002: Prefer CQRS for API Architecture](./002-cqrs.md) – CQRS patterns guide how commands and queries separate; business context shows what assets flow
-- [001: Prefer BASE over distributed ACID](./001-base-over-distributed-acid.md) – eventual consistency affects how systems exchange information assets
+- [002: Prefer CQRS for API Architecture](./cqrs.md) – CQRS patterns guide how commands and queries separate; business context shows what assets flow
+- [001: Prefer BASE over distributed ACID](./base-over-distributed-acid.md) – eventual consistency affects how systems exchange information assets
 - [DDD guide](../ArchitecturePatterns/DomainDrivenDesign.md) – bounded contexts and ubiquitous language inform business context design
 
 ## References

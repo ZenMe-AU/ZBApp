@@ -8,6 +8,6 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 # Extra checks only on main
 if [ "$BRANCH" = "main" ]; then
   echo "Running main-only pre-commit checks..."
-  npx lint-staged --config .codingstandards/lint-staged.config.mjs --relative --no-stash
+  npx lint-staged --config ../.codingstandards/lint-staged.config.mjs --relative --no-stash
   # add more main-only commands here
 fi
