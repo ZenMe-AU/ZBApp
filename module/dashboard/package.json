@@ -10,6 +10,7 @@
     "watch": "tsc --project tsconfig.json --watch",
     "prestart": "pnpm run build",
     "check": "node dist/viewer/server.mjs --check",
+    "check:qff-identities": "pnpm run build && node dist/check-qff-identities.mjs",
     "test:vitest": "vitest run agentChat.test.mts",
     "test:openvino": "vitest run openvinoUnit.test.mts llmProvider/openvino.provider.test.mts",
     "test:llm": "vitest run llmProvider/llmProvider.test.mts"
