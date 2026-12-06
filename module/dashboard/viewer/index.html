@@ -79,6 +79,10 @@
     .thinking-dots span{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.65}
     @media(prefers-reduced-motion:no-preference){.thinking-dots span{animation:thinking-wave 1.2s ease-in-out infinite}.thinking-dots span:nth-child(2){animation-delay:.15s}.thinking-dots span:nth-child(3){animation-delay:.3s}}
     @keyframes thinking-wave{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+    .run-error{padding:12px 16px;border:1px solid var(--accent);border-radius:7px;background:#fff;overflow-wrap:anywhere}
+    #missing-info-status{margin:0;padding:12px 18px;font-size:12px;line-height:1.5;color:var(--muted)}#missing-info-status[role="alert"]{color:var(--danger)}#missing-info-grid{height:470px;width:100%}#missing-info-panel{min-width:0}.feed-head{gap:12px;flex-wrap:wrap}.filter-note{overflow-wrap:anywhere}
+    @media(max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.inspector{min-width:0}}
+    @media(max-width:650px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.agent-title{flex-direction:column;gap:3px}.agent-title strong,.agent-title span{max-width:100%;overflow-wrap:anywhere}}
   </style>
 </head>
 <body>
@@ -106,10 +110,13 @@
     </aside>
     <main class="main">
       <section id="profile-cards" class="agents" aria-label="Profiles"></section>
+      <label class="chat-run-picker" for="chat-run-select" hidden><span id="chat-run-label">Run scope</span><select id="chat-run-select" aria-label="Select test run"></select></label>
+      <p id="run-error" class="run-error" role="alert" hidden></p>
       <section class="workspace" aria-label="Run evaluation">
         <div class="workbench">
           <div id="view-tabs" class="tabs" role="group" aria-label="Run views">
             <button class="tab" type="button" data-view="questions" aria-pressed="true">Questions</button>
+            <button class="tab" type="button" data-view="missing-info" aria-pressed="false">Missing Info</button>
             <button class="tab" type="button" data-view="activity" aria-pressed="false">Activity</button>
             <button class="tab" type="button" data-view="chat" aria-pressed="false">Chat</button>
             <button class="tab" type="button" data-view="referee-chat" aria-pressed="false">Referee Chat</button>
@@ -125,8 +132,11 @@
             <button id="activity-filter-toggle" class="activity-filter-toggle" type="button" aria-expanded="false">⌁ Filters</button>
           </div>
           <ol id="event-feed" class="event-feed" aria-labelledby="view-title"></ol>
+          <section id="missing-info-panel" aria-label="Saved Missing Info" hidden>
+            <p id="missing-info-status" role="status" hidden></p>
+            <div id="missing-info-grid" class="activity-grid" aria-label="Saved Missing Info questions across all runs"></div>
+          </section>
           <aside id="chat-panel" class="chat-panel" hidden aria-label="Test results chat">
-            <label class="chat-run-picker" for="chat-run-select"><span id="chat-run-label">Run</span><select id="chat-run-select" aria-label="Select test run"></select></label>
 
             <details id="referee-evidence" class="referee-evidence" hidden>
               <summary id="referee-evidence-summary">Evidence used</summary>

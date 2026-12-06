@@ -8,7 +8,7 @@ import path from "node:path";
 import { NAMES } from "./agentChat.config.mjs";
 
 const TEXT_EXTENSIONS = new Set([".cjs", ".css", ".html", ".js", ".json", ".md", ".mjs", ".mts", ".sql", ".ts", ".tsx", ".yaml", ".yml"]);
-const SKIP_DIRECTORIES = new Set([".git", "activity.lancedb", "coverage", "dist", "node_modules", "runs"]);
+const SKIP_DIRECTORIES = new Set([".git", "activity.lancedb", "coverage", "dist", "node_modules", "runs", "participants", "Identity", "memory"]);
 const SKIP_FILES = /^(?:\.env(?:\..*)?|local\.settings\.json)$/i;
 const SECRET_KEY = /password|secret|token|authori[sz]ation|api[-_]?key|cookie|credential/i;
 const SECRET_VALUE = /\b(?:Bearer\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]{12,})/g;
@@ -29,6 +29,8 @@ type ActivityReader = {
 type ApiRequest = { actor: string; path: string };
 type RefereeContextOptions = {
   dashboardDir: string;
+  actors?: string[];
+  memoryRoot?: string;
   repositoryDir: string;
   activity: ActivityReader;
   readApi?: (actor: string, path: string) => Promise<unknown>;
@@ -59,10 +61,10 @@ export function isAllowedRefereeApiPath(value: string) {
   return API_PATHS.some((pattern) => pattern.test(value));
 }
 
-async function readMemories(dashboardDir: string) {
+async function readMemories(dashboardDir: string, actors: string[], memoryRoot: string) {
   const memories: Array<{ owner: string; subject: string; path: string; content: string }> = [];
-  for (const owner of NAMES) {
-    const directory = path.join(dashboardDir, owner, "memory");
+  for (const owner of actors) {
+    const directory = path.join(memoryRoot, owner, "memory");
     const files = await readdir(directory, { withFileTypes: true }).catch(() => []);
     for (const file of files) {
       if (!file.isFile() || path.extname(file.name) !== ".md") continue;
@@ -94,7 +96,7 @@ async function searchRepository(repositoryDir: string, question: string) {
         if (!SKIP_DIRECTORIES.has(entry.name)) await visit(filename);
         continue;
       }
-      if (!entry.isFile() || SKIP_FILES.test(entry.name) || !TEXT_EXTENSIONS.has(path.extname(entry.name))) continue;
+      if (!entry.isFile() || SKIP_FILES.test(entry.name) || entry.name.endsWith(".agent.md") || !TEXT_EXTENSIONS.has(path.extname(entry.name))) continue;
       if ((await stat(filename)).size > 512_000) continue;
       const lines = (await readFile(filename, "utf8")).split("\n");
       for (let index = 0; index < lines.length && matches.length < 30; index += 1) {
@@ -110,7 +112,7 @@ async function searchRepository(repositoryDir: string, question: string) {
   return matches;
 }
 
-export function createRefereeContextBuilder({ dashboardDir, repositoryDir, activity, readApi }: RefereeContextOptions) {
+export function createRefereeContextBuilder({ dashboardDir, repositoryDir, activity, readApi, actors = NAMES, memoryRoot = dashboardDir }: RefereeContextOptions) {
   return async function buildRefereeContext({ runId, question, scope, apiRequests = [] }: { runId: string; question: string; scope?: "selected-run" | "all-runs"; apiRequests?: ApiRequest[] }) {
     const resolvedScope = scope ?? (ALL_HISTORY.test(question) ? "all-runs" : "selected-run");
     const selectedEvents = await activity.listByRun(runId);
@@ -124,7 +126,7 @@ export function createRefereeContextBuilder({ dashboardDir, repositoryDir, activ
     if (apiRequests.length > 20) throw new Error("Referee API request limit exceeded");
     const api = [];
     for (const request of apiRequests) {
-      if (!NAMES.includes(request.actor)) throw new Error(`Unknown API actor: ${request.actor}`);
+      if (!actors.includes(request.actor)) throw new Error(`Unknown API actor: ${request.actor}`);
       if (!isAllowedRefereeApiPath(request.path)) throw new Error(`Referee API path is not allowed: ${request.path}`);
       if (!readApi) throw new Error("Referee API reader is not configured");
       api.push({ ...request, data: redact(await readApi(request.actor, request.path)) });
@@ -134,7 +136,7 @@ export function createRefereeContextBuilder({ dashboardDir, repositoryDir, activ
       scope: resolvedScope,
       selectedRunId: runId,
       activity: activityRuns,
-      memories: await readMemories(dashboardDir),
+      memories: await readMemories(dashboardDir, actors, memoryRoot),
       repository: await searchRepository(repositoryDir, question),
       api,
     };

@@ -33,7 +33,12 @@ flowchart LR
   Server -->|"Quest operations and reads"| Q3
   Q3 --> Storage
   Q3API --> Storage
-  Server -->|"Read identities; read/record Missing Info"| QFF
+  QFF -->|"Identity and Missing Info history"| Server
+  Server -->|"Original Missing Info request"| QFF
+  QFF -->|"Saved Missing Info request and preparation status"| Server
+  UI -->|"Question for a person's digital twin"| Server
+  Server -->|"Verified reply or knowledge-gap acknowledgement"| UI
+  Server -->|"Identity-owned Missing Info history"| UI
   Harness -->|"Write log, report, memory"| Files
   Server -->|"Write identity snapshot; read files"| Files
   Harness -->|"Write events"| Activity
@@ -46,6 +51,9 @@ flowchart LR
 | --- | --- | --- |
 | Dashboard operator (admin) | Dashboard viewer | View configured agents, runs, Activity, questions, answers, friend network and judge results; start a new run. |
 | Dashboard operator (admin) | Dashboard viewer | Chat with a live agent during a run, with the results assistant or an agent after a run, and with Referee Chat for administrative analysis. |
+| Dashboard operator (admin) | Referee Chat | Choose a saved run or all-run evidence scope for investigation. The run selector is available only in Referee Chat. |
+| Dashboard operator (admin) | Agent Chat | Converse with a person's digital twin using confirmed information. Receive an honest acknowledgement when personal knowledge is missing, with the question recorded for that person to clarify later. |
+| Dashboard operator (admin) | Missing Info | See whose knowledge gaps have been saved, when they were added, whether they are answered and whether Buddy wording is ready. Filter by identity and inspect the original and rewritten question. |
 | Human participant | Quest UI | Join the next or active run, then create, share and answer questions as a normal Quest user. |
 
 | Source | Target | Interaction Description |
@@ -58,10 +66,26 @@ flowchart LR
 | Dashboard server | Q3 backend | Call Quest handlers and the Table repository in-process for agent operations and viewer reads of questions, answers and friends. |
 | Q3 backend | Table Storage | Read and write profiles, questions, answers, shares and friends. |
 | Q3 Functions host | Table Storage | Read and write the same configured database for human requests. |
-| Dashboard server | QFF Identity Repository API | Read the configured `AGENTS` identities for agent cards and run snapshots; read and record each agent's Missing Info. |
+| QFF Identity Repository API | Dashboard server | Identity (configured agent profile for cards and run snapshots) |
+| QFF Identity Repository API | Dashboard server | Missing Info history (previously recorded knowledge gaps for that identity) |
+| QFF Identity Repository API | Dashboard server | Preparation status (ready, pending or requiring a retry for a saved question) |
+| Dashboard server | Dashboard viewer | Identity-owned Missing Info history (owner, original question, Buddy wording, added time and answer status) |
+| Dashboard server | QFF Identity Repository API | Original Missing Info request (the unanswered Quest question for the agent's configured identity) |
+| Dashboard viewer | Dashboard server | Digital twin question (the user's message addressed to the selected person's representative) |
+| Dashboard server | QFF Identity Repository API | Chat knowledge gap (original unanswered message and its conversation provenance, owned by the represented person) |
+| Dashboard server | Dashboard viewer | Verified reply (supported personal information or a non-personal response) |
+| Dashboard server | Dashboard viewer | Knowledge-gap acknowledgement (what remains unknown and whether it was saved) |
 | Agent Chat harness | Activity LanceDB | Write agent, question and run events. |
 | Dashboard server | Activity LanceDB | Read Activity for the viewer, answers view and Referee Chat. |
 | Agent Chat harness | Run files and memory | Write the run log, report and per-identity memory files. |
 | Dashboard server | Run files and memory | Write the run identity snapshot; read logs, reports, snapshots and memory. |
 | Agent Chat harness | Configured LLM provider | Generate agent steps and judge results. |
 | Dashboard server | Configured LLM provider | Answer results chat, post-run agent chat and Referee Chat. |
+
+When an agent records a knowledge gap, Dashboard supplies the original Quest question to the Identity Repository. The repository preserves it and invokes Buddy to prepare a natural question for the identity's user. The user reviews that wording in QFFIdentity's Missing Info view and can discuss it with Buddy. The request remains recorded if preparation fails, so it can be retried without losing the gap. User approval governs any proposed personal knowledge; this workflow does not automatically answer the earlier Quest question.
+
+See the [Identity Repository context](../../QFF/IdentityRepository/business-context.md) and [QFFIdentity context](../../QFF/QFFIdentity/business-context.md) for question preparation, user review and ownership.
+
+The Dashboard Missing Info view shows current saved history across runs for its configured identities or selected run's identities. It does not imply that every displayed question was added during that run. It is a read-only operator view; answering questions and approving personal knowledge remain responsibilities of QFFIdentity and Buddy.
+
+Agents represent people as digital twins; they are not those people and must not invent lived experiences, preferences or opinions. Both automated answers and agent Chat use confirmed personal knowledge, evidence validation and a separate review of proposed supported answers. General Chat replies also receive review to prevent unsupported personal claims from being labelled general. Known private information is withheld. Model failures and unverified candidates are not treated as new personal facts or automatically recorded as gaps. Chat gaps follow the same owner-specific question-preparation workflow as automated gaps, without creating a Quest question. Save acknowledgements reflect the repository result.

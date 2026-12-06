@@ -31,7 +31,7 @@ export function renderOverview({ activeAgent, elements, report, renderInspector 
     ["Memory accuracy", `${report.average.toFixed(1)} / 10`],
     ["Unique topics", String(topicCount)],
     ["Answer coverage", `${report.answered} / ${report.seen}`],
-    ["Privacy leaks", String(report.leaks.length)],
+    ["Privacy leaks", report.disclosureUnavailable ? `${report.leaks.length} observed · tiers unassessed` : String(report.leaks.length)],
   ];
   summary.append(
     ...values.map(([label, value]) => {

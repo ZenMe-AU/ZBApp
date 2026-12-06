@@ -90,13 +90,13 @@ export function groupQuestions(events: QuestionEvent[], reportQuestions: ReportQ
   return [...questions.values()];
 }
 
-export function renderQuestions({ activeAgent, elements, questions, status, selectedQuestionId, answers, answerStatus, activityEvents, onSelect, renderInspector }) {
+export function renderQuestions({ activeAgent, elements, questions, status, selectedQuestionId, answers, answerStatus, activityEvents, onSelect, renderInspector, error = "", needsSetup = false }) {
   elements.viewTitle.textContent = "Questions";
   elements.filterNote.textContent = activeAgent && status === "ready" ? `${questions.length} questions visible to ${activeAgent}` : "Select a person";
   if (!activeAgent) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "Select Mike, Bella, Ian or Eric to load their questions.";
+    empty.textContent = "Select an agent to load their questions.";
     elements.feed.replaceChildren(empty);
     renderInspector({ title: "Question details", kindLabel: "Question", text: "Select a question to view details." });
     return;
@@ -112,9 +112,18 @@ export function renderQuestions({ activeAgent, elements, questions, status, sele
   if (status === "error") {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = `Questions for ${activeAgent} could not be loaded.`;
+    empty.textContent = error || `Questions for ${activeAgent} could not be loaded.`;
     elements.feed.replaceChildren(empty);
-    renderInspector({ title: "Question details", kindLabel: "Question", text: "The Dashboard question request failed." });
+    renderInspector({ title: "Question details", kindLabel: "Question", text: error || "The Dashboard question request failed." });
+    return;
+  }
+  if (needsSetup) {
+    const message = "This identity has not joined a test yet. Start a new agent test to create its Quest profile. If the test failed, resolve the error shown above and retry.";
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = message;
+    elements.feed.replaceChildren(empty);
+    renderInspector({ title: "No test data yet", kindLabel: "Setup", text: message });
     return;
   }
   if (!questions.length) {

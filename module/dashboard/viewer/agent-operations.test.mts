@@ -3,7 +3,7 @@
  * @license SPDX-License-Identifier: MIT
  */
 
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import container from "quest3Tier/dist/di/diContainer.mjs";
 import { createAgentOperations } from "./agent-operations.mjs";
@@ -11,15 +11,16 @@ import { LIMITS } from "../agentChat.config.mjs";
 
 vi.mock("quest3Tier/dist/handler/profileId.mjs", () => ({
   toExternalProfileId: async (id: string) => `external-${id}`,
-  toInternalProfileId: async (id: string) => `internal-${id}`,
+  toInternalProfileId: async (id: string) => id === "ET" ? "00000000-0000-4000-8000-000000000002" : id,
 }));
 
 const owned = randomUUID(), shared = randomUUID(), unrelated = randomUUID(), answerId = randomUUID();
-const externalId = randomUUID(), otherExternalId = randomUUID();
+const externalId = "DM", otherExternalId = "ET";
 const questionBody = { title: "Work", questionText: "Preferred work style?", option: ["Remote", "Office", "Hybrid", "Flexible"] };
 let operations: ReturnType<typeof createAgentOperations>;
 let repository;
 const call = (method, path, body?, extra = {}) => operations.execute(`Bearer ${operations.tokens.Mike}`, { method, path, body, ...extra }, "correlation-123");
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   repository = {
@@ -46,6 +47,51 @@ beforeEach(() => {
 });
 
 describe("Dashboard agent operations", () => {
+  test("Missing Info uses authenticated recipient and canonical question, never caller-provided text or owner", async () => {
+    repository.getById.mockImplementation(async id => ({ id, profileId: "bella", questionText: "Which animals do you like?" }));
+    const send = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", send);
+    await call("POST", "/missing-info", { question_id: shared, identity_id: "ET", question: "Fabricated text" });
+    expect(String(send.mock.calls[0][0])).toContain("/profiles/DM/missing-info");
+    expect(JSON.parse(send.mock.calls[0][1].body)).toEqual({ question_id: shared, question: "Which animals do you like?" });
+    await expect(call("POST", "/missing-info", { question_id: unrelated })).rejects.toMatchObject({ status: 403 });
+    expect(send).toHaveBeenCalledTimes(1);
+    await expect(call("POST", `/question/${shared}/answer`, { option: "Dogs", duration: 10 })).rejects.toMatchObject({ status: 409 });
+  });
+
+  test("a new run loads deferred history and never automatically answers old resolved questions", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { identity_id: "DM", questions: [{ question_id: shared, question: "Which animals?", status: "resolved" }] } }))));
+    await call("GET", "/missing-info");
+    await expect(call("POST", `/question/${shared}/answer`, { option: "Dogs", duration: 10 })).rejects.toMatchObject({ status: 409 });
+    expect(repository.addAnswerByQuestionId).not.toHaveBeenCalled();
+  });
+
+  test("failed Missing Info writes are retryable; grounded answers require this run's own evidence", async () => {
+    repository.getById.mockResolvedValue({ id: shared, profileId: "bella", questionText: "Animals?" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("unavailable", { status: 503 })));
+    await expect(call("POST", "/missing-info", { question_id: shared })).rejects.toMatchObject({ status: 502 });
+    operations = createAgentOperations({ Mike: externalId }, {}, { Mike: { "preference.p1": "I like dogs" } });
+    await expect(call("POST", `/question/${shared}/answer`, { option: "Dogs", duration: 10 })).rejects.toMatchObject({ status: 400 });
+    await call("POST", `/question/${shared}/answer`, { option: "Dogs", duration: 10, evidence: [{ source: "preference.p1", quote: "dogs" }] });
+    expect(repository.addAnswerByQuestionId).toHaveBeenCalledTimes(1);
+  });
+
+  test("uses QFF display names while binding writes to the existing internal profile", async () => {
+    operations = createAgentOperations({ DM: "DM" }, { DM: "Daniel" });
+    await operations.execute(`Bearer ${operations.tokens.DM}`, { method: "POST", path: "/profile/me" }, "id");
+    expect(repository.ensureProfile).toHaveBeenCalledWith("DM", { name: "Daniel" });
+    await operations.execute(`Bearer ${operations.tokens.DM}`, { method: "POST", path: "/question", body: questionBody }, "id");
+    expect(repository.create).toHaveBeenCalledWith("mike", "Work", questionBody.questionText, questionBody.option);
+  });
+
+  test("rejects malformed external recipients and retains question UUID validation", async () => {
+    for (const receiverIds of ["ET", [null], [3], [""], ["../ET"]]) {
+      await expect(call("POST", `/question/${owned}/share`, { receiverIds })).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(call("POST", "/question/DM/share", { receiverIds: ["ET"] })).rejects.toMatchObject({ name: "ZodError" });
+    expect(repository.shareQuestion).not.toHaveBeenCalled();
+  });
+
   test("rejects missing credentials and credentials from another run before accessing the repository", async () => {
     const otherRun = createAgentOperations({ Mike: externalId });
     for (const authorization of [undefined, "", `Bearer ${otherRun.tokens.Mike}`]) {
@@ -128,7 +174,7 @@ describe("Dashboard agent operations", () => {
     await call("PATCH", `/question/${owned}`, [{ op: "replace", path: "/title", value: "New" }]);
     expect(repository.patchById).toHaveBeenCalledWith(owned, [{ op: "replace", path: "/title", value: "New" }], "mike");
     await call("POST", `/question/${owned}/share`, { receiverIds: [otherExternalId] });
-    expect(repository.shareQuestion).toHaveBeenCalledWith(owned, "mike", [`internal-${otherExternalId}`]);
+    expect(repository.shareQuestion).toHaveBeenCalledWith(owned, "mike", ["00000000-0000-4000-8000-000000000002"]);
     await expect(call("POST", `/question/${shared}/share`, { receiverIds: [otherExternalId] })).rejects.toMatchObject({ status: 403 });
   });
 
@@ -152,7 +198,7 @@ describe("Dashboard agent operations", () => {
   test("translates friendship IDs and paths and does not proxy arbitrary routes", async () => {
     expect((await call("GET", "/profile/me/friends")).return.list[0]).toMatchObject({ id: "external-bella", path: ["external-mike", "external-bella"] });
     await call("PUT", `/profile/me/friends/${otherExternalId}`);
-    expect(repository.addFriend).toHaveBeenCalledWith("mike", `internal-${otherExternalId}`);
+    expect(repository.addFriend).toHaveBeenCalledWith("mike", "00000000-0000-4000-8000-000000000002");
     await expect(call("GET", "/api/referee-chat")).rejects.toMatchObject({ status: 400 });
     await expect(call("POST", "https://example.com/question", questionBody)).rejects.toMatchObject({ status: 400 });
     repository.getCombinationListByUser.mockRejectedValue(new Error("Storage unavailable"));
