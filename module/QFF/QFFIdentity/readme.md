@@ -67,7 +67,7 @@ The browser check uses the workspace Playwright dependency, installed Google Chr
 
 ## Business Context
 
-See [business-context.md](./business-context.md) for the complete bounded context diagram, user interaction model, application services, and design principles.
+See [business-context.md](./business-context.md) for the users, systems and domain boundaries.
 
 **Summary:** Customers directly manage their own profile, preferences, and affinity contexts. AI Buddy provides optional assistance through chat, diary, and proposals; all suggestions require explicit approval. Manual editing remains available at all times. All changes are revision-checked and atomic.
 
@@ -313,3 +313,14 @@ Contact folder IDs are chosen at creation and remain stable after later display-
 
 
 Use **Too generic**, **You misunderstood** or **Be more specific** beneath a Buddy reply to request a revised answer. The original stays visible and the revised answer appears next in the conversation. Feedback persists through reload and informs later replies in that conversation. It does not become a profile preference or train the model. Unsent composer text is preserved; **Try Buddy again** retries a failed rewrite without duplicating the feedback entry. A new conversation starts without those active feedback instructions. Each rewrite makes one additional model request and is included in Usage.
+
+
+### Missing Info — Josh TODO implementation
+
+- [x] AG Grid with no introductory section; top-level **Refresh** and **Discuss with Buddy** actions.
+- [x] Unanswered questions ordered by priority (distinct outstanding source requests), with **Details** and **Filters** on the right. Selecting a row shows the complete Buddy question, priority, request count, status and dates. Answered questions remain available through filters.
+- [x] Dashboard ingestion invokes Buddy to rewrite the incoming question and persists that wording before a successful ready response. Original requests remain internal and traceable.
+
+Refresh is a read-only paginated GET and never invokes the model. Discuss with Buddy starts the existing dedicated conversation; if unprepared requests remain and no row is selected, it first retries one request. Failed preparation is shown as a small status notice and leaves the original in storage. Questions are never presented as confirmed profile facts; saving personal knowledge still requires existing approval.
+
+The grid receives at most 50 rows per page. The detail panel uses the selected row, without loading raw requests or another identity's data. Existing source-only records can be prepared using the repository's bounded preparation endpoint; see [repository notes](../IdentityRepository/readme.md#missing-info-ingestion-and-question-preparation).

@@ -110,6 +110,10 @@ importers:
         version: 7.0.2
 
   module/QFF/QFFIdentity:
+    dependencies:
+      ag-grid-community:
+        specifier: ^36.3.0
+        version: 36.3.0
     devDependencies:
       '@types/node':
         specifier: ^20.19.43

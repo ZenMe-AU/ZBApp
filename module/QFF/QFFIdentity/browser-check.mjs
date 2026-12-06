@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
 import { startBuddyProvider, checkBuddy, checkReplyFeedback } from "./buddy-browser-check.mjs";
+import { checkMissingInfo } from "./missing-info-browser-check.mjs";
 import { checkContacts } from "./contacts-browser-check.mjs";
 import { checkEditorRegressions } from "./editor-browser-check.mjs";
 
@@ -74,7 +75,7 @@ try {
   await page.getByRole("button", { name: "Create my profile" }).click();
   await page.getByText("Your profile is ready.", { exact: false }).waitFor();
   assert.equal(await page.locator(".statusbar #notice").count(), 1, "Feedback belongs in the status bar");
-  assert.equal(await page.locator("nav button svg").count(), 6, "Every navigation item has a consistent vector icon");
+  assert.equal(await page.locator("nav button svg").count(), 7, "Every navigation item has a consistent vector icon");
   await page.route("**/api/v1/**", route => route.abort());
   await page.reload();
   await page.locator("#notice").getByText("Cannot connect to the Identity Repository backend.", { exact: false }).waitFor();
@@ -89,7 +90,7 @@ try {
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
   await page.locator("#notice").getByText("Identity Repository connected.", { exact: false }).waitFor();
   for (const [menu, heading] of [["My profile", "My profile"], ["Contexts", "My contexts"], ["Preferences", "My preferences"]]) {
-    await page.getByRole("button", { name: menu, exact: true }).click();
+    await (menu === "My profile" ? page.locator(".sidebar-bottom") : page.getByRole("button", { name: menu, exact: true })).click();
     assert.equal(await page.locator(".topbar h1").innerText(), heading, "The top bar follows the selected page");
     assert.equal(await page.locator("#content h1").count(), 0, "The content does not repeat the page heading");
   }
@@ -155,7 +156,7 @@ try {
   assert.equal(await page.locator(".preference-row").count(), 1);
   await page.getByRole("searchbox", { name: "Search preferences" }).fill("");
 
-  await page.getByRole("button", { name: "My profile", exact: true }).click();
+  await page.locator(".sidebar-bottom").click();
   await page.getByLabel("About me", { exact: true }).fill("My own introduction <script>not executable</script>");
   await page.getByLabel("Occupation", { exact: true }).fill("My own information");
   await page.getByRole("button", { name: "Add personal detail" }).click();
@@ -166,7 +167,7 @@ try {
   assert.equal(JSON.parse(await readFile(file("identity"), "utf8")).details[0].value, "Anything I want to record");
   await page.reload();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
-  await page.getByRole("button", { name: "My profile", exact: true }).click();
+  await page.locator(".sidebar-bottom").click();
   assert.equal(await page.getByLabel("About me", { exact: true }).inputValue(), "My own introduction <script>not executable</script>");
   await page.getByLabel("Occupation", { exact: true }).fill("");
   await page.getByRole("button", { name: "Remove personal detail" }).click();
@@ -345,7 +346,7 @@ try {
   await page.locator("#profile-select").selectOption(id);
   await page.getByRole("button", { name: "Open profile", exact: true }).click();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
-  await page.getByRole("button", { name: "My profile", exact: true }).click();
+  await page.locator(".sidebar-bottom").click();
   assert.equal(await page.evaluate(() => {
     const save = document.querySelector('[form="identity-form"]').getBoundingClientRect();
     return save.top >= 0 && save.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight + 1;
@@ -359,6 +360,7 @@ try {
   await checkBuddy(page, backend, buddyProvider);
   await checkContacts(page, backend, buddyProvider);
   await checkReplyFeedback(page, backend, buddyProvider);
+  await checkMissingInfo(page, backend, buddyProvider, temp);
   assert.deepEqual(errors, []);
   console.log("PASS: Profile CRUD, paging, gauges, responsive layout; Buddy chat → provider → reviewed approval → files, goals, duplicates, refinements, memory, failure recovery, profile isolation unavailable state; Contacts CRUD, isolation, contact approval and standalone Archive restoration. Reply feedback, retry, draft preservation and conversation scope. No browser errors.");
 } finally {

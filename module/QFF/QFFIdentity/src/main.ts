@@ -6,12 +6,13 @@
 import "./style.css";
 import { api, ApiError, connectionError, monitorConnection, retryConnection } from "./api.ts";
 import { renderContacts } from "./contacts.ts";
-import { clearBuddyProfile, renderBuddy } from "./buddy.ts";
+import { renderMissingInfo } from "./missing-info.ts";
+import { clearBuddyProfile, renderBuddy, startMissingInfoConversation } from "./buddy.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
 import { clearFieldError, showFieldErrors, validateForm } from "./forms.ts";
 import { preferenceErrors } from "../../IdentityRepository/src/preference-validation.ts";
 import { newPreferenceDuplicate } from "../../IdentityRepository/src/buddy-preferences.ts";
-import type { Affinity, PersonalDetail, Preference, PreferenceInput, ProfileSnapshot } from "../../IdentityRepository/src/contracts.ts";
+import type { BuddyMemorySnapshot, Affinity, PersonalDetail, Preference, PreferenceInput, ProfileSnapshot } from "../../IdentityRepository/src/contracts.ts";
 
 const root = document.querySelector<HTMLDivElement>("#app")!;
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -20,8 +21,9 @@ const unassignedContext = "__qff_unassigned__";
 const filterOptions = [["all", "All"], ["likes", "Likes"], ["dislikes", "Dislikes"], ["want", "Wants & goals"], ["value", "Values"], ["boundary", "Boundaries"]];
 const storageKey = "qff.identity.selectedProfile";
 const iconPaths = {
-  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   preferences: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+  recommendations: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
+  missing: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/>',
   contexts: '<path d="m12 3 10 5-10 5L2 8 12 3Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
   contacts: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5"/>',
   archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/>',
@@ -108,39 +110,71 @@ function shell() {
       <div class="header-account" id="header-account"></div></header>
     <div class="app-layout"><aside class="sidebar"><span class="nav-caption">YOUR SPACE</span>
       <nav aria-label="Main navigation">
-        <button data-view="profile">${icon("profile")}My profile</button>
-        <button data-view="preferences">${icon("preferences")}Preferences</button>
-        <button data-view="contexts">${icon("contexts")}Contexts</button>
-        <button data-view="contacts">${icon("contacts")}Contacts</button>
-        <button data-view="buddy">${icon("buddy")}AI Buddy</button>
-        <button data-view="archive">${icon("archive")}Archive</button>
-      </nav><div class="sidebar-bottom"><div class="avatar" id="avatar">Q</div><div><strong id="account-name">Your space</strong><small>In your own words</small></div></div>
+        <button data-view="buddy">${icon("buddy")}<span class="nav-label">AI Buddy</span></button>
+        <button data-view="preferences">${icon("preferences")}<span class="nav-label">Preferences</span></button>
+        <button data-view="contexts">${icon("contexts")}<span class="nav-label">Contexts</span></button>
+        <button data-view="contacts">${icon("contacts")}<span class="nav-label">Contacts</span></button>
+        <button data-view="recommendations">${icon("recommendations")}<span class="nav-label">Recommendations</span><span class="recommendation-count" hidden aria-hidden="true"></span></button>
+        <button data-view="missing">${icon("missing")}<span class="nav-label">Missing Info</span></button>
+        <button data-view="archive">${icon("archive")}<span class="nav-label">Archive</span></button>
+      </nav><button type="button" class="sidebar-bottom" data-view="profile" title="My profile"><span class="avatar" id="avatar" aria-hidden="true">Q</span><span class="account-copy"><strong id="account-name">Your space</strong><small>In your own words</small></span></button>
     </aside><main id="workspace" tabindex="-1"><div id="content"></div></main></div>
     <footer class="statusbar" aria-label="Profile status"><div id="notice" class="notice notice-success" role="status" aria-live="polite">${icon("check")}<span>Ready.</span></div><span class="saved-indicator" aria-live="polite"></span></footer>
     <dialog id="profile-dialog" aria-labelledby="profile-dialog-title"><div class="dialog-header"><h2 id="profile-dialog-title">Open a profile</h2><button data-action="close-dialog" class="icon-button" aria-label="Close profile picker">×</button></div><p>Continue with information you've already saved.</p><form novalidate id="switch-form"><label>Saved profile<select name="profile" required id="profile-select"></select></label><button class="primary" type="submit">Open profile</button></form><button class="text-button" data-action="new-profile">Create a new profile</button></dialog>
     <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-copy"><h2 id="delete-title">Confirm deletion</h2><p id="delete-copy"></p><div class="dialog-actions"><button data-action="cancel-delete">Keep it</button><button class="danger" data-action="confirm-delete">Delete permanently</button></div></dialog>`;
 }
 
+let recommendationCount: { id: string; count: number } | undefined;
+let recommendationCountRequest = 0;
+function renderRecommendationCount() {
+  const button = $<HTMLButtonElement>('nav [data-view="recommendations"]');
+  const badge = button.querySelector<HTMLElement>(".recommendation-count")!;
+  const count = state.snapshot && recommendationCount?.id === state.id ? recommendationCount.count : 0;
+  badge.hidden = !count;
+  badge.textContent = count > 99 ? "99+" : String(count);
+  button.setAttribute("aria-label", "Recommendations");
+  if (count) button.setAttribute("aria-description", `${count} recommendations awaiting review`);
+  else button.removeAttribute("aria-description");
+  button.title = count ? `${count} recommendations awaiting review` : "";
+}
+function updateRecommendationCount(id: string, count: number) {
+  if (state.id !== id || !state.snapshot) return;
+  recommendationCountRequest++;
+  recommendationCount = { id, count };
+  renderRecommendationCount();
+}
+async function refreshRecommendationCount(id: string) {
+  const request = ++recommendationCountRequest;
+  try {
+    const data = await api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`);
+    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length);
+  } catch { /* A failed badge refresh must not interrupt profile editing or imply zero recommendations. */ }
+}
 function account() {
   const name = displayName();
   $("#account-name").textContent = state.snapshot ? name : "Your space";
+  $(".sidebar-bottom").setAttribute("aria-label", state.snapshot ? `${name} — My profile` : "My profile");
   $("#avatar").textContent = state.snapshot ? name.split(/\s+/).slice(0, 2).map(n => n[0]).join("").toUpperCase() : "Q";
   $("#header-account").innerHTML = state.snapshot
     ? `<button class="account-button" data-action="open-profiles">${escape(name)}<span aria-hidden="true">⌄</span></button>`
     : '<button data-action="open-profiles">Open saved profile</button>';
   $("#header-page").hidden = !state.snapshot;
-  $("#page-title").textContent = state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
-  $("#page-actions").innerHTML = !state.snapshot || ["buddy", "archive", "contacts"].includes(state.view) ? "" : state.view === "profile"
+  $("#page-title").textContent = state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "recommendations" ? "Recommendations" : state.view === "missing" ? "Missing Info" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
+  $("#page-actions").innerHTML = !state.snapshot || ["buddy", "recommendations", "archive", "contacts", "missing"].includes(state.view) ? "" : state.view === "profile"
     ? `<button class="danger-outline" data-action="delete-profile">${icon("trash")}Delete profile</button><button class="primary" type="submit" form="identity-form">${icon("check")}Save profile</button>`
     : `<button class="primary" data-action="add-preference">${icon("plus")}Add preference</button>`;
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
     button.classList.toggle("active", button.dataset.view === state.view && !!state.snapshot);
     if (button.dataset.view === state.view && state.snapshot) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
   });
+  renderRecommendationCount();
   savedStatus();
 }
 
+let disposeMissingInfo: (() => void) | undefined;
 function welcome() {
+  recommendationCount = undefined; recommendationCountRequest++;
+  disposeMissingInfo?.(); disposeMissingInfo = undefined;
   state.request++; state.snapshot = null; state.id = ""; state.editing = null; state.dirty = false; account();
   $("#content").dataset.view = "welcome";
   $("#content").innerHTML = `<section class="welcome"><div class="eyebrow">MY IDENTITY</div><h1>Your identity.<br/>In your own words.</h1><p>A place for what you enjoy, what you're working toward,<br class="desktop-only"/> and what matters to you. Start with your name.</p>
@@ -155,9 +189,11 @@ async function load(id: string, onlyIfPristine = false) {
   if (request !== state.request || (onlyIfPristine && (state.dirty || state.snapshot || state.saving))) return;
   state.id = id; state.snapshot = snapshot; state.dirty = false;
   remember(id); render();
+  void refreshRecommendationCount(id);
 }
 
 function render() {
+  disposeMissingInfo?.(); disposeMissingInfo = undefined;
   account();
   $("#content").dataset.view = state.view;
   if (!state.snapshot) { welcome(); return; }
@@ -167,14 +203,19 @@ function render() {
     const id = state.id;
     renderContacts($("#content"), id, dirty => { if (state.id === id && state.view === "contacts") { state.dirty = dirty; savedStatus(); } });
   }
-  else if (state.view === "buddy" || state.view === "archive") {
+  else if (state.view === "missing") {
+    disposeMissingInfo = renderMissingInfo($("#content"), state.id, question => {
+      startMissingInfoConversation(state.id, question); state.view = "buddy"; render();
+    });
+  }
+  else if (state.view === "buddy" || state.view === "archive" || state.view === "recommendations") {
     const id = state.id;
     renderBuddy($("#content"), id, async () => {
       const snapshot = await api<ProfileSnapshot>(`/profiles/${encodeURIComponent(id)}`);
       if (state.id !== id) return;
       state.snapshot = snapshot;
       if (!state.dirty && state.view !== "contacts") render();
-    }, state.view);
+    }, state.view, count => updateRecommendationCount(id, count));
   }
   else renderPreferences();
 }

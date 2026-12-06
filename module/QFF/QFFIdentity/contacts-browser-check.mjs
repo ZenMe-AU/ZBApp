@@ -62,7 +62,7 @@ export async function checkContacts(page, backend, provider) {
   await page.getByRole("textbox", { name: "Message Buddy", exact: true }).fill("Alex likes photography");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("I can suggest saving that for Alex.", { exact: true }).waitFor();
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   await page.locator(".buddy-proposal").getByText("Contact: Alex", { exact: true }).waitFor();
   await page.locator(".buddy-proposal").getByRole("button", { name: "Archive", exact: true }).click();
   await page.getByText("Recommendation archived.", { exact: false }).waitFor();
@@ -82,17 +82,18 @@ export async function checkContacts(page, backend, provider) {
   }
   await page.setViewportSize({ width: 1366, height: 844 });
   await row.getByRole("button", { name: "Restore Photography" }).click();
-  await page.getByText("Restored to AI Buddy", { exact: false }).waitFor();
+  await page.getByText("Restored to Recommendations", { exact: false }).waitFor();
   assert.equal((await contact()).preferences.length, 0);
   await page.reload();
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   await page.locator(".buddy-proposal").getByRole("button", { name: "Approve & save", exact: true }).click();
   await page.getByText('Saved “Photography” to Alex in Contacts.', { exact: true }).waitFor();
   assert.equal((await contact()).preferences.length, 1);
   const ownerProfile = await (await fetch(profile(owner))).json();
   assert.equal(ownerProfile.profile.properties.preferences.length, 0);
   assert.deepEqual((await (await fetch(profile(other))).json()).profile, privateBefore.profile);
+  await page.locator('nav button[data-view="buddy"]').click();
   await page.locator('[data-buddy-view="chat"]').click();
   provider.replies.push(input => {
     assert.equal(input.context_version, 2); assert.equal(input.coverage.truncated, false);
@@ -101,7 +102,7 @@ export async function checkContacts(page, backend, provider) {
   await page.getByRole("textbox", { name: "Message Buddy", exact: true }).fill("Alex moved to Melbourne.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Review Alex's new location.", { exact: true }).waitFor();
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   await page.getByLabel("New location").waitFor();
   assert.equal((await contact()).identity.location, "Sydney", "Contact facts still require approval");
   await page.locator(".buddy-proposal").getByRole("button", { name: "Archive", exact: true }).click();
@@ -109,9 +110,9 @@ export async function checkContacts(page, backend, provider) {
   await page.locator('nav button[data-view="archive"]').click();
   await page.getByLabel("Category", { exact: true }).selectOption("contact");
   await page.getByRole("button", { name: "Restore location for Alex", exact: true }).click();
-  await page.getByText("Restored to AI Buddy", { exact: false }).waitFor();
+  await page.getByText("Restored to Recommendations", { exact: false }).waitFor();
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   await page.getByLabel("New location").fill("Melbourne CBD");
   if (process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, "-contact-update.png") });
   await page.locator(".buddy-proposal").getByRole("button", { name: "Approve & save", exact: true }).click();
@@ -119,6 +120,7 @@ export async function checkContacts(page, backend, provider) {
   assert.equal((await contact()).identity.location, "Melbourne CBD");
   assert.equal((await contact()).identity.occupation, "Designer");
   assert.deepEqual((await (await fetch(profile(other))).json()).profile, privateBefore.profile);
+  await page.locator('nav button[data-view="buddy"]').click();
   await page.locator('[data-buddy-view="chat"]').click();
   provider.replies.push(input => {
     assert.equal(input.contacts.find(c => c.contact_id === other).location, "Melbourne CBD");
@@ -136,7 +138,7 @@ export async function checkContacts(page, backend, provider) {
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Save Josh as a new contact?", { exact: true }).waitFor();
   assert.equal((await ownerContacts()).length, beforeNewContact);
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   const creation = page.locator(".buddy-proposal").filter({ hasText: "New contact" });
   await creation.getByRole("heading", { name: "Add Josh to Contacts", exact: true }).waitFor();
   await creation.getByRole("button", { name: "Archive", exact: true }).click();
@@ -147,9 +149,9 @@ export async function checkContacts(page, backend, provider) {
   await creationRow.waitFor();
   assert.match(await creationRow.innerText(), /Brisbane/);
   await creationRow.getByRole("button", { name: "Restore Add Josh to Contacts", exact: true }).click();
-  await page.getByText("Restored to AI Buddy", { exact: false }).waitFor();
+  await page.getByText("Restored to Recommendations", { exact: false }).waitFor();
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="review"]').click();
+  await page.locator('nav button[data-view="recommendations"]').click();
   await creation.getByLabel("Name", { exact: true }).fill("Joshua");
   await creation.getByLabel("Location", { exact: true }).fill("Brisbane CBD");
   await creation.getByRole("button", { name: "Review latest", exact: true }).click();
@@ -180,6 +182,7 @@ export async function checkContacts(page, backend, provider) {
   await page.getByRole("button", { name: "Contacts", exact: true }).click();
   await page.locator(`[data-contact="${josh.contact_id}"]`).click();
   assert.equal(await page.getByLabel("Location", { exact: true }).inputValue(), "Brisbane CBD");
+  await page.locator('nav button[data-view="buddy"]').click();
   await page.locator('nav button[data-view="buddy"]').click();
   await page.locator('[data-buddy-view="chat"]').click();
   provider.replies.push(input => {
