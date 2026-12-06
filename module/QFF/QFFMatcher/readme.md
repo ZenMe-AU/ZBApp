@@ -27,6 +27,7 @@ flowchart LR
 
 - Let customers submit a match request for their profile and applicable pair scope, with optional current intent. Do not require a persona. Allow profile selection only in the test environment.
 - Explain the result without exposing another person's preferences, affinities, or evidence that could identify them.
+- Provide QFF Expert with a specialist-scoped list of pairwise IDs and authorization for accessing IDT twins. QFF Expert uses these to query IDT, which accesses Identity Repository.
 
 ## Application Architecture
 

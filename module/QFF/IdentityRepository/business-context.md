@@ -22,6 +22,7 @@ flowchart LR
     end
     BuddyBackend["AI Buddy backend<br/>Prepares context and generates replies"]
     Missing["Identity-owned Missing Info record<br/>Original request and linked Buddy question"]
+    PairwiseID["Pairwise identity mappings<br/>Specialist-specific IDs"]
   end
 
   LLM["LLM Provider<br/>OpenAI-compatible"]
@@ -41,6 +42,7 @@ flowchart LR
   MissingInfo -->|"Answers"| API
   IDT -->|"Read: Identity + Input Data<br/>Write: Input Records"| API
   IDT -->|"Read: Access Records"| API
+  IDT -->|"Get: Pairwise IDs"| API
   QFFViz -->|"Identity<br/>(read-only)"| API
   Dashboard -->|"Identity"| API
   Dashboard -->|"Knowledge gaps"| API

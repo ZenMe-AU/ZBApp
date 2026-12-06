@@ -19,16 +19,19 @@ The IDT is the **identity's public face**—queryable, analytical, and transpare
 graph LR
     Owner["Identity Owner"]
     External["External Party<br/>(approved access)"]
+    QFFExpert["QFF Expert"]
     QFFIdentity["QFFIdentity"]
     IDT["IDT<br/>Agent"]
     IdentityRepo["Identity Repository"]
     LLM["LLM Provider"]
     
-    Owner -->|Approve access &amp; visibility| QFFIdentity
+    Owner -->|Approve access and visibility| QFFIdentity
     QFFIdentity -->|Access control| IdentityRepo
-    External -->|Query twin &amp; provide input| IDT
-    IDT -->|Read identity &amp; twin state<br/>Write input data| IdentityRepo
-    IDT -->|Generate insights &amp; patterns| LLM
+    External -->|Query twin and provide input| IDT
+    QFFExpert -->|Pairwise ID and authorization| IDT
+    IDT -->|Analytical insights| QFFExpert
+    IDT -->|Read identity and twin state<br/>Write input data| IdentityRepo
+    IDT -->|Generate insights and patterns| LLM
     LLM -->|Analytical reasoning| IDT
 ```
 
@@ -38,7 +41,9 @@ graph LR
 | IDT Agent | Identity Repository | Input data (external observations) |
 | Identity Repository | IDT Agent | Access control (who can see what) |
 | External party | IDT Agent | Observation (external input) |
-| IDT Agent | LLM provider | Twin state &amp; input data (for analysis) |
+| QFF Expert | IDT Agent | Pairwise identity and authorization |
+| IDT Agent | QFF Expert | Analytical insight |
+| IDT Agent | LLM provider | Twin state and input data (for analysis) |
 | LLM provider | IDT Agent | Analytical insight (patterns, findings) |
 
 ## Related Contexts
@@ -48,4 +53,5 @@ graph LR
 | Identity Repository | Authoritative source of identity data and owner interactions; IDT reads identity and input via API, never modifies identity directly |
 | QFFIdentity | Owner's control center for editing identity and managing who can access the twin |
 | External systems (services, analysts, peers) | Consumers of the twin; provide input, query state, receive insights |
+| QFF Expert | Consumer of analytical insights; obtains pairwise IDs and authorization from QFFMatcher service and uses them to query IDT |
 | LLM provider | Provides analytical reasoning and pattern generation for twin insights; IDT sends twin state for agentic analysis |

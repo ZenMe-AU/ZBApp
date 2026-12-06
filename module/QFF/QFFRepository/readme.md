@@ -6,18 +6,7 @@ The QFF Repository owns the active concept catalogue and QFF-derived data. Phase
 
 ## Business context
 
-Analysts need a shared catalogue and a way to inspect derived results without changing what customers said. The diagram shows the Phase 1 local flow; later, QFFViz and QFFModeler will use the API, as will the Matcher and semantic derivation services.
-
-```mermaid
-flowchart LR
-  Operator["Local developer"] -->|Request the catalogue| QFF["QFF Repository API"]
-  QFF -->|Initialize and read| DB["Local LanceDB"]
-```
-
-| From | To | Interaction |
-| --- | --- | --- |
-| Local developer | QFF Repository API | Request the active catalogue and see whether derived data is available. |
-| QFF Repository API | Local LanceDB | Initialize the dataset on first access, then read the active catalogue version and concepts. |
+See [business-context.md](./business-context.md) for users, outcomes, and information flows.
 
 ## Functional Requirements
 
