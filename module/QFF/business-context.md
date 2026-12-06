@@ -10,19 +10,19 @@ This is the combined ecosystem view. Some interactions, including IDT and QFF Ex
 
 ```mermaid
 flowchart LR
-  Person["Identity user"]
-  External["External party"]
-  Analyst["Data analyst"]
-  Modeler["Canonical modeler"]
-  Specialist["Domain specialist"]
-  Operator["Lineage viewer"]
+  Person@{ icon: "mdi:account", label: "Identity user" }
+  External@{ icon: "mdi:account", label: "External party" }
+  Analyst@{ icon: "mdi:account", label: "Data analyst" }
+  Modeler@{ icon: "mdi:account", label: "Canonical modeler" }
+  Specialist@{ icon: "mdi:account", label: "Domain specialist" }
+  Operator@{ icon: "mdi:account", label: "Lineage viewer" }
   LLM["LLM provider"]
   LineageRecords["Lineage records"]
 
   subgraph Identity["Identity and interaction"]
     IdentityUI["QFFIdentity"]
     IdentityRepo["Identity Repository"]
-    IDT["Identity Digital Twin"]
+    IDT["IDT Public API"]
   end
 
   subgraph Matching["Matching and derived information"]
@@ -32,6 +32,7 @@ flowchart LR
   end
 
   subgraph Analysis["Research and stewardship"]
+    ExpertUI["QFF Expert UI"]
     Expert["QFF Expert"]
     Viz["QFFViz"]
     ModelerUI["QFFModeler"]
@@ -40,10 +41,11 @@ flowchart LR
 
   Person -->|Manage identity and preferences| IdentityUI
   Person -->|Discover connections| Matcher
-  External -->|Interact with a twin| IDT
+  External -->|Direct identity interaction| IDT
+  External -->|Conduct analytics| ExpertUI
   Analyst -->|Analyze information| Viz
   Modeler -->|Curate concepts| ModelerUI
-  Specialist -->|Collect research insights| Expert
+  Specialist -->|Collect research insights| ExpertUI
   Operator -->|Explore lineage| Lineage
 
   IdentityUI -->|Identity and preferences| IdentityRepo
@@ -52,10 +54,13 @@ flowchart LR
   IDT -->|External observation| IdentityRepo
   IdentityRepo -->|Identity and preferences| Matcher
   QFFRepo -->|Derived matching information| Matcher
+  ExpertUI -->|Agent definition and execution request| Expert
+  Expert -->|Dataset| ExpertUI
+  ExpertUI -->|Dataset| External
   Matcher -->|Pairwise identities| Expert
   Expert -->|Twin query| IDT
   IDT -->|Analytical insight| Expert
-  Expert -->|Dataset| Specialist
+  ExpertUI -->|Dataset| Specialist
   Expert -->|Analytical result| QFFRepo
   IdentityRepo -->|Identity information| Viz
   Viz -->|Identity corrections| IdentityRepo
@@ -84,10 +89,11 @@ flowchart LR
 | Identity user | QFFIdentity | **Manage identity.** Maintain profile, preferences and contacts; interact with Buddy and review proposals. |
 | Identity user | QFFIdentity and IDT | **View the digital twin.** Explore insights representing the individual's identity. |
 | Identity user | QFFMatcher | **Discover connections.** Receive matching suggestions and explanations without exposing another person's private information. |
-| External party | IDT | **Interact with a twin.** Query insights and contribute observations without directly changing identity information. |
+| External party | IDT Public API | **Interact directly with an identity.** Query its twin and contribute observations without directly changing identity information. |
+| External party | QFF Expert UI | **Conduct analytics.** Define agents, collect twin insights, and explore or export datasets. |
 | Data analyst | QFFViz | **Analyze information.** Explore identity and derived information and review corrections or overrides. |
 | Canonical modeler | QFFModeler | **Curate shared concepts.** Review the catalogue and mappings used for matching and analysis. |
-| Domain specialist | QFF Expert | **Collect research insights.** Define agents, analyze twins, and export datasets across specialist roles. |
+| Domain specialist | QFF Expert UI | **Collect research insights.** Define agents, analyze twins, and export datasets across specialist roles. |
 | Lineage viewer | QFFLineage | **Understand lineage.** Explore declared datasets and observed runs. |
 
 ## System/Domain Interactions
@@ -106,6 +112,11 @@ flowchart LR
 | Identity Repository | QFFMatcher | Identity |
 | Identity Repository | QFFMatcher | Preference |
 | QFF Repository | QFFMatcher | Derived matching information |
+| External party | QFF Expert UI | Agent definition |
+| QFF Expert UI | QFF Expert | Agent definition |
+| QFF Expert UI | QFF Expert | Agent execution request |
+| QFF Expert | QFF Expert UI | Dataset |
+| QFF Expert UI | External party | Dataset |
 | QFFMatcher | QFF Expert | Pairwise identity |
 | QFF Expert | IDT | Twin query |
 | IDT | QFF Expert | Analytical insight |
@@ -123,7 +134,7 @@ flowchart LR
 | QFFModeler | QFF Repository | Mapping decision |
 | QFF Repository | QFFModeler | Concept catalogue |
 | Lineage records | QFFLineage | Lineage metadata |
-| QFF Expert | Domain specialist | Dataset |
+| QFF Expert UI | Domain specialist | Dataset |
 | Identity Repository | LLM provider | Buddy request |
 | LLM provider | Identity Repository | Buddy response |
 | IDT | LLM provider | Analytical context |
