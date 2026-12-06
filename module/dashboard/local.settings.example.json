@@ -1,0 +1,8 @@
+{
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "LLM_PROVIDER": "claude",
+    "AGENTS": "DM,ET,MR,AP",
+    "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181"
+  }
+}
