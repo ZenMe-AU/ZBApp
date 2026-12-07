@@ -1,0 +1,14 @@
+{
+  "name": "qff-idt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "pnpm run build && func start --address 127.0.0.1 --port 7183",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": { "@azure/functions": "^4.0.0" },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^7.0.2" }
+}

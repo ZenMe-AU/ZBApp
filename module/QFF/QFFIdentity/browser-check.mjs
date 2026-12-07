@@ -75,7 +75,7 @@ try {
   await page.getByRole("button", { name: "Create my profile" }).click();
   await page.getByText("Your profile is ready.", { exact: false }).waitFor();
   assert.equal(await page.locator(".statusbar #notice").count(), 1, "Feedback belongs in the status bar");
-  assert.equal(await page.locator("nav button svg").count(), 7, "Every navigation item has a consistent vector icon");
+  assert.equal(await page.locator("nav button svg").count(), 8, "Every navigation item has a consistent vector icon");
   await page.route("**/api/v1/**", route => route.abort());
   await page.reload();
   await page.locator("#notice").getByText("Cannot connect to the Identity Repository backend.", { exact: false }).waitFor();

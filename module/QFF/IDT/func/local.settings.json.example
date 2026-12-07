@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "QFF_FIXTURE_MODE": "1",
+    "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181",
+    "IDT_AI_MODE": "disabled",
+    "IDT_LLM_BASE_URL": "",
+    "IDT_LLM_MODEL": "",
+    "IDT_LLM_API_KEY": "",
+    "IDT_LLM_TIMEOUT_MS": "60000"
+  }
+}

@@ -96,6 +96,19 @@ importers:
         specifier: ^4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(@vitest/coverage-v8@4.1.12)(vite@7.3.7(@types/node@26.6.5)(jiti@2.6.1)(lightningcss@1.33.0)(yaml@2.9.1))
 
+  module/QFF/IDT/func:
+    dependencies:
+      '@azure/functions':
+        specifier: ^4.0.0
+        version: 4.16.5
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   module/QFF/IdentityRepository:
     dependencies:
       '@azure/functions':

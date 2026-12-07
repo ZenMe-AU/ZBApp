@@ -8,3 +8,8 @@
 
 # Owned contact notes are private workstation data, not fixtures.
 contacts/
+
+# External observations are private source records, separate from identity facts.
+*-input.json
+*-input.json.lock
+*-input.json.*.tmp

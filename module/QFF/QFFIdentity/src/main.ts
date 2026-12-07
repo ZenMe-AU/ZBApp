@@ -7,6 +7,7 @@ import "./style.css";
 import { api, ApiError, connectionError, monitorConnection, retryConnection } from "./api.ts";
 import { renderContacts } from "./contacts.ts";
 import { renderMissingInfo } from "./missing-info.ts";
+import { clearTwinProfile, renderDigitalTwin } from "./digital-twin.ts";
 import { clearBuddyProfile, renderBuddy, startMissingInfoConversation } from "./buddy.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
 import { clearFieldError, showFieldErrors, validateForm } from "./forms.ts";
@@ -21,6 +22,7 @@ const unassignedContext = "__qff_unassigned__";
 const filterOptions = [["all", "All"], ["likes", "Likes"], ["dislikes", "Dislikes"], ["want", "Wants & goals"], ["value", "Values"], ["boundary", "Boundaries"]];
 const storageKey = "qff.identity.selectedProfile";
 const iconPaths = {
+  twin: '<circle cx="8" cy="7" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 3l5 3v5c0 4-3 6-5 7M16 8h4"/>',
   preferences: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
   recommendations: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
   missing: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/>',
@@ -74,7 +76,7 @@ async function discard() { return !state.dirty || await confirmAction({ title: "
 function savedStatus() {
   const indicator = root.querySelector<HTMLElement>(".saved-indicator");
   if (!indicator) return;
-  indicator.hidden = !state.snapshot;
+  indicator.hidden = !state.snapshot || state.view === "twin";
   indicator.innerHTML = `<span></span>${state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to your profile"}`;
   indicator.classList.toggle("unsaved", state.dirty);
 }
@@ -111,6 +113,7 @@ function shell() {
     <div class="app-layout"><aside class="sidebar"><span class="nav-caption">YOUR SPACE</span>
       <nav aria-label="Main navigation">
         <button data-view="buddy">${icon("buddy")}<span class="nav-label">AI Buddy</span></button>
+        <button data-view="twin">${icon("twin")}<span class="nav-label">View my digital twin</span></button>
         <button data-view="preferences">${icon("preferences")}<span class="nav-label">Preferences</span></button>
         <button data-view="contexts">${icon("contexts")}<span class="nav-label">Contexts</span></button>
         <button data-view="contacts">${icon("contacts")}<span class="nav-label">Contacts</span></button>
@@ -159,8 +162,8 @@ function account() {
     ? `<button class="account-button" data-action="open-profiles">${escape(name)}<span aria-hidden="true">⌄</span></button>`
     : '<button data-action="open-profiles">Open saved profile</button>';
   $("#header-page").hidden = !state.snapshot;
-  $("#page-title").textContent = state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "recommendations" ? "Recommendations" : state.view === "missing" ? "Missing Info" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
-  $("#page-actions").innerHTML = !state.snapshot || ["buddy", "recommendations", "archive", "contacts", "missing"].includes(state.view) ? "" : state.view === "profile"
+  $("#page-title").textContent = state.view === "twin" ? "View my digital twin" : state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "recommendations" ? "Recommendations" : state.view === "missing" ? "Missing Info" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
+  $("#page-actions").innerHTML = !state.snapshot || ["twin", "buddy", "recommendations", "archive", "contacts", "missing"].includes(state.view) ? "" : state.view === "profile"
     ? `<button class="danger-outline" data-action="delete-profile">${icon("trash")}Delete profile</button><button class="primary" type="submit" form="identity-form">${icon("check")}Save profile</button>`
     : `<button class="primary" data-action="add-preference">${icon("plus")}Add preference</button>`;
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
@@ -172,9 +175,11 @@ function account() {
 }
 
 let disposeMissingInfo: (() => void) | undefined;
+let disposeTwin: (() => void) | undefined;
 function welcome() {
   recommendationCount = undefined; recommendationCountRequest++;
   disposeMissingInfo?.(); disposeMissingInfo = undefined;
+  disposeTwin?.(); disposeTwin = undefined;
   state.request++; state.snapshot = null; state.id = ""; state.editing = null; state.dirty = false; account();
   $("#content").dataset.view = "welcome";
   $("#content").innerHTML = `<section class="welcome"><div class="eyebrow">MY IDENTITY</div><h1>Your identity.<br/>In your own words.</h1><p>A place for what you enjoy, what you're working toward,<br class="desktop-only"/> and what matters to you. Start with your name.</p>
@@ -194,10 +199,12 @@ async function load(id: string, onlyIfPristine = false) {
 
 function render() {
   disposeMissingInfo?.(); disposeMissingInfo = undefined;
+  disposeTwin?.(); disposeTwin = undefined;
   account();
   $("#content").dataset.view = state.view;
   if (!state.snapshot) { welcome(); return; }
   if (state.view === "profile") renderProfile();
+  else if (state.view === "twin") disposeTwin = renderDigitalTwin($("#content"), state.id);
   else if (state.view === "contexts") renderContexts();
   else if (state.view === "contacts") {
     const id = state.id;
@@ -390,7 +397,7 @@ root.addEventListener("click", async event => {
       case "confirm-delete": {
         $<HTMLDialogElement>("#delete-dialog").close();
         const profile = state.removing === "profile";
-        await save(() => api(profile ? path() : `${path()}/preferences/${encodeURIComponent(state.removing)}`, "DELETE", undefined, profile ? state.snapshot!.profile_revision : state.snapshot!.revision), profile ? "Your profile has been deleted." : "Preference deleted.", profile ? async () => { clearBuddyProfile(state.id); remember(""); welcome(); } : undefined);
+        await save(() => api(profile ? path() : `${path()}/preferences/${encodeURIComponent(state.removing)}`, "DELETE", undefined, profile ? state.snapshot!.profile_revision : state.snapshot!.revision), profile ? "Your profile has been deleted." : "Preference deleted.", profile ? async () => { clearBuddyProfile(state.id); clearTwinProfile(state.id); remember(""); welcome(); } : undefined);
         break;
       }
       case "review-latest": {

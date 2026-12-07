@@ -173,7 +173,7 @@ export async function migratePreferences(root = fixtureRoot) {
 export async function readProfile(folder: string, id: string) {
   await verifyIdentityOwner(folder, id);
   const read = (kind: string) => readFile(join(folder, `${id}-${kind}.json`), "utf8");
-  const [identity, relations, text, testContext, buddyMemory, missingInfo, buddyArchive] = await Promise.all([
+  const [identity, relations, text, testContext, buddyMemory, missingInfo, buddyArchive, externalInput] = await Promise.all([
     read("identity"), read("relations"), read("properties"),
     read("test-context").catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -191,12 +191,16 @@ export async function readProfile(folder: string, id: string) {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     }),
+    read("input").catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    }),
   ]);
   const contacts = await readContacts(folder, id);
   return {
     revision: etag(text),
     identity_revision: etag(identity),
-    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive]), ...(missingInfo === undefined ? [] : [missingInfo]), contacts])),
+    profile_revision: etag(JSON.stringify([identity, relations, text, testContext ?? null, ...(buddyMemory === undefined ? [] : [buddyMemory]), ...(buddyArchive === undefined ? [] : [buddyArchive]), ...(missingInfo === undefined ? [] : [missingInfo]), ...(externalInput === undefined ? [] : [externalInput]), contacts])),
     profile: {
       identity: JSON.parse(identity) as unknown,
       ...(testContext === undefined ? {} : { personas: JSON.parse(testContext) as unknown }),
@@ -399,7 +403,7 @@ export async function deleteProfile(folder: string, id: string, revision: string
   const locks: Array<{ name: string; handle: Awaited<ReturnType<typeof open>> }> = [];
   let currentFolder = folder;
   try {
-    for (const kind of ["identity", "properties", "relations", "test-context", "buddy", "buddy-archive", "missing-info"]) {
+    for (const kind of ["identity", "properties", "relations", "test-context", "buddy", "buddy-archive", "missing-info", "input"]) {
       const name = `${id}-${kind}.json.lock`;
       const handle = await open(join(folder, name), "wx").catch((error: NodeJS.ErrnoException) => {
         if (error.code === "EEXIST") throw new RequestError(409, "A write is in progress. Reload before deleting.");

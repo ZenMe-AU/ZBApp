@@ -7,10 +7,19 @@ import { app, type HttpHandler } from "@azure/functions";
 import { resolveContactId, createContact, readContact, readContacts, updateContact, addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
 import { BuddyService } from "./buddy.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
+import { readTwinSource } from "./twin-source.ts";
 
 import { listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
 
 const buddy = new BuddyService();
+
+app.http("twinSource", {
+  route: "v1/profiles/{externalId}/twin-source", methods: ["GET"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    return { headers: { "Cache-Control": "no-store" }, jsonBody: await readTwinSource(await resolveProfileFolder(id), id, request.query.get("include_profile") === "1") };
+  }),
+});
 
 app.http("missingInfoQuestions", {
   route: "v1/profiles/{externalId}/missing-info/questions", methods: ["GET"], authLevel: "anonymous",

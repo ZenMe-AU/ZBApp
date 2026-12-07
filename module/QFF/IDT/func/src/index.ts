@@ -1,0 +1,42 @@
+/**
+ * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
+ * @license SPDX-License-Identifier: MIT
+ */
+import { app, type HttpHandler } from "@azure/functions";
+import { fixtureId, fixtureMode, jsonBody, TwinError } from "./http.ts";
+import { answerTwin, loadTwin, parseQuery, twinView } from "./twin.ts";
+import { twinProvider } from "./provider.ts";
+
+const pending = new Set<string>();
+function fixtureOnly(handler: HttpHandler): HttpHandler {
+  return async (request, context) => {
+    try {
+      fixtureMode();
+      const result = await handler(request, context);
+      return { ...result, headers: { "Cache-Control": "no-store" } };
+    } catch (error) {
+      // Never log provider payloads, source records or credentials.
+      return { status: error instanceof TwinError ? error.status : 500,
+        headers: { "Cache-Control": "no-store" }, jsonBody: { error: error instanceof TwinError ? error.message : "The digital twin request failed. Please retry." } };
+    }
+  };
+}
+app.http("health", { route: "v1/health", methods: ["GET"], authLevel: "anonymous", handler: fixtureOnly(async () => ({ jsonBody: { service: "IDT" } })) });
+app.http("twin", {
+  route: "v1/twin/{identityId}", methods: ["GET"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => ({ jsonBody: twinView(await loadTwin(fixtureId(request.params.identityId), request.query.get("include_profile") === "1")) })),
+});
+app.http("twinQuery", {
+  route: "v1/twin/{identityId}/query", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = fixtureId(request.params.identityId);
+    const query = parseQuery(await jsonBody(request.body, 64 * 1024, 400));
+    if (pending.has(id)) throw new TwinError(409, "This digital twin is already responding. Wait before retrying.");
+    pending.add(id);
+    try {
+      const provider = twinProvider();
+      const context = await loadTwin(id, query.include_profile);
+      return { jsonBody: await answerTwin(context, query, provider) };
+    } finally { pending.delete(id); }
+  }),
+});

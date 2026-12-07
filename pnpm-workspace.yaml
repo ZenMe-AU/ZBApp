@@ -10,6 +10,7 @@ packages:
   - module/QFF/QFFMatcher
   - module/QFF/QFFLineage
   - module/QFF/IdentityRepository
+  - module/QFF/IDT/func
   - module/QFF/QFFRepository
   - external/openlineage-visualizer
   - deploy/corpSetup/c11cloudfront/source/authGuardLambdaEdge

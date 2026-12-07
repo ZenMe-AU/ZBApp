@@ -8,7 +8,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "pnpm run typecheck && vite build",
-    "test:browser": "pnpm --dir ../IdentityRepository build && node browser-check.mjs"
+    "test:browser": "pnpm --dir ../IdentityRepository build && node browser-check.mjs",
+    "test:twin": "node --test src/digital-twin-history.test.ts && pnpm --dir ../IdentityRepository build && pnpm --dir ../IDT/func build && node digital-twin-browser-check.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
