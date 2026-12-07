@@ -2,6 +2,16 @@ import type { MissingInfoRow } from "./missing-info.mjs";
 
 declare const agGrid: { createGrid(element: HTMLElement, options: Record<string, unknown>): any };
 
+export function missingInfoText(row: Pick<MissingInfoRow, "question" | "missingInformation" | "reason">) {
+  const info = row.missingInformation?.trim() || row.question;
+  const reason = row.reason?.trim();
+  const sentence = (text: string) => /[.!?]$/.test(text) ? text : `${text}.`;
+  const firstPerson = (text: string) => /^I(?:\b|['’])/i.test(text);
+  const description = firstPerson(info) ? sentence(info) : `I need to clarify “${info}”.`;
+  if (!reason || reason === "Not recorded for this request.") return `${description} I don't have a recorded reason for this request.`;
+  return `${description} ${firstPerson(reason) ? sentence(reason) : `My recorded reason: ${sentence(reason)}`}`;
+}
+
 export function createMissingInfoView(inspect: (detail: any) => void) {
   const panel = document.querySelector<HTMLElement>("#missing-info-panel")!;
   const grid = document.querySelector<HTMLElement>("#missing-info-grid")!;
@@ -13,8 +23,8 @@ export function createMissingInfoView(inspect: (detail: any) => void) {
   const details = (row?: MissingInfoRow) => inspect(row ? {
     title: "Missing Info details", actorLabel: `${row.displayName} (${row.identityId})`, kindLabel: row.status,
     time: date(row.addedAt), questionId: row.questionId,
-    text: `Profile\n${row.displayName} (${row.identityId})\n\nOriginal question\n${row.question}\n\nBuddy question\n${row.buddyQuestion || "Not prepared yet"}\n\nBuddy preparation\n${row.preparation}\n\nAdded\n${date(row.addedAt)}`,
-  } : { title: "Missing Info details", kindLabel: "Saved question", text: "Select a row to see its owner, original question and Buddy wording." });
+    text: `Profile\n${row.displayName} (${row.identityId})\n\nMissing info\n${missingInfoText(row)}\n\nOriginal question\n${row.question}\n\nBuddy question\n${row.buddyQuestion || "Not prepared yet"}\n\nBuddy preparation\n${row.preparation}\n\nAdded\n${date(row.addedAt)}`,
+  } : { title: "Missing Info details", kindLabel: "Saved question", text: "Select a row to see the missing information, reason, original question and Buddy wording." });
   function render() {
     panel.hidden = !active;
     if (!active) return;
@@ -27,7 +37,7 @@ export function createMissingInfoView(inspect: (detail: any) => void) {
       api = agGrid.createGrid(grid, {
         columnDefs: [
           { field: "displayName", headerName: "Profile", width: 180, valueGetter: ({ data }) => `${data.displayName} (${data.identityId})`, wrapText: true, autoHeight: true },
-          { field: "question", headerName: "Original question", flex: 1, minWidth: 220, wrapText: true, autoHeight: true },
+          { field: "missingInformation", headerName: "Missing info", flex: 1, minWidth: 280, wrapText: true, autoHeight: true, valueGetter: ({ data }) => missingInfoText(data) },
           { field: "addedAt", headerName: "Added", width: 185, sort: "desc", valueFormatter: ({ value }) => date(value) },
           { field: "status", headerName: "Status", width: 110 },
           { field: "preparation", headerName: "Buddy", width: 120 },

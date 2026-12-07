@@ -453,8 +453,8 @@ describe("live dashboard conversation", () => {
     vi.stubEnv("LLM_PROVIDER", "openvino");
     const provider = getProviderInstance();
     if (!(provider instanceof OpenvinoProvider)) throw new Error("Expected OpenVINO provider");
-    const generate = vi.fn().mockResolvedValueOnce({ texts: ['{"status":"general","answer":"I will consider sharing next.","evidence":[]}'] })
-      .mockResolvedValueOnce({ texts: ['{"verdict":"general"}'] });
+    const generate = vi.fn().mockResolvedValueOnce({ texts: ['{"status":"general","answer":"I will consider sharing next.","evidence":[],"missing_information":"","reason":""}'] })
+      .mockResolvedValueOnce({ texts: ['{"verdict":"general","missing_information":"","reason":""}'] });
     const getPipeline = vi.spyOn(provider, "getPipeline").mockResolvedValue({ generate });
     globalThis.fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ return: { list: [] } })));
     const agent = {

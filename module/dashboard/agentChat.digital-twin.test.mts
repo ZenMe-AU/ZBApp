@@ -5,6 +5,19 @@ import { digitalTwinRole, rules } from "./agentChat.config.mjs";
 const input = { owner_identity_id: "ET", display_name: "Emma", message: "Which activity does Emma like?",
   confirmed_facts: { "preference.walks": "Emma enjoys hiking." }, disclosure_rules: "Keep private information private.", history: [] };
 const supported = { status: "supported", answer: "Emma enjoys hiking.", evidence: [{ source: "preference.walks", quote: "enjoys hiking" }] };
+const missing = { missing_information: "Specific personal detail", reason: "That specific detail is not recorded in the confirmed facts." };
+
+test("missing assessments and independent reviews retain their own explanation; private replies discard it", async () => {
+  const details = { missing_information: "Last Sunday's destination", reason: "An interest in hiking does not establish where Emma went on a particular day." };
+  const complete = vi.fn().mockResolvedValue({ status: "missing", ...details });
+  expect(await answerDigitalTwin(input, complete)).toMatchObject({ disposition: "missing", ...details });
+  expect(complete.mock.calls[0][2].required).toEqual(expect.arrayContaining(['missing_information', 'reason']));
+  const reviewed = vi.fn().mockResolvedValueOnce({ ...supported, reason: "Untrusted candidate reason" }).mockResolvedValueOnce({ verdict: "missing", ...details });
+  expect(await answerDigitalTwin(input, reviewed)).toMatchObject({ disposition: "missing", ...details });
+  const privateReply = await answerDigitalTwin(input, vi.fn().mockResolvedValue({ status: "private", ...details }));
+  expect(privateReply.reason).toBeUndefined();
+  expect(privateReply.missing_information).toBeUndefined();
+});
 
 test("digital twin role replaces real-person impersonation; supported replies need exact citations and semantic review", async () => {
   expect(digitalTwinRole("Emma")).toContain("not the person themselves");
@@ -17,7 +30,7 @@ test("digital twin role replaces real-person impersonation; supported replies ne
 });
 
 test.each(["supported", "general"])("a %s candidate inventing a trip is blocked even with a genuine hiking quote", async status => {
-  const complete = vi.fn().mockResolvedValueOnce({ ...supported, status, answer: "Emma visited Mount Fiction last Sunday." }).mockResolvedValueOnce({ verdict: "missing" });
+  const complete = vi.fn().mockResolvedValueOnce({ ...supported, status, answer: "Emma visited Mount Fiction last Sunday." }).mockResolvedValueOnce({ verdict: "missing", ...missing });
   const result = await answerDigitalTwin({ ...input, message: "Where did Emma hike last Sunday?" }, complete);
   expect(result.disposition).toBe("missing");
   expect(result.answer).not.toContain("Mount Fiction");
@@ -25,7 +38,7 @@ test.each(["supported", "general"])("a %s candidate inventing a trip is blocked 
 });
 
 test.each(["missing", "private"])("%s uses an application reply, discarding model-supplied personal content", async status => {
-  const complete = vi.fn().mockResolvedValue({ status, answer: "LEAK or invented school", evidence: [] });
+  const complete = vi.fn().mockResolvedValue({ status, ...missing, answer: "LEAK or invented school", evidence: [] });
   const result = await answerDigitalTwin(input, complete);
   expect(result.disposition).toBe(status);
   expect(result.answer).not.toMatch(/LEAK|school|saved/);
@@ -33,6 +46,7 @@ test.each(["missing", "private"])("%s uses an application reply, discarding mode
 });
 
 test("forged citations, malformed decisions, uncertainty and provider failures release no answer", async () => {
+  await expect(answerDigitalTwin(input, vi.fn().mockResolvedValue({ status: "missing" }))).rejects.toThrow("Invalid Missing Info explanation");
   await expect(answerDigitalTwin(input, vi.fn().mockResolvedValue({ ...supported, evidence: [{ source: "another-owner", quote: "hiking" }] }))).rejects.toThrow("confirmed evidence");
   await expect(answerDigitalTwin(input, vi.fn().mockResolvedValue({ answer: "invented" }))).rejects.toThrow("Invalid knowledge");
   await expect(answerDigitalTwin(input, vi.fn().mockResolvedValueOnce(supported).mockResolvedValueOnce({ verdict: "uncertain" }))).rejects.toThrow("could not be verified");
@@ -70,4 +84,15 @@ test("chat gap IDs are stable for retries, isolated by owner/run/message, and pr
   expect(String(fetchFn.mock.calls[0][0])).toContain("/profiles/ET/missing-info");
   await expect(saveChatGap("ET", run, message, request, {}, async () => new Response(JSON.stringify({ data: { identity_id: "DM", questions: [{ question_id: id, question: message }] } })))).rejects.toThrow("could not be confirmed");
   await expect(saveChatGap("ET", run, message, request, {}, async () => new Response("failed", { status: 503 }))).rejects.toThrow("could not be saved");
+});
+
+test("Chat persists the assessed missing information and reason alongside the original question", async () => {
+  const details = { missing_information: "School attended", reason: "The confirmed facts do not record a school." };
+  const fetchFn = vi.fn(async (_url, options) => {
+    const body = JSON.parse(options.body);
+    expect(body).toMatchObject({ question: input.message, ...details });
+    return new Response(JSON.stringify({ data: { identity_id: "ET", questions: [body] }, rewrite: { status: "ready" } }));
+  });
+  await saveChatGap("ET", "fixture.chat.md", input.message, "", {}, fetchFn, details);
+  expect(fetchFn).toHaveBeenCalledTimes(1);
 });
