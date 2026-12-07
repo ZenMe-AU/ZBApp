@@ -2,9 +2,9 @@
 
 ```mermaid
 flowchart LR
-  User["Identity User<br/>owns their profile"]
-  External["External Party<br/>queries/inputs to twin<br/>analysts, services, individuals"]
-  Operator["Dashboard Operator<br/>runs agent scenarios"]
+  User("👤<br/>Identity user")
+  External("👤<br/>External party")
+  Operator("👤<br/>Dashboard operator")
 
   QFFIdentity["QFFIdentity<br/>User UI"]
   QFFViz["QFFViz<br/>Analytics UI"]
@@ -13,7 +13,7 @@ flowchart LR
   MissingInfo["Missing Info<br/>Knowledge gaps"]
 
   subgraph Repo["Identity Repository<br/>Bounded Context"]
-    API["Identity Repository API<br/>Azure Functions + file storage"]
+    API["Identity Repository API"]
     subgraph Records["Current user's saved records"]
       ProfileData["Profile records"]
       PreferenceData["Preference and context records"]
@@ -74,8 +74,8 @@ flowchart LR
 | QFFViz | Identity Repository | Identity (read-only; for analytics) |
 | Missing Info | Identity Repository | Missing Info question (unanswered gap from agent execution) |
 | Missing Info | Identity Repository | Missing Info answer (user-provided response to a knowledge gap) |
-| IDT Public API | Identity Repository | Identity data (read-only via API) |
-| IDT Public API | Identity Repository | Input data records (read-only via API) |
+| IDT Public API | Identity Repository | Identity (read-only) |
+| IDT Public API | Identity Repository | Input data record (read-only) |
 | IDT Public API | Identity Repository | Analyst Access Record (for authorization checks) |
 | IDT Public API | Identity Repository | Input data record (observations, measurements, events from external parties) |
 | Dashboard | Identity Repository | Identity (agent's configured profile) |

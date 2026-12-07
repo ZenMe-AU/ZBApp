@@ -8,19 +8,12 @@ The IDT is the **identity's public face**—queryable, analytical, and transpare
 
 IDT represents an individual identity and does not depend on shared concepts or QFF Repository.
 
-## User Interactions
-
-| User Type | System Component | Business Outcome |
-|-----------|-----------------|-----------------|
-| External party (approved analyst, service, individual) | IDT Public API | **Interact with the twin.** Query state, receive analytical insights, and provide observations or information. |
-| Identity owner | Identity Repository (via QFFIdentity) | **Control the twin's public face.** Manage what others can see and what input types they can provide. |
-
-## System/Domain Interactions
+## System Diagram
 
 ```mermaid
 graph LR
-    Owner["Identity Owner"]
-    External["External Party<br/>(approved access)"]
+    Owner("👤<br/>Identity owner")
+    External("👤<br/>External party")
     QFFExpert["QFF Expert"]
     QFFIdentity["QFFIdentity"]
     IDT["IDT<br/>Agent"]
@@ -36,6 +29,15 @@ graph LR
     IDT -->|Generate insights and patterns| LLM
     LLM -->|Analytical reasoning| IDT
 ```
+
+## User Interactions
+
+| User Type | System Component | Business Outcome |
+|-----------|-----------------|-----------------|
+| External party (approved analyst, service, individual) | IDT Public API | **Interact with the twin.** Query state, receive analytical insights, and provide observations or information. |
+| Identity owner | Identity Repository (via QFFIdentity) | **Control the twin's public face.** Manage what others can see and what input types they can provide. |
+
+## System/Domain Interactions
 
 | Source System | Target System | Information Asset |
 |---------------|---------------|------------------|

@@ -6,23 +6,14 @@ QFF Repository owns the active concept catalogue and QFF-derived information. It
 
 The local developer can currently inspect the catalogue. The analyst, modelling, matching, and derivation interactions below are planned; see the [README](./readme.md) for implementation status.
 
-## User Interactions
-
-| User type | System component | Business outcome |
-| --- | --- | --- |
-| Local developer | QFF Repository | **Inspect the catalogue.** View the active catalogue and whether derived data is available. |
-| Analyst | QFFViz | **Analyze derived information.** Explore QFF results and record approved overrides without changing customers' source preferences. |
-| Canonical modeler | QFFModeler | **Curate the catalogue.** Review concepts and mappings for a consistent shared model. |
-| Match requester | QFFMatcher | **Discover compatible connections.** Receive a permitted matching result without exposing another person's private information. |
-
-## System/Domain Interactions
+## System Diagram
 
 ```mermaid
 flowchart LR
-  Developer["Local developer"]
-  Analyst["Analyst"]
-  Modeler["Canonical modeler"]
-  Requester["Match requester"]
+  Developer("👤<br/>Local developer")
+  Analyst("👤<br/>Analyst")
+  Modeler("👤<br/>Canonical modeler")
+  Requester("👤<br/>Match requester")
   Viz["QFFViz"]
   ModelerUI["QFFModeler"]
   MatcherUI["QFFMatcher"]
@@ -45,6 +36,17 @@ flowchart LR
   QFF -->|Derived matching information| Matcher
   Matcher -->|Match transaction| QFF
 ```
+
+## User Interactions
+
+| User type | System component | Business outcome |
+| --- | --- | --- |
+| Local developer | QFF Repository | **Inspect the catalogue.** View the active catalogue and whether derived data is available. |
+| Analyst | QFFViz | **Analyze derived information.** Explore QFF results and record approved overrides without changing customers' source preferences. |
+| Canonical modeler | QFFModeler | **Curate the catalogue.** Review concepts and mappings for a consistent shared model. |
+| Match requester | QFFMatcher | **Discover compatible connections.** Receive a permitted matching result without exposing another person's private information. |
+
+## System/Domain Interactions
 
 | Source system | Target system | Information asset |
 | --- | --- | --- |

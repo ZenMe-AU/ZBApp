@@ -14,7 +14,7 @@ This context describes fixture mode, using simulated identities and pairwise IDs
 
 ```mermaid
 graph LR
-    Specialist["Domain Specialist"]
+    Specialist("👤<br/>Domain specialist")
     QFFExpertUI["QFF Expert UI"]
     QFFExpertFunc["QFF Expert Func"]
     Matcher["QFFMatcher service"]
