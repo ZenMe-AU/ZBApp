@@ -40,6 +40,8 @@ flowchart LR
   end
 
   Person -->|Manage identity and preferences| IdentityUI
+  Person -->|View own digital twin| IdentityUI
+  IdentityUI -->|Twin view and insights| Person
   Person -->|Discover connections| Matcher
   External -->|Direct identity interaction| IDT
   External -->|Conduct analytics| ExpertUI
@@ -49,7 +51,8 @@ flowchart LR
   Operator -->|Explore lineage| Lineage
 
   IdentityUI -->|Identity and preferences| IdentityRepo
-  IdentityUI -->|Twin query| IDT
+  IdentityUI -->|Own twin query| IDT
+  IDT -->|Twin view and insights| IdentityUI
   IdentityRepo -->|Identity and observations| IDT
   IDT -->|External observation| IdentityRepo
   IdentityRepo -->|Identity and preferences| Matcher
@@ -87,7 +90,7 @@ flowchart LR
 | User type | System component | Business outcome |
 | --- | --- | --- |
 | Identity user | QFFIdentity | **Manage identity.** Maintain profile, preferences and contacts; interact with Buddy and review proposals. |
-| Identity user | QFFIdentity and IDT | **View the digital twin.** Explore insights representing the individual's identity. |
+| Identity user | QFFIdentity | **View my digital twin.** Request a view of their selected fixture identity and explore insights based on identity information and external observations. QFFIdentity obtains the twin view from IDT. |
 | Identity user | QFFMatcher | **Discover connections.** Receive matching suggestions and explanations without exposing another person's private information. |
 | External party | IDT Public API | **Interact directly with an identity.** Query its twin and contribute observations without directly changing identity information. |
 | External party | QFF Expert UI | **Conduct analytics.** Define agents, collect twin insights, and explore or export datasets. |
@@ -104,7 +107,12 @@ flowchart LR
 | QFFIdentity | Identity Repository | Preference |
 | QFFIdentity | Identity Repository | Contact |
 | QFFIdentity | Identity Repository | Buddy conversation |
-| QFFIdentity | IDT | Twin query |
+| Identity user | QFFIdentity | Own twin query |
+| QFFIdentity | IDT | Own twin query |
+| IDT | QFFIdentity | Twin view |
+| IDT | QFFIdentity | Analytical insight |
+| QFFIdentity | Identity user | Twin view |
+| QFFIdentity | Identity user | Analytical insight |
 | External party | IDT | External observation |
 | Identity Repository | IDT | Identity |
 | Identity Repository | IDT | External observation |
