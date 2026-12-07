@@ -62,7 +62,7 @@ describe("agent option rules", () => {
   test("prioritises reusable factual questions", () => {
     const prompt = rules("Mike");
     expect(prompt).not.toContain("Early questions should establish, in order");
-    expect(prompt).toContain("an answer this person actually gave you");
+    expect(prompt).toContain("an answer the other person actually gave you");
     expect(prompt).toContain("Re-use your own question with another person only when it is relevant");
     expect(prompt).toContain("Creating a question does not publish it");
     expect(prompt).toContain("one fact dimension at a time");
@@ -75,8 +75,8 @@ describe("agent option rules", () => {
     expect(prompt).toContain("FOLLOW-UP GATE");
     expect(prompt).toContain("Do not add escape-hatch options");
     expect(prompt).toContain('Do not create an "Other" or "Something else" option');
-    expect(prompt).toContain("you MUST submit one new truthful, short option");
-    expect(prompt).toContain("Do not skip a question just because its options are incomplete");
+    expect(prompt).toContain("If no option fits but the answer is known and permitted");
+    expect(prompt).toContain("If the required information is unknown, use the authorised Missing Info workflow instead of answering");
     expect(prompt).toContain('"Other city"');
   });
 

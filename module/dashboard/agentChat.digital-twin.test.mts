@@ -21,7 +21,12 @@ test("missing assessments and independent reviews retain their own explanation; 
 
 test("digital twin role replaces real-person impersonation; supported replies need exact citations and semantic review", async () => {
   expect(digitalTwinRole("Emma")).toContain("not the person themselves");
-  expect(rules("Emma")).not.toContain("a real person");
+  const instructions = rules("Emma");
+  for (const obsolete of ["a real person", "accurately describe you", "your actual hobby", "in-character", "only skip when", "MUST submit one new"]) {
+    expect(instructions).not.toContain(obsolete);
+  }
+  expect(instructions).toContain("If the required information is unknown, use the authorised Missing Info workflow instead of answering.");
+  expect(instructions).toContain("Never invent an answer to avoid waiting.");
   const complete = vi.fn().mockResolvedValueOnce(supported).mockResolvedValueOnce({ verdict: "supported" });
   expect(await answerDigitalTwin(input, complete)).toEqual({ answer: supported.answer, disposition: "supported" });
   expect(complete).toHaveBeenCalledTimes(2);

@@ -88,6 +88,10 @@ try {
       const requestBody = JSON.parse(raw);
       const system = requestBody.messages[0].content, input = JSON.parse(requestBody.messages[1].content);
       prompts.push({ system, input });
+      if (input.you || input.confirmed_facts) {
+        assert.match(system, /digital twin/, "Both orchestration and answering must use the digital twin role");
+        assert(!/accurately describe you|your actual hobby|in-character|only skip when|MUST submit one new|evidence about yourself/.test(system), "Legacy impersonation and forced-answer instructions must not reach the model");
+      }
       let result;
       if (input.task === "review_digital_twin_answer") result = { verdict: input.message?.includes("last Sunday") ? "missing" : input.candidate.status };
       else if (input.task === "digital_twin_chat") {
