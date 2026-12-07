@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
-import { startBuddyProvider, checkBuddy, checkReplyFeedback } from "./buddy-browser-check.mjs";
+import { startBuddyProvider, checkBuddy, checkReplyFeedback, checkRecommendationFeedback } from "./buddy-browser-check.mjs";
 import { checkMissingInfo } from "./missing-info-browser-check.mjs";
 import { checkContacts } from "./contacts-browser-check.mjs";
 import { checkEditorRegressions } from "./editor-browser-check.mjs";
@@ -360,6 +360,7 @@ try {
   await checkBuddy(page, backend, buddyProvider);
   await checkContacts(page, backend, buddyProvider);
   await checkReplyFeedback(page, backend, buddyProvider);
+  await checkRecommendationFeedback(page, backend, buddyProvider);
   await checkMissingInfo(page, backend, buddyProvider, temp);
   assert.deepEqual(errors, []);
   console.log("PASS: Profile CRUD, paging, gauges, responsive layout; Buddy chat → provider → reviewed approval → files, goals, duplicates, refinements, memory, failure recovery, profile isolation unavailable state; Contacts CRUD, isolation, contact approval and standalone Archive restoration. Reply feedback, retry, draft preservation and conversation scope. No browser errors.");

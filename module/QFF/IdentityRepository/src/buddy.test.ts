@@ -543,3 +543,72 @@ test("feedback validates the option and target within the owned conversation bef
   await assert.rejects(buddy.chat(join(root, "OTHER"), "OTHER", { request_id: randomUUID(), conversation_id: first.conversation_id, feedback: { kind: "too_generic", target_request_id: first.request_id } }, never), { status: 404 });
   assert.equal(calls, 0); assert.equal(await readFile(buddyFile(folder, "TEST"), "utf8"), before);
 });
+
+test("recommendation feedback preserves constraints, survives retries and stays out of official preferences", async t => {
+  const { folder, buddy, read } = await setup(t);
+  await addPreference(folder, "TEST", (await read()).revision, { keyword: "Quiet walks", definition: "I enjoy quiet walks.", kind: "interest", personas: [] });
+  const original = await readFile(join(folder, "TEST-properties.json"), "utf8");
+  const question = "What could I do after work? I am tired, have no car and want to spend nothing.";
+  const first = await buddy.chat(folder, "TEST", request(question), { async complete(system, input: any) {
+    assert.match(system, /Do not let a general goal override a current constraint/);
+    assert.match(system, /Unless the user requests several options, offer one best-fitting suggestion/);
+    assert.equal(input.messages.at(-1).content, question);
+    assert.equal(input.profile.preferences[0].keyword, "Quiet walks");
+    return { reply: "Try a short, quiet walk; it fits your interest without a strenuous workout.", recommendation: true, suggestions: [] };
+  } });
+  const feedback = { request_id: randomUUID(), conversation_id: first.conversation_id,
+    feedback: { kind: "another_suggestion", target_request_id: first.request_id } };
+  const failed = await buddy.chat(folder, "TEST", feedback, { async complete() { throw new Error("Unavailable"); } });
+  assert(failed.error);
+  let calls = 0;
+  const alternative = { async complete(_s: string, input: any) {
+    calls++;
+    assert.equal(input.rewrite_request.original_question, question);
+    assert.equal(input.rewrite_request.previous_reply, first.reply);
+    assert.equal(input.rewrite_request.kind, "another_suggestion");
+    return { reply: "Read a book you already have at home; it is quiet and needs no travel or spending.", recommendation: true,
+      suggestions: [raw()], identity_updates: [{ invalid: true }], contact_updates: [{ invalid: true }], contact_creates: [{ invalid: true }] };
+  } };
+  const revised = await new BuddyService().chat(folder, "TEST", feedback, alternative);
+  await new BuddyService().chat(folder, "TEST", feedback, alternative);
+  assert.equal(calls, 1); assert.deepEqual(revised.proposals, []);
+  const decline = { request_id: randomUUID(), conversation_id: first.conversation_id,
+    feedback: { kind: "not_now", target_request_id: revised.request_id } };
+  await buddy.chat(folder, "TEST", decline, { async complete(_s, input: any) {
+    assert.equal(input.rewrite_request.original_question, question);
+    assert.equal(input.rewrite_request.previous_reply, revised.reply);
+    return { reply: "Okay, we can set that aside for now.", recommendation: true, suggestions: [raw()] };
+  } });
+  const saved = (await new BuddyService().memory(folder, "TEST")).memory;
+  assert.equal(saved.conversations[0].turns.length, 3);
+  assert.equal(saved.conversations[0].turns[0].recommendation, true);
+  assert.equal(saved.conversations[0].turns[1].recommendation, true);
+  assert.equal(saved.conversations[0].turns[2].recommendation, false, "Declining is an acknowledgement, not a new recommendation");
+  assert.equal(saved.proposals.length, 0);
+  assert.equal(await readFile(join(folder, "TEST-properties.json"), "utf8"), original);
+  await buddy.chat(folder, "TEST", { ...request("Let's talk about my day instead."), conversation_id: first.conversation_id }, { async complete(_s, input: any) {
+    assert.deepEqual(input.conversation_feedback.map((f: { kind: string }) => f.kind), ["another_suggestion", "not_now"]);
+    assert(input.messages.some((m: { content: string }) => m.content === revised.reply));
+    return { reply: "How was your day?", suggestions: [] };
+  } });
+  await buddy.chat(folder, "TEST", request("New conversation"), { async complete(_s, input: any) {
+    assert.deepEqual(input.conversation_feedback, []);
+    assert(input.memories.some((m: { feedback?: { kind: string } }) => m.feedback?.kind === "not_now"), "Historical feedback retains its separate conversation scope");
+    return { reply: "Hello.", suggestions: [] };
+  } });
+});
+
+test("recommendation controls reject unrelated targets and malformed reply markers without creating proposals", async t => {
+  const { folder, buddy } = await setup(t);
+  const first = await buddy.chat(folder, "TEST", request(), provider([]));
+  const never = { async complete() { assert.fail("An ordinary reply is not a recommendation target"); } };
+  for (const kind of ["another_suggestion", "not_now"]) {
+    await assert.rejects(buddy.chat(folder, "TEST", { request_id: randomUUID(), conversation_id: first.conversation_id,
+      feedback: { kind, target_request_id: first.request_id } }, never), { status: 400 });
+  }
+  const invalid = await buddy.chat(folder, "TEST", request("Suggest an activity"), { async complete() {
+    return { reply: "Try a walk", recommendation: "yes", suggestions: [raw()] };
+  } });
+  assert.match(invalid.error!, /invalid recommendation marker/);
+  assert.deepEqual(invalid.proposals, []);
+});

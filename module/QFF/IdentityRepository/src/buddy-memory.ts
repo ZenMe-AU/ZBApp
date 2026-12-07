@@ -55,6 +55,7 @@ function parseMemory(text: string, id: string): BuddyMemory {
       || (c.purpose !== undefined && (c.purpose !== "missing_info" || c.mode !== "chat"))
       || (c.missing_question_id !== undefined && (c.purpose !== "missing_info" || typeof c.missing_question_id !== "string" || !/^[a-f0-9]{24}$/.test(c.missing_question_id)))
       || c.turns.some((t, index) => !t || typeof t.request_id !== "string" || typeof t.content !== "string" || !["processing", "complete", "failed"].includes(t.status)
+        || (t.recommendation !== undefined && typeof t.recommendation !== "boolean")
         || (t.feedback !== undefined && (!t.feedback || !Object.hasOwn(buddyFeedbackLabels, t.feedback.kind)
           || typeof t.feedback.target_request_id !== "string"
           || !c.turns.slice(0, index).some(source => source.request_id === t.feedback!.target_request_id && source.status === "complete" && !!source.reply)))
