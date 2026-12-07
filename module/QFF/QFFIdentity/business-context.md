@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  User["Identity user"]
+  User("👤<br/>Identity user")
   IDT["IDT Public API"]
 
   subgraph UI["QFFIdentity browser UI"]
@@ -36,8 +36,7 @@ flowchart LR
   User -->|"Review, approve, archive, restore"| Recommendations
   User -->|"View twin; approve analyst access"| Twin
   
-  UI -->|"Revision-checked reads and writes; health check"| API
-  API -->|"Locked, atomic file writes"| Files
+  UI -->|"Identity, preferences and contacts"| API
   API -->|"Buddy replies and proposals"| LLM
   Twin -->|"Query twin; view insights"| IDT
   Twin -->|"Control who can interact<br/>with identity's public face"| API
@@ -54,15 +53,14 @@ flowchart LR
 
 | Source | Target | Information Asset |
 | --- | --- | --- |
-| QFFIdentity | Identity Repository API | Profile (identity created, deleted, or selected via fixture mode) |
-| QFFIdentity | Identity Repository API | Identity data (biographical details: name, age, gender, location, occupation, summary, custom fields) |
+| QFFIdentity | Identity Repository API | Profile (identity created, deleted, or selected) |
+| QFFIdentity | Identity Repository API | Identity (biographical details: name, age, gender, location, occupation, summary, custom fields) |
 | QFFIdentity | Identity Repository API | Preference (settings and their applicable contexts) |
 | QFFIdentity | Identity Repository API | Contact (notes and relations about other people) |
 | QFFIdentity | Identity Repository API | Buddy conversation (chat messages and diary entries) |
 | QFFIdentity | Identity Repository API | Approval decision (acceptance or rejection of Buddy proposals) |
 | QFFIdentity | Identity Repository API | Analyst Access Record (grant/revoke external party access; control visible fields) |
 | QFFIdentity | IDT Public API | Twin query (user's computed digital twin snapshot) |
-| QFFIdentity | IDT Public API | Analytical insights (patterns computed from identity and external input) |
-| Identity Repository API | Identity fixture files | Profile data and contacts (atomic, locked file writes) |
+| QFFIdentity | IDT Public API | Analytical insight (patterns computed from identity and external input) |
 | Identity Repository API | Configured LLM provider | Buddy message (conversation request for reply or guidance) |
 | Identity Repository API | Configured LLM provider | Preference proposal (AI-generated suggestions for preferences or profile updates) |

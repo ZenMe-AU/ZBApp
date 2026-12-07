@@ -49,7 +49,7 @@ The business context is **not** API documentation. Technical details (endpoints,
 
 ```mermaid
 flowchart LR
-  User["User type<br/>description"]
+  User("👤<br/>User type")
   System["System/Component<br/>domain"]
   External["External system<br/>domain"]
 
@@ -65,6 +65,7 @@ flowchart LR
 
 **Key principles:**
 - Label arrows with **information assets** (Preferences, Identity, Approvals), not CRUD verbs
+- Render human stakeholders (users, analysts, owners) as a Unicode person with a line break, using the Mermaid node syntax `Person("👤<br/>User")` (label the role in place of `User`)
 - Group related systems in subgraphs to show domain boundaries
 - Use external systems (LLM, cloud services) to show integration points
 
