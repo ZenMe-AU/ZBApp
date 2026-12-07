@@ -10,12 +10,12 @@ This is the combined ecosystem view. Some interactions, including IDT and QFF Ex
 
 ```mermaid
 flowchart LR
-  Person("👤 Identity user")
-  External("👤 External party")
-  Analyst("👤 Data analyst")
-  Modeler("👤 Canonical modeler")
-  Specialist("👤 Domain specialist")
-  Operator("👤 Lineage viewer")
+  Person("👤<br/>Identity user")
+  External("👤<br/>External party")
+  Analyst("👤<br/>Data analyst")
+  Modeler("👤<br/>Canonical modeler")
+  Specialist("👤<br/>Domain specialist")
+  Operator("👤<br/>Lineage viewer")
   LLM["LLM provider"]
   LineageRecords["Lineage records"]
 
