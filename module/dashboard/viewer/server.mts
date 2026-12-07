@@ -284,6 +284,7 @@ const chatModel = (env: NodeJS.ProcessEnv, fallback = "") => getLlmModel("CHAT",
 
 function chatFailureMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
+  if (message.includes("Invalid Missing Info explanation")) return "The missing information could not be described clearly. Please try again; no new request was saved.";
   if (/Answer has no valid confirmed evidence|proposed answer could not be verified|Invalid knowledge assessment|Invalid digital twin answer/.test(message)) {
     return "The answer could not be verified against this person's saved information. Please try again. No question was saved to Missing Info because a verification failure does not establish that information is missing.";
   }
@@ -517,7 +518,7 @@ async function handle(request, response) {
           if (!owner) return sendJson(response, 200, { ...reply, answer: `${reply.answer} This legacy run has no QFF identity, so the question could not be saved.`, missing_info: { saved: false } });
           const requestId = body.request_id?.toLowerCase() ?? "";
           try {
-            const saved = await saveChatGap(owner.identityId, run, message, requestId, await localSettings());
+            const saved = await saveChatGap(owner.identityId, run, message, requestId, await localSettings(), fetch, reply);
             return sendJson(response, 200, { ...reply, answer: `${reply.answer} I've saved the question to ${owner.displayName}'s Missing Info.${saved.preparation === "ready" ? "" : " Buddy's question wording is not ready yet."}`, missing_info: { saved: true, ...saved } });
           } catch {
             return sendJson(response, 200, { ...reply, answer: `${reply.answer} I couldn't confirm that the question was saved to Missing Info. Please retry.`, missing_info: { saved: false } });

@@ -8,6 +8,8 @@ import type { BuddyProvider } from "./buddy-provider.ts";
 export interface MissingQuestion {
   question_id: string;
   question: string;
+  missing_information?: string;
+  reason?: string;
   first_seen_at: string;
   updated_at: string;
   status: "open" | "resolved";
@@ -38,6 +40,8 @@ const file = (folder: string, id: string) => join(folder, `${id}-missing-info.js
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const text = (x: unknown, max: number): x is string => typeof x === "string" && !!x.trim() && x.length <= max;
 const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const validMissingDetails = (value: { missing_information?: unknown; reason?: unknown }) =>
+  (value.missing_information === undefined && value.reason === undefined) || (text(value.missing_information, 500) && text(value.reason, 1000));
 function parse(raw: string, id: string): MissingInfo {
   let value: MissingInfo;
   try { value = JSON.parse(raw); } catch { throw new RequestError(500, "Missing Info could not be read. The saved file is unchanged."); }
@@ -55,6 +59,7 @@ function parse(raw: string, id: string): MissingInfo {
     throw new RequestError(500, "Missing Info provenance has an unsupported format. The saved file is unchanged.");
   }
   const ids = new Set(value.questions.map(q => q.question_id));
+  if (value.questions.some(q => !validMissingDetails(q))) throw new RequestError(500, "Missing Info explanation has an unsupported format. The saved file is unchanged.");
   if (value.buddy_questions !== undefined && (!Array.isArray(value.buddy_questions)
     || new Set(value.buddy_questions.map(q => q?.id)).size !== value.buddy_questions.length
     || value.buddy_questions.some(q => !q || !/^[a-f0-9]{24}$/.test(q.id) || !text(q.question, 500)
@@ -80,6 +85,10 @@ export async function recordMissingInfo(folder: string, id: string, input: unkno
   if (!record(input) || typeof input.question_id !== "string" || !guid.test(input.question_id) || !text(input.question, 2000)) {
     throw new RequestError(400, "Supply the original question ID and text.");
   }
+  if (!validMissingDetails(input)) throw new RequestError(400, "Supply both the missing information (up to 500 characters) and its reason (up to 1000 characters).");
+  const details = input.missing_information === undefined ? {} : {
+    missing_information: (input.missing_information as string).trim(), reason: (input.reason as string).trim(),
+  };
   let source: MissingQuestion["source"];
   if (input.source !== undefined) {
     const raw = input.source;
@@ -92,9 +101,14 @@ export async function recordMissingInfo(folder: string, id: string, input: unkno
     const previous = data.questions.find(q => q.question_id === questionId);
     if (previous && JSON.stringify(previous.source) !== JSON.stringify(source)) throw new RequestError(409, "This question already has a different source.");
     // Polling and repeated tests are not additional demand. Edited questions are re-evaluated.
-    if (previous?.question === question) return;
+    if (previous?.question === question) {
+      // Retries preserve the first explanation; an explicit new assessment may fill an older record.
+      if (!previous.missing_information) Object.assign(previous, details);
+      return;
+    }
     const now = new Date().toISOString();
-    const item: MissingQuestion = { question_id: questionId, question, first_seen_at: previous?.first_seen_at ?? now, updated_at: now, status: "open", ...(source ? { source } : {}) };
+    const item: MissingQuestion = { question_id: questionId, question, missing_information: details.missing_information, reason: details.reason,
+      first_seen_at: previous?.first_seen_at ?? now, updated_at: now, status: "open", ...(source ? { source } : {}) };
     if (previous) {
       // An edited original invalidates only its own generated wording and any in-flight rewrite.
       data.buddy_questions = buddyQuestions(data).map(q => ({ ...q, source_ids: q.source_ids.filter(id => id !== questionId) })).filter(q => q.source_ids.length);

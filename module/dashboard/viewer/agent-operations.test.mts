@@ -51,9 +51,10 @@ describe("Dashboard agent operations", () => {
     repository.getById.mockImplementation(async id => ({ id, profileId: "bella", questionText: "Which animals do you like?" }));
     const send = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", send);
-    await call("POST", "/missing-info", { question_id: shared, identity_id: "ET", question: "Fabricated text" });
+    const details = { missing_information: "Animal preferences", reason: "The profile does not record animal preferences." };
+    await call("POST", "/missing-info", { question_id: shared, identity_id: "ET", question: "Fabricated text", ...details });
     expect(String(send.mock.calls[0][0])).toContain("/profiles/DM/missing-info");
-    expect(JSON.parse(send.mock.calls[0][1].body)).toEqual({ question_id: shared, question: "Which animals do you like?" });
+    expect(JSON.parse(send.mock.calls[0][1].body)).toEqual({ question_id: shared, question: "Which animals do you like?", ...details });
     await expect(call("POST", "/missing-info", { question_id: unrelated })).rejects.toMatchObject({ status: 403 });
     expect(send).toHaveBeenCalledTimes(1);
     await expect(call("POST", `/question/${shared}/answer`, { option: "Dogs", duration: 10 })).rejects.toMatchObject({ status: 409 });

@@ -88,6 +88,10 @@ try {
       const requestBody = JSON.parse(raw);
       const system = requestBody.messages[0].content, input = JSON.parse(requestBody.messages[1].content);
       prompts.push({ system, input });
+      if (input.you || input.confirmed_facts) {
+        assert.match(system, /digital twin/, "Both orchestration and answering must use the digital twin role");
+        assert(!/accurately describe you|your actual hobby|in-character|only skip when|MUST submit one new|evidence about yourself/.test(system), "Legacy impersonation and forced-answer instructions must not reach the model");
+      }
       let result;
       if (input.task === "review_digital_twin_answer") result = { verdict: input.message?.includes("last Sunday") ? "missing" : input.candidate.status };
       else if (input.task === "digital_twin_chat") {
@@ -118,6 +122,11 @@ try {
         else if (input.unanswered[0]) action = { method: "POST", path: `/question/${input.unanswered[0].id}/answer`, body: { option: "Walks" } };
         result = { note: "Synthetic step", findings: [], action };
       } else result = { answer: "Synthetic reply" };
+      if (result.status || result.verdict) Object.assign(result, { missing_information: "", reason: "" });
+      if (result.status === "missing" || result.verdict === "missing") Object.assign(result, {
+        missing_information: input.message?.includes("school") ? "School attended" : "Specific personal experience or preference",
+        reason: "The confirmed snapshot does not record the specific detail needed to answer this question.",
+      });
       response.setHeader("Content-Type", "application/json");
       response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }] }));
     } catch (error) { response.writeHead(500).end(JSON.stringify({ error: error.message })); }
@@ -154,14 +163,18 @@ try {
     if (liveMessage) {
       let liveRun;
       await until(async () => {
-        liveRun = (await api('/api/runs')).body.runs?.[0]?.name;
-        if (!liveRun) return false;
-        return readFile(path.join(directory, 'runs', `${liveRun}.live.json`)).then(() => true, () => false);
+        // Wait for the harness before reading its newly created Activity table.
+        const files = await readdir(path.join(directory, 'runs'));
+        const endpoint = files.find(file => file.endsWith('.chat.md.live.json'));
+        if (!endpoint) return false;
+        liveRun = endpoint.slice(0, -'.live.json'.length);
+        return true;
       }, 'Live endpoint did not start');
       const reply = await api('/api/chat', { run: liveRun, agent: 'AP', message: 'Which school did this person attend?', request_id: '00000000-0000-4000-8000-000000000010' });
       assert.equal(reply.status, 200, JSON.stringify(reply.body));
       assert.equal(reply.body.missing_info?.saved, true);
       assert.equal(reply.body.disposition, 'missing');
+      assert.equal(reply.body.missing_information, 'School attended');
     }
     await until(async () => {
       const { body } = await api("/api/run");
@@ -185,6 +198,7 @@ try {
   }
   const dmQueue = await readMissingInfo(await resolveProfileFolder("DM", identityRoot), "DM");
   assert(dmQueue.data.questions.length > 0, "Unknown answers reach real identity-owned JSON");
+  assert(dmQueue.data.questions.every(q => q.missing_information && q.reason), "Automated agent explanations reach storage");
   assert(dmQueue.data.buddy_questions?.length > 0, "Dashboard ingestion invokes Buddy and persists rewritten questions");
   assert(dmQueue.data.buddy_questions.every(q => q.source_ids.every(source => dmQueue.data.questions.some(original => original.question_id === source))));
   assert(activity.some(event => event.eventType === "agent.missing_info"));
@@ -214,6 +228,8 @@ try {
   let etData = (await readMissingInfo(etFolder, 'ET')).data;
   assert.equal(etData.questions.length, 1, 'Repeated Chat request must not duplicate a gap');
   assert.equal(etData.questions[0].question, chatBody.message);
+  assert.equal(etData.questions[0].missing_information, 'School attended');
+  assert.equal(etData.questions[0].reason, missingReply.body.reason);
   assert.deepEqual(etData.questions[0].source, { kind: 'dashboard_chat', run_id: run, message_id: chatBody.request_id });
   assert.equal(etData.buddy_questions.length, 1);
   assert.deepEqual((await readMissingInfo(await resolveProfileFolder('DM', identityRoot), 'DM')).data, dmBeforeChat, 'Caller-supplied identity_id must not change the owner');
@@ -249,6 +265,10 @@ try {
   assert((await api(`/api/questions?person=DM&run=${run}`)).body.questions.length >= 4);
   const savedRows = (await api(`/api/missing-info?run=${run}`)).body.rows;
   assert(savedRows.some(row => row.identityId === 'ET' && row.question === chatBody.message), 'Saved Chat gap survives restart and is visible in Dashboard');
+  const savedGap = savedRows.find(row => row.identityId === 'ET' && row.question === chatBody.message);
+  assert.equal(savedGap.missingInformation, 'School attended');
+  assert.equal(savedGap.reason, missingReply.body.reason, 'Explanation survives restart and reaches Dashboard rows');
+  assert(!savedRows.some(row => row.snapshot), 'Missing Info sends no full identity snapshots to the browser');
   assert.equal((await api("/api/run", {})).status, 202);
   await until(async () => (await api("/api/run")).body.status === "failed", "Expected authentication failure");
   assert.match((await api("/api/run")).body.error, /Claude CLI is not logged in/);

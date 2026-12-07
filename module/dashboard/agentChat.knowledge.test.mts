@@ -17,3 +17,10 @@ test("confirmed evidence excludes drafts, contacts, superseded preferences and r
   expect(Object.keys(saved)).toEqual(["identity.name", "preference.new"]);
   expect(JSON.stringify(saved)).not.toMatch(/secret|Old/);
 });
+
+test("missing actions carry bounded explanations but private actions never include them", () => {
+  const details = { missing_information: "Preferred sport", reason: "Swimming is an interest, but a favourite sport is not recorded." };
+  expect(knowledgeAction({ status: "missing", ...details }, question, facts).action.body).toEqual({ question_id: question.id, ...details });
+  expect(knowledgeAction({ status: "private", ...details }, question, facts).action).toEqual({ method: "NONE" });
+  expect(() => knowledgeAction({ status: "missing", ...details, reason: "" }, question, facts)).toThrow("Invalid Missing Info explanation");
+});

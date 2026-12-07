@@ -18,6 +18,40 @@ async function setup(t: { after(fn: () => Promise<unknown>): void }) {
 }
 const groupsFor = (ids: string[]) => [{ title: "Animals and animal interaction", question_ids: ids, summary_questions: [{ question: "Which animals do you like?", question_ids: ids.slice(0, 1) }, ...(ids.length > 1 ? [{ question: "Would you enjoy working with animals?", question_ids: ids.slice(1) }] : [])] }];
 
+test("Missing Info explanations persist through preparation, retries and reload without rewriting the first reason", async t => {
+  const { folder, q1 } = await setup(t);
+  const input = { question_id: q1, question: "Which school did you attend?", missing_information: "School attended", reason: "The available profile does not record a school." };
+  let calls = 0;
+  const provider = { async complete() { calls++; return { question: input.question }; } };
+  await submitMissingInfo(folder, "TEST", input, provider);
+  await submitMissingInfo(folder, "TEST", { ...input, reason: "A different generated explanation" }, provider);
+  const saved = JSON.parse(await readFile(join(folder, "TEST-missing-info.json"), "utf8"));
+  assert.equal(saved.questions.length, 1);
+  assert.equal(saved.questions[0].missing_information, input.missing_information);
+  assert.equal(saved.questions[0].reason, input.reason);
+  assert.equal((await missingInfoView(folder, "TEST")).data.questions[0].reason, input.reason);
+  assert.equal(calls, 1);
+});
+
+test("legacy explanations remain absent unless supplied; edits clear stale explanations and invalid input preserves the file", async t => {
+  const { folder, q1 } = await setup(t);
+  const input = { question_id: q1, question: "Which sport do you like?" };
+  await recordMissingInfo(folder, "TEST", input);
+  const original = (await readMissingInfo(folder, "TEST")).data.questions[0];
+  assert.equal(original.reason, undefined);
+  const details = { missing_information: "Preferred sport", reason: "No preferred sport is recorded." };
+  await recordMissingInfo(folder, "TEST", { ...input, ...details });
+  const saved = await readMissingInfo(folder, "TEST");
+  assert.equal(saved.data.questions[0].reason, details.reason);
+  assert.equal(saved.data.questions[0].updated_at, original.updated_at);
+  for (const invalid of [{ reason: "alone" }, { missing_information: "only" }, { ...details, reason: " " }, { ...details, reason: "x".repeat(1001) }, { ...details, missing_information: 42 }]) {
+    await assert.rejects(recordMissingInfo(folder, "TEST", { ...input, ...invalid }), { status: 400 });
+    assert.equal((await readMissingInfo(folder, "TEST")).revision, saved.revision);
+  }
+  await recordMissingInfo(folder, "TEST", { ...input, question: "Which school did you attend?" });
+  assert.equal((await readMissingInfo(folder, "TEST")).data.questions[0].reason, undefined);
+});
+
 test("Dashboard Chat provenance survives rewriting and retries without changing another owner", async t => {
   const { folder, other, q1 } = await setup(t);
   const source = { kind: "dashboard_chat", run_id: "synthetic.chat.md", message_id: randomUUID() };

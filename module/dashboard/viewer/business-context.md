@@ -53,7 +53,7 @@ flowchart LR
 | Dashboard operator (admin) | Dashboard viewer | Chat with a live agent during a run, with the results assistant or an agent after a run, and with Referee Chat for administrative analysis. |
 | Dashboard operator (admin) | Referee Chat | Choose a saved run or all-run evidence scope for investigation. The run selector is available only in Referee Chat. |
 | Dashboard operator (admin) | Agent Chat | Converse with a person's digital twin using confirmed information. Receive an honest acknowledgement when personal knowledge is missing, with the question recorded for that person to clarify later. |
-| Dashboard operator (admin) | Missing Info | See whose knowledge gaps have been saved, when they were added, whether they are answered and whether Buddy wording is ready. Filter by identity and inspect the original and rewritten question. |
+| Dashboard operator (admin) | Missing Info | See whose knowledge gaps have been saved, what information is missing and why it was needed in one statement from the digital twin's perspective. Filter by identity, inspect the original and rewritten question, and check answer and preparation status. |
 | Human participant | Quest UI | Join the next or active run, then create, share and answer questions as a normal Quest user. |
 
 | Source | Target | Interaction Description |
@@ -69,10 +69,10 @@ flowchart LR
 | QFF Identity Repository API | Dashboard server | Identity (configured agent profile for cards and run snapshots) |
 | QFF Identity Repository API | Dashboard server | Missing Info history (previously recorded knowledge gaps for that identity) |
 | QFF Identity Repository API | Dashboard server | Preparation status (ready, pending or requiring a retry for a saved question) |
-| Dashboard server | Dashboard viewer | Identity-owned Missing Info history (owner, original question, Buddy wording, added time and answer status) |
-| Dashboard server | QFF Identity Repository API | Original Missing Info request (the unanswered Quest question for the agent's configured identity) |
+| Dashboard server | Dashboard viewer | Identity-owned Missing Info history (owner, missing information, reason, original question, Buddy wording, added time and answer status) |
+| Dashboard server | QFF Identity Repository API | Original Missing Info request (the unanswered Quest question, description of the knowledge gap and reason for the agent's configured identity) |
 | Dashboard viewer | Dashboard server | Digital twin question (the user's message addressed to the selected person's representative) |
-| Dashboard server | QFF Identity Repository API | Chat knowledge gap (original unanswered message and its conversation provenance, owned by the represented person) |
+| Dashboard server | QFF Identity Repository API | Chat knowledge gap (original unanswered message, missing information, reason and conversation provenance, owned by the represented person) |
 | Dashboard server | Dashboard viewer | Verified reply (supported personal information or a non-personal response) |
 | Dashboard server | Dashboard viewer | Knowledge-gap acknowledgement (what remains unknown and whether it was saved) |
 | Agent Chat harness | Activity LanceDB | Write agent, question and run events. |
@@ -89,3 +89,5 @@ See the [Identity Repository context](../../QFF/IdentityRepository/business-cont
 The Dashboard Missing Info view shows current saved history across runs for its configured identities or selected run's identities. It does not imply that every displayed question was added during that run. It is a read-only operator view; answering questions and approving personal knowledge remain responsibilities of QFFIdentity and Buddy.
 
 Agents represent people as digital twins; they are not those people and must not invent lived experiences, preferences or opinions. Both automated answers and agent Chat use confirmed personal knowledge, evidence validation and a separate review of proposed supported answers. General Chat replies also receive review to prevent unsupported personal claims from being labelled general. Known private information is withheld. Model failures and unverified candidates are not treated as new personal facts or automatically recorded as gaps. Chat gaps follow the same owner-specific question-preparation workflow as automated gaps, without creating a Quest question. Save acknowledgements reflect the repository result.
+
+Question options, examples and run-progress targets never supply evidence or require an answer when knowledge is missing. The shared agent rules describe the represented person's recorded profile, not the agent's own life. Unknown personal information follows Missing Info; a known answer may use a new short option only when confirmed facts support it. Fixture mode remains the development boundary; this workflow does not require implementing production login, IDT or Expert services.

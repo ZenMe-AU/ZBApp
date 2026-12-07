@@ -23,7 +23,7 @@ import { invalidAction, LIMITS, writeKind } from "../agentChat.config.mjs";
 
 import { repositoryUrl } from "../qff-identities.mjs";
 import { loadRuntimeSettings } from "../agentChat.llm.mjs";
-import { validAnswerEvidence } from "../agentChat.knowledge.mjs";
+import { validAnswerEvidence, missingDetails } from "../agentChat.knowledge.mjs";
 
 const fail = (status: number, message: string): never => { throw Object.assign(new Error(message), { status }); };
 const externalProfileId = (value: unknown): string => {
@@ -109,7 +109,7 @@ export function createAgentOperations(identities: Record<string, string>, displa
         const url = new URL(`/api/v1/profiles/${encodeURIComponent(session.externalId)}/missing-info`, repositoryUrl(loadRuntimeSettings()));
         const response = await fetch(url, { // The repository persists first, then awaits one bounded Buddy rewrite (provider timeout ≤120s).
         method: "POST", redirect: "error", signal: AbortSignal.timeout(130000),
-          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_id: original.id, question: original.questionText }) });
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_id: original.id, question: original.questionText, ...missingDetails(body) }) });
         if (!response.ok) fail(502, "Missing Info could not be saved. The question remains unanswered; retry.");
         await response.body?.cancel();
         session.deferred.add(original.id);

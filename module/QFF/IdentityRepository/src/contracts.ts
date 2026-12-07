@@ -135,7 +135,13 @@ export interface BuddyUsage {
   tokens?: BuddyTokenUsage;
   context: { characters: number; character_limit?: number; version?: number; truncated?: boolean; loaded_at?: string; messages: number; memories: number; preferences: number; decisions: number; contacts?: number; available_contacts?: number };
 }
+export const recommendationFeedbackLabels = {
+  another_suggestion: "Another suggestion",
+  not_now: "Not for now",
+} as const;
+export const isRecommendationFeedback = (kind: string) => Object.hasOwn(recommendationFeedbackLabels, kind);
 export const buddyFeedbackLabels = {
+  ...recommendationFeedbackLabels,
   too_generic: "Too generic",
   misunderstood: "You misunderstood",
   more_specific: "Be more specific",
@@ -143,6 +149,7 @@ export const buddyFeedbackLabels = {
 export type BuddyFeedbackKind = keyof typeof buddyFeedbackLabels;
 export interface BuddyFeedback { kind: BuddyFeedbackKind; target_request_id: string }
 export interface BuddyTurn {
+  recommendation?: boolean;
   missing_info_question_ids?: string[];
   feedback?: BuddyFeedback;
   request_id: string;

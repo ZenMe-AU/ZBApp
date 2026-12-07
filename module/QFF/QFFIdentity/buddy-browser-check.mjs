@@ -411,6 +411,78 @@ async function checkChatExperience(page, backend, provider) {
   assert.equal(provider.replies.length, 0);
 }
 
+export async function checkRecommendationFeedback(page, backend, provider) {
+  const id = "RECOMMENDATION_OWNER";
+  const created = await fetch(`${backend}/api/v1/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ external_id: id,
+    identity: { name: "Recommendation test" }, properties: { preferences: [] }, relations: { relations: [] } }) });
+  assert.equal(created.status, 201);
+  const origin = new URL(page.url()).origin;
+  const memory = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}/buddy/memory`)).json()).memory;
+  const profile = async () => (await (await fetch(`${backend}/api/v1/profiles/${id}`)).json()).profile;
+  const before = await profile();
+  await page.goto(`${origin}/?profile=${id}`);
+  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
+  const composer = page.getByRole("textbox", { name: "Message Buddy", exact: true });
+  const question = "I am tired after work. Suggest something quiet that costs nothing.";
+  const firstReply = "Try a short walk; it is a gentle way to unwind without spending money.";
+  provider.replies.push(() => ({ reply: firstReply, recommendation: true, suggestions: [] }));
+  await composer.fill(question);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText(firstReply, { exact: true }).waitFor();
+  await composer.fill("Keep this draft");
+  for (const viewport of [{ width: 1366, height: 844 }, { width: 375, height: 812 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    const button = page.getByRole("button", { name: "Not for now", exact: true });
+    await button.scrollIntoViewIfNeeded();
+    const bounds = await button.boundingBox();
+    assert(bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  }
+  await page.setViewportSize({ width: 1366, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const revised = "Read a book you already have; it is quiet and you can stay at home.";
+  provider.replies.push(input => {
+    assert.equal(input.rewrite_request.kind, "another_suggestion");
+    assert.equal(input.rewrite_request.original_question, question);
+    assert.equal(input.rewrite_request.previous_reply, firstReply);
+    return { reply: revised, recommendation: true, suggestions: [{ invalid: true }] };
+  });
+  await page.getByRole("button", { name: "Another suggestion", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByText(revised, { exact: true }).waitFor();
+  assert.equal(await composer.inputValue(), "Keep this draft");
+  const acknowledgment = "Okay, we can leave that for now.";
+  provider.replies.push(input => {
+    assert.equal(input.rewrite_request.kind, "not_now");
+    assert.equal(input.rewrite_request.previous_reply, revised);
+    return { reply: acknowledgment, recommendation: false, suggestions: [] };
+  });
+  await page.getByRole("button", { name: "Not for now", exact: true }).last().click();
+  await page.getByText(acknowledgment, { exact: true }).waitFor();
+  const calls = provider.requests.length;
+  await page.reload();
+  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
+  await page.getByText(acknowledgment, { exact: true }).waitFor();
+  assert.equal(provider.requests.length, calls, "Reload does not regenerate recommendations");
+  assert.equal(await page.locator(".buddy-message.assistant").last().locator('[data-feedback="not_now"]').count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Another suggestion", exact: true }).count(), 2);
+  const saved = await memory();
+  assert.deepEqual(saved.conversations[0].turns.map(t => t.feedback?.kind ?? null), [null, "another_suggestion", "not_now"]);
+  assert.equal(saved.proposals.length, 0);
+  assert.deepEqual(await profile(), before, "Recommendation feedback never changes official identity data");
+  if (process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, "-recommendation-feedback.png") });
+  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  provider.replies.push(input => {
+    assert.deepEqual(input.conversation_feedback, []);
+    return { reply: "Hello again.", recommendation: false, suggestions: [] };
+  });
+  await composer.fill("Hello");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Hello again.", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Another suggestion", exact: true }).count(), 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 export async function checkReplyFeedback(page, backend, provider) {
   const id = "FEEDBACK_OWNER";
   const created = await fetch(`${backend}/api/v1/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ external_id: id, identity: { name: "Feedback test" }, properties: { preferences: [] }, relations: { relations: [] } }) });

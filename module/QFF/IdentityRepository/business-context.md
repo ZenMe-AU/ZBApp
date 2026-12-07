@@ -83,3 +83,6 @@ flowchart LR
 | Dashboard | Identity Repository | Missing Info question (gap to record from agent execution) |
 | Identity Repository | LLM Provider | Buddy message (conversation request for reply or guidance) |
 | Identity Repository | LLM Provider | Preference proposal (AI-generated suggestions for preferences or profile updates) |
+
+
+Practical recommendations remain part of Buddy conversation, distinct from profile-change proposals. Buddy considers the current request and constraints before saved interests or goals. Recommendation replies can receive **Another suggestion** or **Not for now** feedback, saved within the current conversation. These actions never approve or create profile changes; ordinary later proposals still require owner review. This local workflow does not depend on IDT, Offers, Expert services or production authentication.

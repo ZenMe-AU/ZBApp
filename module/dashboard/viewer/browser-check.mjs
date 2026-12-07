@@ -153,7 +153,7 @@ const base = process.env.DASHBOARD_URL ?? "http://127.0.0.1:4178";
     await page.locator('#chat-send').click();
     await page.locator('#chat-messages').getByRole('button').filter({ hasText: "I've saved the question to Mike's Missing Info." }).waitFor();
     await page.locator('[data-view="missing-info"]').click();
-    await page.locator('#missing-info-grid [role="gridcell"][col-id="question"]').filter({ hasText: 'Which school did Mike attend?' }).waitFor();
+    await page.locator('#missing-info-grid [role="gridcell"][col-id="missingInformation"]').filter({ hasText: 'Which school did Mike attend?' }).waitFor();
     assert((await page.locator('#missing-info-grid').innerText()).includes('Mike (Mike)'));
     console.log('PASS Chat gap acknowledgement, stable request ID and owner-labelled Missing Info row');
     for (const view of ['chat', 'referee-chat']) {
@@ -242,6 +242,7 @@ const base = process.env.DASHBOARD_URL ?? "http://127.0.0.1:4178";
         return route.fulfill({ json: { rows: missingEmpty ? [] : ["DM", "ET"].map(identityId => ({
           id: `${identityId}:q1`, identityId, displayName: "Same name", questionId: "60809be8-826e-419a-ad41-fd6570000000",
           question: "Which outdoor activity would you like to try?", buddyQuestion: "What would you like to try outdoors?",
+          ...(identityId === 'DM' ? { missingInformation: "I don't know which outdoor activity this person wants to try next.", reason: "I only have their general interests recorded, so I can't establish that particular preference from the available information." } : {}),
           addedAt: "2026-12-06T07:00:00Z", status: "Open", preparation: identityId === "DM" ? "Ready" : "Needs retry",
         })), errors: [] } });
       }
@@ -282,11 +283,22 @@ const base = process.env.DASHBOARD_URL ?? "http://127.0.0.1:4178";
     assert.equal(await qffPage.locator('#missing-info-refresh').count(), 0);
     assert(await qffPage.locator('#missing-info-status').isHidden());
     assert.equal(await missingRows.count(), 1, "Selected profile filters saved questions");
-    await missingRows.first().locator('[col-id="question"]').click();
+    await missingRows.first().locator('[col-id="missingInformation"]').click();
     await qffPage.locator('#event-text').filter({ hasText: 'What would you like to try outdoors?' }).waitFor();
     assert((await qffPage.locator('#event-actor').innerText()).includes('(ET)'));
+    assert((await qffPage.locator('#event-text').innerText()).includes("I don't have a recorded reason for this request."));
     await qffPage.getByRole("button", { name: "Same name, Agent (ET)", exact: true }).click();
     await qffPage.waitForFunction(() => document.querySelectorAll('#missing-info-grid [role="row"][row-id]').length === 2);
+    const explained = missingRows.filter({ hasText: 'Same name (DM)' });
+    await explained.locator('[col-id="missingInformation"]').click();
+    await qffPage.locator('#event-text').filter({ hasText: "I only have their general interests recorded" }).waitFor();
+    assert((await qffPage.locator('#event-text').innerText()).includes('Original question'));
+    const combined = await explained.locator('[col-id="missingInformation"]').innerText();
+    assert(combined.includes("I don't know which outdoor activity") && combined.includes("I only have their general interests recorded"));
+    assert.equal(await qffPage.locator('#missing-info-grid [col-id="reason"]').count(), 0, 'Reason is combined into Missing info');
+    assert(!(await qffPage.locator('#event-text').innerText()).includes('\nReason\n'), 'Details use the same combined statement');
+    await qffPage.waitForTimeout(1200);
+    assert(await explained.locator('[col-id="missingInformation"]').evaluate(el => el.scrollHeight <= el.clientHeight + 2), 'Combined statements wrap without being cut off');
     missingFailure = true;
     await qffPage.locator('#missing-info-status').filter({ hasText: 'Showing previously loaded questions' }).waitFor({ timeout: 15000 });
     assert.equal(await missingRows.count(), 2, "Refresh failure retains visible data with an error");
