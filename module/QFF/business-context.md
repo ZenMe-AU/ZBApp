@@ -10,12 +10,12 @@ This is the combined ecosystem view. Some interactions, including IDT and QFF Ex
 
 ```mermaid
 flowchart LR
-  Person@{ icon: "mdi:account", label: "👤 Identity user" }
-  External@{ icon: "mdi:account", label: "👤 External party" }
-  Analyst@{ icon: "mdi:account", label: "👤 Data analyst" }
-  Modeler@{ icon: "mdi:account", label: "👤 Canonical modeler" }
-  Specialist@{ icon: "mdi:account", label: "👤 Domain specialist" }
-  Operator@{ icon: "mdi:account", label: "👤 Lineage viewer" }
+  Person["👤 Identity user"]
+  External["👤 External party"]
+  Analyst["👤 Data analyst"]
+  Modeler["👤 Canonical modeler"]
+  Specialist["👤 Domain specialist"]
+  Operator["👤 Lineage viewer"]
   LLM["LLM provider"]
   LineageRecords["Lineage records"]
 
