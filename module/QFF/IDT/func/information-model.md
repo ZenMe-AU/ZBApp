@@ -1,5 +1,7 @@
 # IDT Function App - Information Model
 
+> Current fixture Expert integration: see [design architecture](./design-architecture.md). Expert supplies ordinary identity IDs, questions and matching context; no pairwise IDs, security filtering or specialist-access grants are prerequisites. The implemented API is the owner-preview metadata/query path; broader analytical models, access controls and input-submission flows described below are not evidence of implementation. The Buddy/IDT service separation remains unchanged.
+
 This document defines the data structures, aggregates, and technical design that implement the IDT's business capabilities described in [business-context.md](./business-context.md).
 
 ## Aggregates

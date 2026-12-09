@@ -1,5 +1,7 @@
 # QFF Expert Documentation - Completion Summary
 
+> Historical documentation record. The fixture workflow, scope and implementation status below are superseded by the [agreed iterative search architecture](./design-architecture.md). Earlier claims about mandatory pairwise IDs, authorization, non-mergeable datasets and runnable Expert workspaces are not current fixture requirements or implementation guarantees.
+
 ## Task
 Create comprehensive documentation for QFF Expert module, including:
 - README for func and UI workspaces

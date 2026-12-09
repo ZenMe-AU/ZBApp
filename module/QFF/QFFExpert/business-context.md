@@ -1,95 +1,81 @@
-# QFF Expert - Business Context
+# QFF Expert — Business Context
 
 ## Bounded Context
 
-QFF Expert is a **privacy-preserving analytical research platform** that enables domain specialists to define custom agents and analyze IDT digital twins. Its UI provides the specialist interface, and its function service stores agent definitions, executes agents, and collects insights.
+QFF Expert enables specialists to define searches, discover matching fixture identities, gather further information from their digital twins and iteratively build a research dataset. The specialist can start with many matches and narrow the list, or start with a few and expand it through further searches.
 
-Specialists access computed insights from IDT twins rather than raw identity data. Each specialist/identity relationship uses a pairwise ID. A single human can operate multiple specialist roles (e.g., luxury market researcher, insurance researcher) with separate datasets and no cross-role visibility.
+The UI presents findings in AG Grid; the function service coordinates Matcher and IDT. The [agreed architecture](./design-architecture.md) distinguishes this workflow from still-open data/API contracts. Fixture research and named, versioned saved research are implemented. The specialist can reopen earlier findings and continue research.
 
-QFF Expert is the **analytical arm of IDT**—where domain experts turn raw IDT insights into curated research datasets.
-
-This context describes fixture mode, using simulated identities and pairwise IDs.
+This is fixture research: all repository identities are candidates, ordinary identity IDs are used, and security filtering and pairwise IDs are not required.
 
 ## System Diagram
 
 ```mermaid
-graph LR
-    Specialist("👤<br/>Domain specialist")
-    QFFExpertUI["QFF Expert UI"]
-    QFFExpertFunc["QFF Expert Func"]
-    Matcher["QFFMatcher service"]
-    IDT["IDT Agent"]
-    IdentityRepo["Identity Repository"]
-    LLM["LLM Provider"]
-    JSONStore["Agent JSON Store<br/>Agent definitions"]
-    QFFRepo["QFF Repository"]
-    LanceDB["LanceDB<br/>Analytical results"]
-    
-    Specialist -->|Define and deploy agents| QFFExpertUI
-    QFFExpertUI -->|Agent definitions and execution requests| QFFExpertFunc
-    QFFExpertFunc -->|Analytical datasets| QFFExpertUI
-    QFFExpertUI -->|Datasets| Specialist
-    QFFExpertFunc -->|Specialist scope| Matcher
-    Matcher -->|Pairwise IDs| QFFExpertFunc
-    Matcher -->|Identity records| IdentityRepo
-    Matcher -->|Matching information| QFFRepo
-    QFFExpertFunc -->|Pairwise ID| IDT
-    IDT -->|Analytical insights| QFFExpertFunc
-    IDT -->|Identity records| IdentityRepo
-    QFFExpertFunc -->|Agent definition| JSONStore
-    JSONStore -->|Agent definition| QFFExpertFunc
-    QFFExpertFunc -->|Analytical instructions and context| LLM
-    LLM -->|Analytical response| QFFExpertFunc
-    QFFExpertFunc -->|Analytical results| QFFRepo
-    QFFRepo -->|Analytical results| QFFExpertFunc
-    QFFRepo -->|Analytical results| LanceDB
-    LanceDB -->|Analytical results| QFFRepo
+flowchart LR
+  Specialist("👤<br/>Domain specialist")
+  UI["QFF Expert UI"]
+  Expert["QFF Expert Func"]
+  Matcher["QFFMatcher service"]
+  IDT["IDT"]
+  Identity["Identity Repository"]
+  QFF["QFF Repository"]
+  JSON["Expert definition JSON store"]
+  LLM["LLM provider"]
+  Specialist -->|"Search criteria and refinement"| UI
+  UI -->|"Definition and execution request"| Expert
+  Expert -->|"Matching request"| Matcher
+  Identity -->|"Fixture identity and preference"| Matcher
+  QFF -->|"Derived matching information"| Matcher
+  Matcher -->|"Matching identity ID and short summary"| Expert
+  Expert -->|"Identity question and matching context"| IDT
+  Identity -->|"Identity and external observation"| IDT
+  IDT -->|"Finding and information gap"| Expert
+  Expert -->|"Findings dataset"| UI
+  UI -->|"Research dataset"| Specialist
+  Expert -->|"Agent definition"| JSON
+  JSON -->|"Agent definition"| Expert
+  Expert -->|"Analytical result"| QFF
+  QFF -->|"Analytical result"| Expert
+  Expert -->|"Analytical instruction"| LLM
+  LLM -->|"Analytical response"| Expert
 ```
 
 ## User Interactions
 
-| User Type | System Component | Business Outcome |
-|-----------|-----------------|-----------------|
-| Domain specialist | QFF Expert UI | **Define analytical agents.** Create, test, and version custom agent definitions with domain-specific queries and prompts. |
-| Domain specialist | QFF Expert UI | **Execute agents and collect data.** Deploy agents across fixture IDT identities and monitor execution progress. |
-| Domain specialist | QFF Expert UI | **Analyze and export data.** Browse, filter, and aggregate insights, and download datasets for external analysis. |
-| Domain specialist | QFF Expert Public API | **Define analytical agents.** Create, version, and deploy agents that extract domain-specific insights. |
-| Domain specialist | QFF Expert Public API | **Collect analytical data.** Execute custom analytical agents against fixture IDT twins and retrieve insights. |
-| Specialist (multiple roles) | QFF Expert UI and Func | **Maintain role separation.** Operate independent specialist personas with separate datasets and no cross-role data access. |
+| User type | System component | Business outcome |
+| --- | --- | --- |
+| Domain specialist | QFF Expert UI | **Define a search.** Specify criteria for compatible identities and desired information. |
+| Domain specialist | QFF Expert UI | **Review findings.** Inspect the dataset assembled from matching explanations and twin responses. |
+| Domain specialist | QFF Expert UI | **Narrow or enrich research.** Introduce criteria that require further information from current candidates' twins. |
+| Domain specialist | QFF Expert UI | **Expand research.** Introduce criteria that lead to further matching requests and additional candidates. |
 
 ## System/Domain Interactions
 
-| Source System | Target System | Information Asset |
-|---------------|---------------|------------------|
-| Domain specialist | QFF Expert UI | Agent definition (analytical queries and prompts) |
-| QFF Expert UI | QFF Expert Func | Agent definition |
-| QFF Expert UI | QFF Expert Func | Agent execution request |
-| QFF Expert Func | QFFMatcher service | Specialist scope |
-| QFFMatcher service | QFF Expert Func | Pairwise identity |
-| QFFMatcher service | Identity Repository | Identity record |
-| QFFMatcher service | QFF Repository | Matching information |
-| QFF Expert Func | IDT Agent | Pairwise identity |
-| IDT Agent | QFF Expert Func | Analytical insight (patterns, metrics, findings) |
-| IDT Agent | Identity Repository | Identity record |
-| QFF Expert Func | QFF Expert UI | Dataset (aggregated anonymized results) |
-| QFF Expert UI | Domain specialist | Downloaded dataset (for external analysis tools) |
-| QFF Expert Func | Agent JSON Store | Agent definition |
-| Agent JSON Store | QFF Expert Func | Agent definition |
-| QFF Expert Func | LLM Provider | Analytical instructions and context |
-| LLM Provider | QFF Expert Func | Analytical response |
+| Source system | Target system | Information asset |
+| --- | --- | --- |
+| Domain specialist | QFF Expert UI | Search criterion and refinement |
+| QFF Expert UI | QFF Expert Func | Search definition |
+| QFF Expert UI | QFF Expert Func | Execution request |
+| QFF Expert Func | Matcher service | Matching request |
+| Identity Repository | Matcher service | Fixture identity and preference |
+| QFF Repository | Matcher service | Derived matching information |
+| Matcher service | QFF Expert Func | Matching identity ID and short summary |
+| QFF Expert Func | IDT | Identity question and matching context |
+| Identity Repository | IDT | Identity and external observation |
+| IDT | QFF Expert Func | Finding and information gap |
+| QFF Expert Func | QFF Expert UI | Findings dataset |
+| QFF Expert UI | Domain specialist | Research dataset |
+| QFF Expert Func | Expert definition JSON store | Agent definition |
+| Expert definition JSON store | QFF Expert Func | Agent definition |
 | QFF Expert Func | QFF Repository | Analytical result |
 | QFF Repository | QFF Expert Func | Analytical result |
-| QFF Repository | LanceDB | Analytical result |
-| LanceDB | QFF Repository | Analytical result |
+| QFF Expert Func | LLM provider | Analytical instruction |
+| LLM provider | QFF Expert Func | Analytical response |
 
 ## Related Contexts
 
-| Context | Relationship |
-|---------|--------------|
-| QFFMatcher service | Provides the specialist's pairwise IDs to QFF Expert Func and accesses Identity Repository and QFF Repository |
-| IDT Agent | Uses pairwise IDs to provide analytical insights; accesses identity data through Identity Repository |
-| Identity Repository | Holds identity records; accessed by IDT, not directly by QFF Expert |
-| Agent JSON Store | Holds specialist-defined agent definitions |
-| LLM Provider | Supports execution of analytical agents using their instructions and context |
-| QFF Repository | Planned access point for analytical results in LanceDB; may provide canonical concepts for structured analytical queries |
-| LanceDB | Stores analytical results; accessed at runtime through QFF Repository |
+- [Matcher](../QFFMatcher/design-architecture.md) discovers candidates across all fixture identities; it is not a security-filtering step.
+- [IDT](../IDT/func/design-architecture.md) represents each identity and supplies supported findings or gaps.
+- [Identity Repository](../IdentityRepository/design-architecture.md) supplies authoritative sources to Matcher and IDT; Expert does not access it directly.
+- [QFF Repository](../QFFRepository/design-architecture.md) supplies derived matching information and is the analytical-result storage boundary.
+- [Expert UI](./ui/design-architecture.md) and [Expert Func](./func/design-architecture.md) define workspace responsibilities and remaining implementation decisions.

@@ -1,5 +1,7 @@
 # IDT Architecture Decision: Final Split for Security Isolation
 
+> Current fixture Expert integration: see [design architecture](./func/design-architecture.md). Expert supplies ordinary identity IDs, questions and matching context; no pairwise IDs, security filtering or specialist-access grants are prerequisites. The implemented API is the owner-preview metadata/query path; broader analytical models, access controls and input-submission flows described below are not evidence of implementation. The Buddy/IDT service separation remains unchanged.
+
 ## Summary
 
 After exploring a consolidated architecture (Buddy + Analytical agents in IDT with QFFIdentity as sole UI), we've decided to **split back out** for better security isolation:

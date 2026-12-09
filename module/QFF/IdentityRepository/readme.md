@@ -4,6 +4,10 @@
 
 The Identity Repository is the API for identity-owned source records. The local adapter supports existing fixtures, the [QFFIdentity Profile Editor](../QFFIdentity/readme.md#implemented-profile-editor), and [AI Buddy chat/diary with private file memory and explicit recommendation approval](../QFFIdentity/ai-buddy-design.md), using the same identity folders and persistence implementation. Production sign-in, authorization and full QFF inference provenance remain planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).
 
+## Expert research integration
+
+See the [workspace design architecture](./design-architecture.md) for the agreed all-fixture search workflow, repository responsibilities and remaining contracts. This documentation does not implement the integration.
+
 ## Business Context
 
 See [business-context.md](./business-context.md) for the users, systems and domain boundaries.
@@ -138,3 +142,7 @@ A private, persisted `rewrite_attempt` lease prevents concurrent duplicate model
 `POST /api/v1/profiles/{externalId}/missing-info/prepare` prepares **one** outstanding original per call. Use this for retry or a bounded backfill of older source-only records; repeat while the question-list response reports pending work. Stop and investigate failed responses rather than retrying continuously. `GET .../missing-info/questions` remains AI-free and includes `preparation: { pending, failed, processing }` alongside the page. No raw source text is exposed in grid rows.
 
 Optional fields extend the existing private `<id>-missing-info.json`; no database migration is required. Back up existing files before a bulk backfill. Preparation does not change identity, preferences, contacts or source resolution status. Reconciliation after approval still uses the separate existing review workflow; its 100-source/60,000-character guard remains. JSON file scanning and the 5 MiB write limit remain local-fixture constraints, not a claim of production-scale storage.
+
+## Minute-batched embedding notifications
+
+The optional `QFF_INDEX_SYNC_ENABLED=1` timer reconciles profile fields and active preference revisions every minute. It persists pending notifications and delivers one coalesced batch to QFF Repository, independently of profile saves. Direct JSON edits and deletions are included; Buddy and contact content is excluded. `POST /api/v1/index/refresh` forces a reconciliation. See [Semantic Derivation](../SemanticDerivation/README.md) for setup, recovery and consistency limits.

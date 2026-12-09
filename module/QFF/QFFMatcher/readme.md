@@ -2,7 +2,7 @@
 
 ## Overview
 
-QFFMatcher is the customer app for requesting matches and viewing the permitted results. The app is currently a starter; the requirements below are planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).
+QFFMatcher is the customer app for requesting matches and viewing the permitted results. The service also has an [agreed Expert research use case](./design-architecture.md): compare specialist criteria with all fixture identities and return matching IDs and a short summary. The customer app remains a starter; the first AI-backed research service is implemented in [func](./func/README.md). For canonical/vector matching, the requirements below are planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).
 
 ## Business context
 
@@ -27,7 +27,9 @@ flowchart LR
 
 - Let customers submit a match request for their profile and applicable pair scope, with optional current intent. Do not require a persona. Allow profile selection only in the test environment.
 - Explain the result without exposing another person's preferences, affinities, or evidence that could identify them.
-- Provide QFF Expert with a specialist-scoped list of pairwise IDs and authorization for accessing IDT twins. QFF Expert uses these to query IDT, which accesses Identity Repository.
+- For Expert research, receive a packaged matching request and compare it with all repository fixture identities. Return matching ordinary identity IDs and a short summary. No security filtering or pairwise-ID mapping is required in fixture mode. Expert uses the result to query IDT and can issue further matching requests to expand its candidate list.
+
+The customer-facing privacy requirements above are distinct from the fixture Expert workflow. The initial fixture service uses one batched AI assessment of cited saved evidence, with embedding-based source ranking and direct citation validation. Its API and tests are in [func](./func/README.md); Expert orchestration and saved research are implemented. See the [workspace design](./design-architecture.md) and [business context](./business-context.md).
 
 ## Application Architecture
 

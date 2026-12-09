@@ -1,5 +1,7 @@
 # Identity Digital Twin - Function App
 
+> Current fixture Expert integration: see [design architecture](./design-architecture.md). Expert supplies ordinary identity IDs, questions and matching context; no pairwise IDs, security filtering or specialist-access grants are prerequisites. The implemented API is the owner-preview metadata/query path; broader analytical models, access controls and input-submission flows described below are not evidence of implementation. The Buddy/IDT service separation remains unchanged.
+
 ## Overview
 
 The IDT Function App is a **bidirectional digital interface and analytical engine** for identity data. It hosts a single **Analytical Agent** that generates pattern-driven insights while accepting external input from other people.

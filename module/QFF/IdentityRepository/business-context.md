@@ -1,5 +1,7 @@
 # Identity Repository Business Context
 
+The [Expert fixture research design](./design-architecture.md) adds Matcher as a read-only consumer of all fixture identities. Expert calls Matcher and IDT, not this repository directly. Pairwise IDs and security filtering are not required in this workflow. Access-control and external-input submission descriptions below are broader planned capabilities, not implemented fixture prerequisites.
+
 ```mermaid
 flowchart LR
   User("👤<br/>Identity user")
@@ -10,6 +12,7 @@ flowchart LR
   QFFViz["QFFViz<br/>Analytics UI"]
   IDT["IDT Public API<br/>Identity's Digital Face"]
   Dashboard["Dashboard<br/>Agent orchestrator"]
+  Matcher["Matcher service"]
   MissingInfo["Missing Info<br/>Knowledge gaps"]
 
   subgraph Repo["Identity Repository<br/>Bounded Context"]
@@ -22,7 +25,6 @@ flowchart LR
     end
     BuddyBackend["AI Buddy backend<br/>Prepares context and generates replies"]
     Missing["Identity-owned Missing Info record<br/>Original request and linked Buddy question"]
-    PairwiseID["Pairwise identity mappings<br/>Specialist-specific IDs"]
   end
 
   LLM["LLM Provider<br/>OpenAI-compatible"]
@@ -42,7 +44,7 @@ flowchart LR
   MissingInfo -->|"Answers"| API
   IDT -->|"Read: Identity + Input Data<br/>Write: Input Records"| API
   IDT -->|"Read: Access Records"| API
-  IDT -->|"Get: Pairwise IDs"| API
+  API -->|"Fixture identity and preference"| Matcher
   QFFViz -->|"Identity<br/>(read-only)"| API
   Dashboard -->|"Identity"| API
   Dashboard -->|"Knowledge gaps"| API
@@ -72,6 +74,7 @@ flowchart LR
 | QFFIdentity | Identity Repository | Approval decision (accepted or rejected proposal for preference, profile field, contact) |
 | QFFIdentity | Identity Repository | Analyst Access Record (who can access this identity's public face and what fields) |
 | QFFViz | Identity Repository | Identity (read-only; for analytics) |
+| Identity Repository | Matcher service | Fixture identity and preference |
 | Missing Info | Identity Repository | Missing Info question (unanswered gap from agent execution) |
 | Missing Info | Identity Repository | Missing Info answer (user-provided response to a knowledge gap) |
 | IDT Public API | Identity Repository | Identity (read-only) |

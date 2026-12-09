@@ -4,6 +4,10 @@
 
 The QFF Repository owns the active concept catalogue and QFF-derived data. Phase 1 implements a local LanceDB bootstrap and catalogue read API. Derived-data writes and client integrations are planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).
 
+## Expert research integration
+
+See the [workspace design architecture](./design-architecture.md) for the agreed all-fixture search workflow, repository responsibilities and remaining contracts. This documentation does not implement the integration.
+
 ## Business context
 
 See [business-context.md](./business-context.md) for users, outcomes, and information flows.
@@ -12,6 +16,7 @@ See [business-context.md](./business-context.md) for users, outcomes, and inform
 
 - **Implemented:** `GET /api/v1/catalogue` returns the active version, up to 100 concepts, and a `truncated` flag. The initial catalogue has no reviewed concepts, and `derived_data_stale` remains true because refresh is not implemented in Phase 1.
 - **Implemented:** Keep an idempotent `identity_preference_refs` index of source identity IDs, preference IDs, and source revisions for downstream derivation. It does not duplicate identity profiles.
+- **Implemented:** Save and read immutable Expert research snapshots through the fixture API, preserving completed steps, evidence and source revisions. See [saved research](../QFFExpert/saved-research.md).
 - **Planned:** Serve and persist canonical concepts, mappings, vectors, derivation runs, and minimal match transactions through the API. Keep identity source data in the [Identity Repository](../IdentityRepository/readme.md).
 
 ## Application Architecture
@@ -20,7 +25,7 @@ The TypeScript/Node.js Azure Functions app is the only runtime component that op
 
 ## Technical Guidance
 
-- With Azure Functions Core Tools installed, set `FUNCTIONS_WORKER_RUNTIME=node` and `QFF_FIXTURE_MODE=1` in your shell. From this folder, run `pnpm start` (port 7182, loopback only) or `pnpm test` for the repository tests.
+- With Azure Functions Core Tools installed, copy `local.settings.json.example` to ignored `local.settings.json` (or set `FUNCTIONS_WORKER_RUNTIME=node` and `QFF_FIXTURE_MODE=1` in your shell). From this folder, run `pnpm start` (port 7182, loopback only) or `pnpm test` for the repository tests.
 - Use synthetic data only. The local dataset is disposable; a fresh dataset starts with an empty set of derived records. Production hosting and authorization are not implemented.
 
 ## Design decisions
@@ -31,6 +36,10 @@ The TypeScript/Node.js Azure Functions app is the only runtime component that op
 - **Derived mapping records:** Link each mapping to identity/preference and concept IDs. Preserve relationship type, provenance/evidence, score method and values, model/catalogue versions, and lifecycle status (`inferred`, `review`, `rejected`, `overridden`, or `superseded`) separately from source facts, analyst decisions, and customer confirmation.
 - **Vector metadata:** Keep embeddings and their model/version/dimension metadata with QFF-derived records, never in identity source files.
 - **Single-writer baseline:** Phase 1 serializes local bootstrap in one worker. Later write APIs start with one active writer; Pub/Sub and batching are deferred.
-- **Dataset-level staleness:** Source edits or deletions invalidate derived data. Track staleness for the dataset, not each record; a user-triggered full backend refresh checks current inputs against the embedding cache and repairs stale data. Phase 1 does not perform that refresh.
-- **Development data only:** The local LanceDB dataset is disposable and rebuildable from tracked source/seed inputs. Test data has no backup or retention requirement, and development logs may be rewritten; production hosting, authorization, backup, retention, and log forwarding need separate deployment decisions.
+- **Dataset-level staleness:** Source edits or deletions invalidate derived data. Track staleness for the dataset, not each record; Canonical mapping refresh remains planned. The [embedding refresh service](../SemanticDerivation/README.md) now consumes minute-batched identity notifications, reuses unchanged vectors and replaces affected identity generations. Its separate status API reports embedding freshness; it does not mark canonical mappings fresh.
+- **Development data only:** Canonical foundations can be rebuilt from tracked schema/seed inputs. Saved Expert findings cannot be reconstructed from those seeds: deleting the dataset loses saved results. Local fixture storage is still disposable and has no backup guarantee. Test data has no backup or retention requirement, and development logs may be rewritten; production hosting, authorization, backup, retention, and log forwarding need separate deployment decisions.
 - **API consistency:** Use versioned JSON contracts, stable error responses, and optimistic revisions for edits. Long-running operations use stable run IDs and idempotent retries.
+
+## Embedding index updates
+
+[Semantic Derivation](../SemanticDerivation/README.md) documents the implemented change-batch API, persistent jobs, model-specific vector tables, generation publication, retries and local setup. QFF Repository owns the queue and LanceDB writes; generation runs in the separate worker.

@@ -1,61 +1,67 @@
-# IDT Function App - Business Context
+# IDT Function App — Business Context
 
 ## Bounded Context
 
-The Identity Digital Twin (IDT) Function App represents the identity as a **queryable, responsive agent to the world**. It accepts interactions from authorized external parties (individuals, services, analysts) and surfaces insights. All external observations are recorded separately from identity data, preserving the owner's authority over their identity.
+IDT represents one identity using current identity information and separately attributed external observations. It provides supported findings and explains information gaps. Buddy remains the personal assistant in Identity Repository; Expert coordinates research across identities.
 
-The IDT is the **identity's public face**—queryable, analytical, and transparent about its sources.
-
-IDT represents an individual identity and does not depend on shared concepts or QFF Repository.
+The fixture owner-preview API exists. The [Expert integration design](./design-architecture.md) is planned: Expert uses ordinary identity IDs from Matcher and supplies questions and matching context. No security filtering or pairwise IDs are required for fixture research. Broader external-input submission and production access controls remain separate future capabilities.
 
 ## System Diagram
 
 ```mermaid
-graph LR
-    Owner("👤<br/>Identity owner")
-    External("👤<br/>External party")
-    QFFExpert["QFF Expert"]
-    QFFIdentity["QFFIdentity"]
-    IDT["IDT<br/>Agent"]
-    IdentityRepo["Identity Repository"]
-    LLM["LLM Provider"]
-    
-    Owner -->|Approve access and visibility| QFFIdentity
-    QFFIdentity -->|Access control| IdentityRepo
-    External -->|Query twin and provide input| IDT
-    QFFExpert -->|Pairwise ID and authorization| IDT
-    IDT -->|Analytical insights| QFFExpert
-    IDT -->|Read identity and twin state<br/>Write input data| IdentityRepo
-    IDT -->|Generate insights and patterns| LLM
-    LLM -->|Analytical reasoning| IDT
+flowchart LR
+  Owner("👤<br/>Identity owner")
+  Specialist("👤<br/>Domain specialist")
+  External("👤<br/>External party")
+  IdentityUI["QFFIdentity"]
+  ExpertUI["QFF Expert UI"]
+  Expert["QFF Expert"]
+  IDT["IDT"]
+  Repo["Identity Repository"]
+  LLM["LLM provider"]
+  Owner -->|"Own twin question"| IdentityUI
+  IdentityUI -->|"Own twin question"| IDT
+  IDT -->|"Twin view and response"| IdentityUI
+  IdentityUI -->|"Twin view and response"| Owner
+  Specialist -->|"Research criteria and refinement"| ExpertUI
+  ExpertUI -->|"Definition and execution request"| Expert
+  Expert -->|"Identity question and matching context"| IDT
+  IDT -->|"Finding and information gap"| Expert
+  Expert -->|"Findings dataset"| ExpertUI
+  ExpertUI -->|"Research dataset"| Specialist
+  Repo -->|"Identity and external observation"| IDT
+  External -.->|"External observation — planned submission"| IDT
+  IDT -.->|"External observation — planned submission"| Repo
+  IDT -->|"Analytical context"| LLM
+  LLM -->|"Analytical response"| IDT
 ```
 
 ## User Interactions
 
-| User Type | System Component | Business Outcome |
-|-----------|-----------------|-----------------|
-| External party (approved analyst, service, individual) | IDT Public API | **Interact with the twin.** Query state, receive analytical insights, and provide observations or information. |
-| Identity owner | Identity Repository (via QFFIdentity) | **Control the twin's public face.** Manage what others can see and what input types they can provide. |
+| User type | System component | Business outcome |
+| --- | --- | --- |
+| Identity owner | QFFIdentity | **Explore their twin.** Ask how their representative would respond using known information. |
+| Domain specialist | QFF Expert UI | **Investigate candidates.** Obtain further information from matched twins to refine a research dataset. |
+| External party | IDT | **Contribute an observation.** Broader planned input workflow; observations remain separate from owner-authored identity facts. |
 
 ## System/Domain Interactions
 
-| Source System | Target System | Information Asset |
-|---------------|---------------|------------------|
-| IDT Agent | Identity Repository | Twin state (identity-derived insights) |
-| IDT Agent | Identity Repository | Input data (external observations) |
-| Identity Repository | IDT Agent | Access control (who can see what) |
-| External party | IDT Agent | Observation (external input) |
-| QFF Expert | IDT Agent | Pairwise identity and authorization |
-| IDT Agent | QFF Expert | Analytical insight |
-| IDT Agent | LLM provider | Twin state and input data (for analysis) |
-| LLM provider | IDT Agent | Analytical insight (patterns, findings) |
+| Source system | Target system | Information asset |
+| --- | --- | --- |
+| QFFIdentity | IDT | Own twin question |
+| IDT | QFFIdentity | Twin view and response |
+| QFF Expert | IDT | Identity question and matching context |
+| IDT | QFF Expert | Finding and information gap |
+| Identity Repository | IDT | Identity |
+| Identity Repository | IDT | External observation |
+| External party | IDT | External observation (planned submission) |
+| IDT | Identity Repository | External observation (planned submission) |
+| IDT | LLM provider | Analytical context |
+| LLM provider | IDT | Analytical response |
 
 ## Related Contexts
 
-| Context | Relationship |
-|---------|--------------|
-| Identity Repository | Authoritative source of identity data and owner interactions; IDT reads identity and input via API, never modifies identity directly |
-| QFFIdentity | Owner's control center for editing identity and managing who can access the twin |
-| External systems (services, analysts, peers) | Consumers of the twin; provide input, query state, receive insights |
-| QFF Expert | Consumer of analytical insights; obtains pairwise IDs and authorization from QFFMatcher service and uses them to query IDT |
-| LLM provider | Provides analytical reasoning and pattern generation for twin insights; IDT sends twin state for agentic analysis |
+- [Expert](../../QFFExpert/design-architecture.md) uses Matcher to discover candidates, questions their twins and updates an AG Grid dataset. IDT does not own that candidate list.
+- [Identity Repository](../../IdentityRepository/design-architecture.md) owns source data and Buddy. Expert research does not modify those records.
+- [QFFIdentity](../../QFFIdentity/business-context.md) provides the owner's twin preview.
+- IDT has no QFF Repository or LanceDB dependency. Matching summaries guide questions but do not automatically become identity facts.

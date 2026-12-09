@@ -1,5 +1,7 @@
 # Identity Digital Twin (IDT) - Integration with QFF Architecture
 
+> Current fixture Expert integration: see [design architecture](./func/design-architecture.md). Expert supplies ordinary identity IDs, questions and matching context; no pairwise IDs, security filtering or specialist-access grants are prerequisites. The implemented API is the owner-preview metadata/query path; broader analytical models, access controls and input-submission flows described below are not evidence of implementation. The Buddy/IDT service separation remains unchanged.
+
 ## Overview
 
 The Identity Digital Twin (IDT) is a **bidirectional digital interface and analytical engine** that synthesizes identity state for external access via a Public API. The IDT hosts a single **Analytical Agent** that generates pattern-driven insights from identity and external input data.

@@ -4,7 +4,7 @@
 
 QFF Repository owns the active concept catalogue and QFF-derived information. It gives analysts a shared view of concepts and derived results without changing customers' identity information, which remains in Identity Repository.
 
-The local developer can currently inspect the catalogue. The analyst, modelling, matching, and derivation interactions below are planned; see the [README](./readme.md) for implementation status.
+The local developer can inspect the catalogue and the specialist can save and reopen Expert research results. Analyst, modelling, matching and derivation interactions below remain planned; see the [README](./readme.md) for implementation status.
 
 ## System Diagram
 
@@ -18,6 +18,9 @@ flowchart LR
   ModelerUI["QFFModeler"]
   MatcherUI["QFFMatcher"]
   Matcher["Matcher service"]
+  Expert["QFF Expert"]
+  ExpertUI["QFF Expert UI"]
+  Specialist("👤<br/>Domain specialist")
   Derivation["Semantic derivation service"]
   QFF["QFF Repository"]
 
@@ -35,6 +38,12 @@ flowchart LR
   Derivation -->|Derived mappings and run records| QFF
   QFF -->|Derived matching information| Matcher
   Matcher -->|Match transaction| QFF
+  Specialist -->|Research criteria| ExpertUI
+  ExpertUI -->|Definition and execution request| Expert
+  Expert -->|Findings dataset| ExpertUI
+  ExpertUI -->|Research dataset| Specialist
+  Expert -->|Analytical result| QFF
+  QFF -->|Analytical result| Expert
 ```
 
 ## User Interactions
@@ -45,6 +54,7 @@ flowchart LR
 | Analyst | QFFViz | **Analyze derived information.** Explore QFF results and record approved overrides without changing customers' source preferences. |
 | Canonical modeler | QFFModeler | **Curate the catalogue.** Review concepts and mappings for a consistent shared model. |
 | Match requester | QFFMatcher | **Discover compatible connections.** Receive a permitted matching result without exposing another person's private information. |
+| Domain specialist | QFF Expert UI | **Refine research.** Review a findings dataset that can narrow or expand as search criteria change. |
 
 ## System/Domain Interactions
 
@@ -64,6 +74,8 @@ flowchart LR
 | Semantic derivation service | QFF Repository | Derivation run |
 | QFF Repository | Matcher service | Derived matching information |
 | Matcher service | QFF Repository | Match transaction |
+| QFF Expert | QFF Repository | Analytical result |
+| QFF Repository | QFF Expert | Analytical result |
 
 ## Related Contexts
 
@@ -74,3 +86,5 @@ flowchart LR
 | QFFModeler | Planned interface for curating concepts and reviewing mappings. |
 | Semantic derivation service | Planned producer of derived information using source preferences and the catalogue. |
 | Matcher service | Planned consumer of derived matching information and producer of match transactions. |
+
+The [Expert research integration design](./design-architecture.md) keeps analytical result storage behind this API. Versioned Expert snapshot storage and retrieval are implemented; see [the storage contract](../QFFExpert/saved-research.md).

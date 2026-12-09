@@ -4,7 +4,7 @@
 
 Quest Friend Finder (QFF) helps people describe themselves and their preferences, discover compatible connections, and decide how to interact. It also supports analytical research and stewardship of the information used for matching, while keeping identity-owned information separate from derived information.
 
-This is the combined ecosystem view. Some interactions, including IDT and QFF Expert, are planned; fixture-mode identities are simulated. See the [system architecture](./ARCHITECTURE_DIAGRAM.md) and component documentation for implementation status.
+This is the combined ecosystem view. The fixture IDT preview and Expert research/Matcher integration with saved research are implemented; broader external-input flows remain planned. Fixture-mode identities are simulated. The [agreed Expert workflow](./QFFExpert/design-architecture.md) searches all fixture identities without security filtering or pairwise IDs. See the [system architecture](./ARCHITECTURE_DIAGRAM.md) and component documentation for implementation status.
 
 ## System Diagram
 
@@ -57,12 +57,13 @@ flowchart LR
   IDT -->|External observation| IdentityRepo
   IdentityRepo -->|Identity and preferences| Matcher
   QFFRepo -->|Derived matching information| Matcher
-  ExpertUI -->|Agent definition and execution request| Expert
+  ExpertUI -->|Search definition, execution request and revised criteria| Expert
   Expert -->|Dataset| ExpertUI
   ExpertUI -->|Dataset| External
-  Matcher -->|Pairwise identities| Expert
-  Expert -->|Twin query| IDT
-  IDT -->|Analytical insight| Expert
+  Expert -->|Matching request| Matcher
+  Matcher -->|Matching identity IDs and short summary| Expert
+  Expert -->|Identity question and matching context| IDT
+  IDT -->|Finding and information gap| Expert
   ExpertUI -->|Dataset| Specialist
   Expert -->|Analytical result| QFFRepo
   IdentityRepo -->|Identity information| Viz
@@ -93,10 +94,10 @@ flowchart LR
 | Identity user | QFFIdentity | **View my digital twin.** Request a view of their selected fixture identity and explore insights based on identity information and external observations. QFFIdentity obtains the twin view from IDT. |
 | Identity user | QFFMatcher | **Discover connections.** Receive matching suggestions and explanations without exposing another person's private information. |
 | External party | IDT Public API | **Interact directly with an identity.** Query its twin and contribute observations without directly changing identity information. |
-| External party | QFF Expert UI | **Conduct analytics.** Define agents, collect twin insights, and explore or export datasets. |
+| External party | QFF Expert UI | **Conduct analytics.** Define searches, inspect findings in an AG Grid dataset, and refine criteria to narrow or expand the candidate list. |
 | Data analyst | QFFViz | **Analyze information.** Explore identity and derived information and review corrections or overrides. |
 | Canonical modeler | QFFModeler | **Curate shared concepts.** Review the catalogue and mappings used for matching and analysis. |
-| Domain specialist | QFF Expert UI | **Collect research insights.** Define agents, analyze twins, and export datasets across specialist roles. |
+| Domain specialist | QFF Expert UI | **Collect research insights.** Discover matching fixture identities, ask their twins for further information and iteratively refine the research dataset. |
 | Lineage viewer | QFFLineage | **Understand lineage.** Explore declared datasets and observed runs. |
 
 ## System/Domain Interactions
@@ -125,9 +126,11 @@ flowchart LR
 | QFF Expert UI | QFF Expert | Agent execution request |
 | QFF Expert | QFF Expert UI | Dataset |
 | QFF Expert UI | External party | Dataset |
-| QFFMatcher | QFF Expert | Pairwise identity |
-| QFF Expert | IDT | Twin query |
-| IDT | QFF Expert | Analytical insight |
+| QFF Expert UI | QFF Expert | Revised search criterion |
+| QFF Expert | QFFMatcher | Matching request |
+| QFFMatcher | QFF Expert | Matching identity ID and short summary |
+| QFF Expert | IDT | Identity question and matching context |
+| IDT | QFF Expert | Finding and information gap |
 | QFF Expert | QFF Repository | Analytical result |
 | Identity Repository | QFFViz | Identity |
 | QFFViz | Identity Repository | Identity correction |
