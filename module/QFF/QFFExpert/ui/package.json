@@ -1,0 +1,21 @@
+{
+  "name": "qff-expert-ui",
+  "version": "1.0.0",
+  "description": "Fixture identity research",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test src/*.test.ts",
+    "test:browser": "node browser-check.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6"
+  },
+  "dependencies": {
+    "ag-grid-community": "^36.3.0"
+  }
+}
