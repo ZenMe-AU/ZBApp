@@ -66,7 +66,9 @@ export async function checkMissingInfo(page, backend, provider, root) {
     assert.doesNotMatch(JSON.stringify(input.missing_info), /RAW QUEST|INTERNAL GROUP/);
     return { reply: "Which animals do you enjoy spending time with?", suggestions: [], missing_info_question_ids: [q1] };
   });
-  await page.getByRole("button", { name: "Discuss with Buddy", exact: true }).click();
+  await nav("recommendations").click();
+  const recommendation = page.locator(".question-recommendation").filter({ hasText: "Which animals" });
+  await recommendation.getByRole("button", { name: "Discuss with Buddy", exact: true }).click();
   await page.locator(".buddy-reply").getByText("Which animals do you enjoy spending time with?", { exact: true }).waitFor();
   const memory = await api(`${path}/buddy/memory`);
   assert.equal(memory.memory.conversations.length, 1); assert.equal(memory.memory.conversations[0].purpose, "missing_info");

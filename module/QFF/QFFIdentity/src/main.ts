@@ -149,8 +149,8 @@ function updateRecommendationCount(id: string, count: number) {
 async function refreshRecommendationCount(id: string) {
   const request = ++recommendationCountRequest;
   try {
-    const data = await api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`);
-    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length);
+    const [data, questions] = await Promise.all([api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`), api<{ total: number }>(`/profiles/${encodeURIComponent(id)}/missing-info/questions?status=open&limit=1`)]);
+    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length + questions.total);
   } catch { /* A failed badge refresh must not interrupt profile editing or imply zero recommendations. */ }
 }
 function account() {
@@ -222,7 +222,10 @@ function render() {
       if (state.id !== id) return;
       state.snapshot = snapshot;
       if (!state.dirty && state.view !== "contacts") render();
-    }, state.view, count => updateRecommendationCount(id, count));
+    }, state.view, () => { void refreshRecommendationCount(id); }, {
+      discuss: question => { startMissingInfoConversation(id, question); state.view = "buddy"; render(); },
+      openMissing: () => { state.view = "missing"; render(); },
+    });
   }
   else renderPreferences();
 }

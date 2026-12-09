@@ -2,6 +2,7 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { renderQuestionRecommendations } from "./question-recommendations.ts";
 import { buddyFeedbackLabels, isRecommendationFeedback, type BuddyFeedback } from "../../IdentityRepository/src/contracts.ts";
 import { api, ApiError } from "./api.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
@@ -31,7 +32,7 @@ export function startMissingInfoConversation(id: string, questionId?: string) {
   missingStarts.set(id, { questionId });
 }
 
-export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>, page: "buddy" | "archive" | "recommendations" = "buddy", onRecommendationCount?: (count: number) => void) {
+export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>, page: "buddy" | "archive" | "recommendations" = "buddy", onRecommendationCount?: (count: number) => void, missingActions?: { discuss: (question: string) => void; openMissing: () => void }) {
   let session = sessions.get(id);
   if (!session) {
     session = { follow: true, scrollTop: 0, reviews: [], view: "chat", draft: "", archiveSearch: "", archiveCategory: "all", date: today(), focus: "today", busy: false, loading: false, error: "", notice: "" };
@@ -40,7 +41,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
   const chat = session;
   container.dataset.buddyProfile = id;
   const path = `/profiles/${encodeURIComponent(id)}/buddy`;
-  const visible = () => container.dataset.view === page && container.dataset.buddyProfile === id;
+  const visible = () => container.isConnected && container.dataset.view === page && container.dataset.buddyProfile === id;
   const current = () => chat.data?.memory.conversations.find(c => c.conversation_id === chat.selected);
   const conversations = () => [...(chat.data?.memory.conversations ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
@@ -133,11 +134,12 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const conversation = page === "buddy" && (chat.view === "chat" || chat.view === "diary");
     container.innerHTML = `<section class="buddy-workspace" aria-label="${page === "archive" ? "Recommendation archive" : page === "recommendations" ? "Recommendations" : "AI Buddy chat"}">
       ${page === "recommendations" ? '<div class="buddy-review-heading"><button data-buddy="refresh">Refresh</button></div>' : page === "archive" ? '<div class="buddy-review-heading"><p>Archived recommendations are kept here. Restore one to review it again.</p><button data-buddy="refresh">Refresh</button></div>' : `<div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}</button>`).join("")}</div>${conversation ? `<div class="buddy-toolbar-actions"><button type="button" class="buddy-usage-button" data-buddy="usage" aria-label="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" title="AI usage" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V13M12 19V5M19 19V9" /></svg><span>Usage</span></button><button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button></div>` : ""}</div>`}
-      ${page === "archive" ? archiveView() : page === "recommendations" ? reviewView() : chat.view === "history" ? historyView() : conversationView()}
+      ${page === "archive" ? archiveView() : page === "recommendations" ? `<section data-question-recommendations></section>${reviewView()}` : chat.view === "history" ? historyView() : conversationView()}
       ${!conversation && chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}${!conversation && chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}
       ${conversation ? usageView(current()) : ""}
     </section>`;
     const host = container.querySelector<HTMLElement>(".buddy-workspace")!;
+    if (page === "recommendations" && missingActions) renderQuestionRecommendations(host.querySelector<HTMLElement>("[data-question-recommendations]")!, id, missingActions.discuss, missingActions.openMissing);
     const usageDialog = host.querySelector<HTMLDialogElement>(".buddy-usage");
     if (usageDialog) {
       keepDialogFocus(usageDialog);
