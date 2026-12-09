@@ -1,0 +1,23 @@
+{
+  "name": "qff-matcher-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "pnpm --filter qff-semantic-derivation build && tsc",
+    "start": "pnpm run build && func start --address 127.0.0.1 --port 7192",
+    "test": "pnpm run build && node --test src/*.test.ts",
+    "test:integration": "pnpm run build && node integration-check.mjs",
+    "test:live": "node live-check.mjs",
+    "test:fixtures": "node fixture-check.mjs"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.0.0",
+    "qff-semantic-derivation": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

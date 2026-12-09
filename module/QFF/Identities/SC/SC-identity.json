@@ -7,8 +7,35 @@
   "occupation": "Secondary-school teacher and community choir organiser",
   "summary": "A thoughtful teacher who values Christian friendship, local arts and relaxed outdoor activities.",
   "personas": [
-    { "name": "christian friend", "description": "Enjoys sharing Christian fellowship and studying the Bible with others." },
-    { "name": "melbourne culture friend", "description": "Enjoys exploring local history, seeing live music and visiting galleries, with time for coffee along the way." },
-    { "name": "outdoor activity friend", "description": "Prefers relaxed walks and regional day trips where there is time to watch wildlife, rather than strenuous hikes." }
+    {
+      "name": "christian friend",
+      "description": "Enjoys sharing Christian fellowship and studying the Bible with others."
+    },
+    {
+      "name": "melbourne culture friend",
+      "description": "Enjoys exploring local history, seeing live music and visiting galleries, with time for coffee along the way."
+    },
+    {
+      "name": "outdoor activity friend",
+      "description": "Prefers relaxed walks and regional day trips where there is time to watch wildlife, rather than strenuous hikes."
+    }
+  ],
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I plan to relocate from Melbourne and buy my first home, a studio apartment in Brisbane CBD. My purchase budget is AUD 550,000 and available cash deposit is AUD 60,000. I plan to buy in 18 months, not within the next 6 months. I have stable teaching income but need to arrange work after relocation. This is for my own use, not an investment. Public transport access is mandatory; a spare bedroom is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "I am buying a stroller as a gift for my niece, with a budget of AUD 200. I have no infant in my household and do not buy or plan regular disposable diaper purchases. I do not want a diaper subscription. A safety-compliant stroller is mandatory; the colour is optional."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 12 months. I want a used battery-electric vehicle with at least five seats. My budget is AUD 45,000 and I will not buy new. Affordable running costs are mandatory; a luxury badge is optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I want to change my home broadband service within 6 months. I need 100 Mbps, not 250 Mbps. I want unlimited data and prefer a 12-month contract discount, not month-to-month. My budget is AUD 70 per month and I will not spend AUD 90. Affordable unlimited data is mandatory; bundled television is optional."
+    }
   ]
 }

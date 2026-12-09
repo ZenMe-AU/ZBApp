@@ -1,0 +1,24 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "QFF_FIXTURE_MODE": "1",
+    "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181",
+    "MATCHER_AI_MODE": "disabled",
+    "MATCHER_LLM_BASE_URL": "",
+    "MATCHER_LLM_MODEL": "",
+    "MATCHER_LLM_API_KEY": "",
+    "MATCHER_LLM_TIMEOUT_MS": "60000",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "QFF_REPOSITORY_API_URL": "http://127.0.0.1:7182",
+    "EMBEDDING_BASE_URL": "https://qff-embed-dev-er04l.openai.azure.com/openai/v1",
+    "EMBEDDING_MODEL": "text-embedding-3-small",
+    "EMBEDDING_MODEL_VERSION": "deployment-v1",
+    "EMBEDDING_DIMENSIONS": "1536",
+    "EMBEDDING_API_KEY": "",
+    "MATCHER_DEFAULT_THRESHOLD": "80",
+    "MATCHER_REQUIRED_WEIGHT": "1",
+    "MATCHER_OPTIONAL_WEIGHT": "1",
+    "MATCHER_STRONG_MATCH_THRESHOLD": ""
+  }
+}

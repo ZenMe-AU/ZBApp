@@ -6,15 +6,36 @@
   "location": "Melbourne, Victoria, Australia",
   "occupation": "Civil engineer and junior sports-club volunteer",
   "summary": "A reliable sports enthusiast who enjoys local community projects, cycling and weekend hikes.",
-  "personas": [{
+  "personas": [
+    {
       "name": "melbourne sport friend",
       "description": "Enjoys following Australian rules football, playing social cricket and going on casual rides."
-    }, {
+    },
+    {
       "name": "community volunteer",
       "description": "Is drawn to local projects, especially education initiatives run by not-for-profit groups."
-    }, {
+    },
+    {
       "name": "outdoor activity friend",
       "description": "Enjoys moderate hikes and casual cycling, often as part of a regional day trip."
-    }],
-  "details": []
+    }
+  ],
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I want to buy a house on the Sunshine Coast within 3 months. I do not want to buy or invest in Brisbane CBD. My purchase budget is AUD 1,200,000 and available cash deposit is AUD 300,000. I am not a first-home buyer and do not want an apartment. I have stable salaried employment and an existing home to sell. A detached house with a garden is mandatory; a swimming pool is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "My child is toilet-trained. I no longer buy diapers and have no plans for regular diaper purchases or a diaper subscription. I buy school and sporting supplies instead of infant products."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 12 months. I want a used petrol sports coupe with two seats, not a battery-electric vehicle. My budget is AUD 80,000 and I will not buy new. Two seats are sufficient; I do not need five seats. Mechanical inspection is mandatory; a premium sound system is optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I want to change my home broadband service within 6 months. I need at least 250 Mbps and unlimited data. My budget is AUD 100 per month. I prefer a 24-month contract discount rather than month-to-month service. Unlimited data is mandatory; a gaming router is optional."
+    }
+  ]
 }

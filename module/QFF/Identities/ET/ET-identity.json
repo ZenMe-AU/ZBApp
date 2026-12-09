@@ -20,5 +20,22 @@
       "description": "Enjoys photo walks, galleries, live music and finding a good Brisbane coffee."
     }
   ],
-  "details": []
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I work as a graphic designer and study part-time for a postgraduate qualification. I want to buy my first home, an apartment in Brisbane CBD, within 6 months. My purchase budget is AUD 480,000 and my available cash deposit is AUD 40,000, which I consider limited. My freelance income varies; I have no mortgage pre-approval yet. My parents have not committed investment funds. An owner-occupier apartment is mandatory; a separate study area is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "I am expecting my first child and plan to buy disposable diapers regularly for the newborn. I prefer fragrance-free diapers and plant-based materials. My diaper budget is AUD 80 per month. I do not want a monthly subscription; I prefer buying packs as needed. I need a lightweight stroller, budget AUD 250, and will consider second-hand baby furniture."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 12 months. I want a used hybrid, not a battery-electric vehicle, with at least five seats. My budget is AUD 28,000. I will not buy new. A documented service history is mandatory; the colour is optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I want to change my home broadband service within 3 months. I need 100 Mbps and do not need 250 Mbps. I want unlimited data and a month-to-month contract. My budget is AUD 70 per month and I will not spend AUD 90. Low cost is mandatory; a landline is unnecessary."
+    }
+  ]
 }

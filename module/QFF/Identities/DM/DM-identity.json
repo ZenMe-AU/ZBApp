@@ -19,6 +19,23 @@
       "description": "Enjoys walks, moderate hikes and regional day trips with opportunities to photograph wildlife and scenery."
     }
   ],
-  "details": [],
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I want to buy a residential investment apartment in Brisbane CBD for my university-aged child to live in, with rental use afterwards. My purchase budget is AUD 850,000 and available cash deposit is AUD 170,000. I plan to buy in 12 months, not within the next 6 months. I am not a first-home buyer. My business income varies and I will seek lender assessment before committing. A building permitting residential letting is mandatory; proximity to a university is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "My children are older and I do not need or regularly buy diapers. I occasionally buy baby gifts for friends, with a gift budget of AUD 150, but I do not want a diaper subscription."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 9 months. I want a battery-electric vehicle with at least five seats and a budget of AUD 70,000. I will buy used only, not new. A documented battery-health check is mandatory; a luxury badge is optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I want to change my home broadband service within 6 months. I need at least 500 Mbps, unlimited data and a month-to-month contract. My budget is AUD 150 per month. Reliable video calls are mandatory; bundled television is unnecessary."
+    }
+  ],
   "name": "Daniel Mercer"
 }

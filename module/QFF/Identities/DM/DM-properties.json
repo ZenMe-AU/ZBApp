@@ -437,6 +437,22 @@
         "proposal_id": "d7956158-fec1-436a-ad0d-37f8f00aba47",
         "approved_at": "2026-11-23T08:30:30.675Z"
       }
+    },
+    {
+      "keyword": "playing golf",
+      "definition": "I enjoy playing golf, whether casual rounds or more regular games.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.5
+        }
+      ],
+      "preference_id": "734ce4de-329b-437c-94b2-a09839d4df6e",
+      "buddy_approval": {
+        "proposal_id": "ea91a8d8-52f6-401a-95e3-ba5172ae3a44",
+        "approved_at": "2026-12-08T00:39:59.894Z"
+      }
     }
   ]
 }

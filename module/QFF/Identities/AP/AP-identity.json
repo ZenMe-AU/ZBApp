@@ -7,8 +7,35 @@
   "occupation": "Software engineer and volunteer digital-literacy tutor",
   "summary": "A curious engineer who enjoys practical technology, moderate hikes and making digital tools accessible.",
   "personas": [
-    { "name": "technology peer", "description": "Enjoys comparing practical approaches to software architecture, AI and automation." },
-    { "name": "outdoor activity friend", "description": "Enjoys moderate hikes and walks with room to photograph wildlife." },
-    { "name": "community volunteer", "description": "Is drawn to local education projects that make digital tools more accessible." }
+    {
+      "name": "technology peer",
+      "description": "Enjoys comparing practical approaches to software architecture, AI and automation."
+    },
+    {
+      "name": "outdoor activity friend",
+      "description": "Enjoys moderate hikes and walks with room to photograph wildlife."
+    },
+    {
+      "name": "community volunteer",
+      "description": "Is drawn to local education projects that make digital tools more accessible."
+    }
+  ],
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I want to buy my first home in Brisbane CBD, not an investment property. I prefer an apartment. My purchase budget is AUD 650,000 and available cash deposit is AUD 130,000. I plan to buy within 3 months. I have stable salaried employment; finance approval is still subject to lender assessment. An owner-occupier eligible building outside mapped flood areas is mandatory; a balcony is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "I am a parent of a 6-month-old infant and regularly buy disposable diapers. I prefer fragrance-free diapers and plant-based materials. My diaper budget is AUD 120 per month and I want a monthly delivery subscription. Skin comfort is mandatory; branded packaging is optional. I also need a compact stroller with a budget of AUD 400."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 6 months. I want a battery-electric vehicle, budget AUD 55,000, with at least five seats. I will buy new only. Five seats and child-seat anchor points are mandatory; a panoramic roof is optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I want to change my home broadband service within 3 months. I need at least 1,000 Mbps, unlimited data and a month-to-month contract. My budget is AUD 120 per month. Unlimited data is mandatory; a supplied router is optional."
+    }
   ]
 }

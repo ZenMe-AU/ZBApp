@@ -7,8 +7,35 @@
   "occupation": "Operations manager for a mid-sized construction supplier",
   "summary": "A grounded Melbourne local who enjoys Australian rules football, live music, neighbourhood food and coffee, walking, day hikes and practical community involvement. He is friendly but not highly extroverted, values reliability and prefers relationships that develop through shared activities.",
   "personas": [
-    { "name": "melbourne sport friend", "description": "Enjoys watching Australian rules football and cricket, playing social tennis and talking about Melbourne sporting history." },
-    { "name": "melbourne culture friend", "description": "Enjoys getting to know Melbourne neighbourhoods through independent cafes, food markets, galleries and live shows." },
-    { "name": "outdoor activity friend", "description": "Prefers casual rides and moderate walks or hikes, especially on day trips with coastal scenery and wildlife to photograph." }
+    {
+      "name": "melbourne sport friend",
+      "description": "Enjoys watching Australian rules football and cricket, playing social tennis and talking about Melbourne sporting history."
+    },
+    {
+      "name": "melbourne culture friend",
+      "description": "Enjoys getting to know Melbourne neighbourhoods through independent cafes, food markets, galleries and live shows."
+    },
+    {
+      "name": "outdoor activity friend",
+      "description": "Prefers casual rides and moderate walks or hikes, especially on day trips with coastal scenery and wildlife to photograph."
+    }
+  ],
+  "details": [
+    {
+      "label": "Synthetic scenario — Property",
+      "value": "I live in Melbourne but want to purchase a commercial office investment property in Brisbane CBD. My purchase budget is AUD 900,000 and available cash deposit is AUD 250,000. I plan to buy in 18 months, not within the next 6 months. I do not want a residential apartment. I am not a first-home buyer. I have salaried income and existing mortgage repayments. Commercial use approval is mandatory; proximity to a train station is optional."
+    },
+    {
+      "label": "Synthetic scenario — Baby products",
+      "value": "I am a parent of a toddler and regularly buy disposable diapers. I prefer fragrance-free diapers and a monthly delivery subscription. My diaper budget is AUD 130 per month. I do not prefer plant-based materials; price and absorbency matter more. Reliable overnight fit is mandatory; matching nursery decor is optional."
+    },
+    {
+      "label": "Synthetic scenario — Car",
+      "value": "I intend to buy a car within 6 months. I want a new diesel SUV, not a battery-electric vehicle, with seven seats. My budget is AUD 65,000 and I will buy new only. Towing capacity is mandatory; leather seats are optional."
+    },
+    {
+      "label": "Synthetic scenario — Broadband",
+      "value": "I am satisfied with my existing home broadband contract and do not intend to change it within the next 6 months. My current service is sufficient for household use."
+    }
   ]
 }

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Property purchase",
+    "criteria": "Find people who want to buy property in Brisbane CBD (required). Optional preferences: purchase budget at least AUD 600,000; available cash deposit at least AUD 100,000; prefers a residential apartment; intends to buy within 6 months. Current residence is not a requirement.",
+    "expected_matches": { "50": ["AP", "DM", "ET", "LO"], "80": ["AP", "DM"], "100": ["AP"] }
+  },
+  {
+    "name": "Diapers",
+    "criteria": "Find people who regularly buy or plan regular disposable diaper purchases for their own infant or toddler (required). Optional preferences: prefers fragrance-free diapers; monthly diaper budget at least AUD 100; wants a monthly diaper subscription; prefers plant-based diaper materials.",
+    "expected_matches": { "50": ["AP", "ET", "LO"], "80": ["AP", "LO"], "100": ["AP"] }
+  },
+  {
+    "name": "Cars",
+    "criteria": "Find people who intend to buy a car within 12 months (required). Optional preferences: wants a battery-electric vehicle; car budget at least AUD 50,000; needs at least five seats; will buy new only.",
+    "expected_matches": { "50": ["AP", "DM", "LO", "SC"], "80": ["AP", "DM", "LO"], "100": ["AP"] }
+  },
+  {
+    "name": "Broadband",
+    "criteria": "Find people who want to change their home broadband service within 6 months (required). Optional preferences: needs at least 250 Mbps; monthly broadband budget at least AUD 90; wants a month-to-month contract; wants unlimited data.",
+    "expected_matches": { "50": ["AP", "DM", "ET", "MR"], "80": ["AP", "DM", "MR"], "100": ["AP", "DM"] }
+  }
+]
