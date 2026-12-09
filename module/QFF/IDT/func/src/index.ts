@@ -6,6 +6,7 @@ import { app, type HttpHandler } from "@azure/functions";
 import { fixtureId, fixtureMode, jsonBody, TwinError } from "./http.ts";
 import { answerTwin, loadTwin, parseQuery, twinView } from "./twin.ts";
 import { twinProvider } from "./provider.ts";
+import { parseResearchQuery, researchTwin } from "./research.ts";
 
 const pending = new Set<string>();
 function fixtureOnly(handler: HttpHandler): HttpHandler {
@@ -38,5 +39,16 @@ app.http("twinQuery", {
       const context = await loadTwin(id, query.include_profile);
       return { jsonBody: await answerTwin(context, query, provider) };
     } finally { pending.delete(id); }
+  }),
+});
+app.http("twinResearch", {
+  route: "v1/twin/{identityId}/research", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = fixtureId(request.params.identityId);
+    const query = parseResearchQuery(await jsonBody(request.body, 64 * 1024, 400));
+    if (pending.has(id)) throw new TwinError(409, "This digital twin is already responding. Wait before retrying.");
+    pending.add(id);
+    try { return { jsonBody: await researchTwin(await loadTwin(id, true), query, twinProvider()) }; }
+    finally { pending.delete(id); }
   }),
 });
