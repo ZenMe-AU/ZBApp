@@ -1,0 +1,25 @@
+{
+  "name": "qff-semantic-derivation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.ts",
+    "refresh": "node src/index.ts --once",
+    "test": "node --test src/*.test.ts",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    "./provider": {
+      "types": "./dist/provider.d.ts",
+      "default": "./dist/provider.js"
+    }
+  }
+}

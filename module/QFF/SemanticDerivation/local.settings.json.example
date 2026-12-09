@@ -1,0 +1,13 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "QFF_FIXTURE_MODE": "1",
+    "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181",
+    "QFF_REPOSITORY_API_URL": "http://127.0.0.1:7182",
+    "EMBEDDING_MODEL_VERSION": "deployment-v1",
+    "EMBEDDING_DIMENSIONS": "1536",
+    "EMBEDDING_BASE_URL": "https://qff-embed-dev-er04l.openai.azure.com/openai/v1",
+    "EMBEDDING_MODEL": "text-embedding-3-small",
+    "EMBEDDING_API_KEY": ""
+  }
+}

@@ -37,3 +37,43 @@ app.http("readCatalogue", {
     }
   },
 });
+
+// Research snapshots are separate from the existing canonical-model runs table.
+import { readSnapshot, writeSnapshot, ResearchStorageError } from './expert-results.ts';
+import { jsonBody } from './research-http.ts';
+app.http('researchSnapshots', {
+  route: 'v1/expert/snapshots/{snapshotId}', methods: ['GET', 'PUT'], authLevel: 'anonymous',
+  handler: async request => {
+    const headers = { 'Cache-Control': 'no-store' };
+    if (process.env.QFF_FIXTURE_MODE !== '1' || process.env.WEBSITE_SITE_NAME) return { status: 503, headers, jsonBody: { error: 'Local fixture mode is required.' } };
+    try {
+      const id = request.params.snapshotId || '';
+      return { headers, jsonBody: request.method === 'GET' ? await readSnapshot(id) : await writeSnapshot(id, await jsonBody(request.body, 8 * 1024 * 1024, 400)) };
+    } catch (error) {
+      return { status: error instanceof ResearchStorageError ? error.status : 500, headers,
+        jsonBody: { error: error instanceof ResearchStorageError ? error.message : 'Research storage is unavailable. Your current results have not been cleared.' } };
+    }
+  },
+});
+app.http('health', { route: 'v1/health', methods: ['GET'], authLevel: 'anonymous', handler: async () =>
+  process.env.QFF_FIXTURE_MODE === '1' && !process.env.WEBSITE_SITE_NAME
+    ? { jsonBody: { service: 'QFF Repository' } }
+    : { status: 503, jsonBody: { error: 'Local fixture mode is required.' } },
+});
+
+import { acceptChanges, commitEmbeddings, failRefresh, indexStatus, readEmbeddings, searchEmbeddings } from './embedding-index.ts';
+for (const [name, route, methods, action] of [
+  ['indexChanges', 'v1/index/changes', ['POST'], async (r: import('@azure/functions').HttpRequest) => acceptChanges(await jsonBody(r.body, 2 * 1024 * 1024, 400))],
+  ['indexStatus', 'v1/index/status', ['GET'], async () => indexStatus()],
+  ['indexSearch', 'v1/index/search', ['POST'], async (r: import('@azure/functions').HttpRequest) => searchEmbeddings(await jsonBody(r.body, 256 * 1024, 400))],
+  ['indexEmbeddings', 'v1/index/embeddings/{identityId}', ['GET'], async (r: import('@azure/functions').HttpRequest) => readEmbeddings(r.params.identityId || '')],
+  ['indexCommit', 'v1/index/jobs/{identityId}/result', ['POST'], async (r: import('@azure/functions').HttpRequest) => commitEmbeddings(r.params.identityId || '', await jsonBody(r.body, 32 * 1024 * 1024, 400))],
+  ['indexFailure', 'v1/index/jobs/{identityId}/failure', ['POST'], async (r: import('@azure/functions').HttpRequest) => failRefresh(r.params.identityId || '', await jsonBody(r.body, 4096, 400))],
+] as const) {
+  app.http(name, { route, methods: [...methods], authLevel: 'anonymous', handler: async request => {
+    const headers = { 'Cache-Control': 'no-store' };
+    if (process.env.QFF_FIXTURE_MODE !== '1' || process.env.WEBSITE_SITE_NAME) return { status: 503, headers, jsonBody: { error: 'Local fixture mode is required.' } };
+    try { return { headers, jsonBody: await action(request) }; }
+    catch (error) { return { status: error instanceof ResearchStorageError ? error.status : 500, headers, jsonBody: { error: error instanceof ResearchStorageError ? error.message : 'Embedding index is unavailable. Pending work has been retained.' } }; }
+  } });
+}

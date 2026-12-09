@@ -19,6 +19,8 @@ export interface MissingQuestion {
   snoozed_until?: string;
   rewrite_attempt?: { id: string; started_at: string };
   rewrite_failed?: boolean;
+  expert_requests?: { definition_hash: string; condition: string }[];
+  priority?: number;
   source?: { kind: "dashboard_chat"; run_id: string; message_id: string };
 }
 export interface MissingGroup { group_id: string; title: string; question_ids: string[]; summary_questions: string[] }
@@ -58,6 +60,7 @@ function parse(raw: string, id: string): MissingInfo {
     || !text(q.source.run_id, 200) || typeof q.source.message_id !== "string" || !guid.test(q.source.message_id)))) {
     throw new RequestError(500, "Missing Info provenance has an unsupported format. The saved file is unchanged.");
   }
+  if (value.questions.some(q => (q.priority !== undefined && ![1, 2].includes(q.priority)) || (q.expert_requests !== undefined && (!Array.isArray(q.expert_requests) || q.expert_requests.some(r => !r || !/^[a-f0-9]{64}$/.test(r.definition_hash) || !text(r.condition, 500)))))) throw new RequestError(500, "Invalid Expert question provenance.");
   const ids = new Set(value.questions.map(q => q.question_id));
   if (value.questions.some(q => !validMissingDetails(q))) throw new RequestError(500, "Missing Info explanation has an unsupported format. The saved file is unchanged.");
   if (value.buddy_questions !== undefined && (!Array.isArray(value.buddy_questions)
@@ -303,7 +306,7 @@ export function missingInfoRows(data: MissingInfo): MissingInfoRow[] {
   return buddyQuestions(data).map(q => {
     const sources = q.source_ids.map(id => byId.get(id)).filter((q): q is MissingQuestion => !!q);
     const open = sources.filter(q => q.status === "open").length;
-    return { id: q.id, question: q.question, priority: open, request_count: sources.length,
+    return { id: q.id, question: q.question, priority: sources.filter(s => s.status === "open").reduce((n, s) => n + (s.priority ?? 1), 0), request_count: sources.length,
       status: open ? "open" as const : "resolved" as const,
       last_requested: sources.reduce((latest, q) => q.updated_at > latest ? q.updated_at : latest, ""),
       last_answered: q.last_answered_at ?? sources.reduce<string | null>((latest, source) => source.resolved_at && (!latest || source.resolved_at > latest) ? source.resolved_at : latest, null) };
@@ -372,4 +375,43 @@ export async function postponeMissingInfo(folder: string, id: string, questionId
     }
   });
   return missingInfoView(folder, id);
+}
+
+// Matcher has already generated human wording in its single batched call. Reuse the
+// existing question store and Buddy queue without a second per-person rewrite call.
+const normalQuestion = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export async function registerExpertQuestions(folder: string, id: string, input: unknown) {
+  if (!record(input) || typeof input.definition_hash !== "string" || !/^[a-f0-9]{64}$/.test(input.definition_hash)
+    || !Array.isArray(input.questions) || input.questions.length > 12) throw new RequestError(400, "Invalid Expert questions.");
+  const hash = input.definition_hash;
+  const questions = input.questions.map(q => {
+    if (!record(q) || !text(q.question, 500) || !text(q.condition, 500) || !text(q.reason, 1000) || ![1, 2].includes(q.priority as number)) throw new RequestError(400, "Invalid Expert question.");
+    return { question: q.question.trim(), condition: q.condition.trim(), reason: q.reason.trim(), priority: q.priority as number };
+  });
+  let created = 0;
+  await update(folder, id, data => {
+    const now = new Date().toISOString();
+    data.buddy_questions = buddyQuestions(data);
+    for (const q of questions) {
+      const prepared = data.buddy_questions.find(b => normalQuestion(b.question) === normalQuestion(q.question));
+      let original = data.questions.find(o => normalQuestion(o.question) === normalQuestion(q.question)
+        || prepared?.source_ids.includes(o.question_id)
+        || o.expert_requests?.some(r => r.definition_hash === hash && normalQuestion(r.condition) === normalQuestion(q.condition)));
+      if (!original) {
+        original = { question_id: randomUUID(), question: q.question, missing_information: q.condition, reason: q.reason, first_seen_at: now, updated_at: now, status: "open", priority: q.priority };
+        data.questions.push(original); created++;
+        delete data.analysed_revision;
+      }
+      original.priority = Math.max(original.priority ?? 1, q.priority);
+      original.expert_requests ??= [];
+      if (!original.expert_requests.some(r => r.definition_hash === hash && r.condition === q.condition)) original.expert_requests.push({ definition_hash: hash, condition: q.condition });
+      // Never reopen a resolved question merely because an assessment was uncertain.
+      if (!data.buddy_questions.some(b => b.source_ids.includes(original!.question_id))) {
+        const key = questionKey(q.question), existing = data.buddy_questions.find(b => b.id === key);
+        if (existing) existing.source_ids.push(original.question_id);
+        else data.buddy_questions.push({ id: key, question: q.question, source_ids: [original.question_id], created_at: now });
+      }
+    }
+  });
+  return { created, ...await listMissingInfoQuestions(folder, id, new URLSearchParams()) };
 }

@@ -8,10 +8,14 @@ packages:
   - module/QFF/QFFIdentity
   - module/QFF/QFFModeler
   - module/QFF/QFFMatcher
+  - module/QFF/QFFMatcher/func
+  - module/QFF/QFFExpert/func
+  - module/QFF/QFFExpert/ui
   - module/QFF/QFFLineage
   - module/QFF/IdentityRepository
   - module/QFF/IDT/func
   - module/QFF/QFFRepository
+  - module/QFF/SemanticDerivation
   - external/openlineage-visualizer
   - deploy/corpSetup/c11cloudfront/source/authGuardLambdaEdge
   - deploy/corpSetup/c11cloudfront/source/msalSpa

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createFixtureProfile, resolveProfileFolder, readProfile, updateIdentity, deletePreference, deleteProfile } from "./repository.ts";
-import { readMissingInfo, recordMissingInfo, submitMissingInfo, prepareMissingInfo, rewriteMissingQuestion, organiseMissingInfo, missingInfoView, postponeMissingInfo, listMissingInfoQuestions, buddyMissingInfoContext } from "./missing-info.ts";
+import { registerExpertQuestions, readMissingInfo, recordMissingInfo, submitMissingInfo, prepareMissingInfo, rewriteMissingQuestion, organiseMissingInfo, missingInfoView, postponeMissingInfo, listMissingInfoQuestions, buddyMissingInfoContext } from "./missing-info.ts";
 import { BuddyService } from "./buddy.ts";
 import type { ProfileSnapshot } from "./contracts.ts";
 
@@ -359,4 +359,52 @@ test("an interrupted rewrite can be reclaimed after its lease expires", async t 
   await prepareMissingInfo(folder, "TEST", { async complete() { return { question: "What would you like to tell me?" }; } });
   assert.equal((await listMissingInfoQuestions(folder, "TEST", new URLSearchParams())).total, 1);
   assert.equal((await readMissingInfo(folder, "TEST")).data.questions[0].rewrite_attempt, undefined);
+});
+
+
+test("Expert questions reuse the owned Missing Info/Buddy queue, deduplicate and prioritize required gaps", async t => {
+  const { folder, other } = await setup(t);
+  const request = { definition_hash: "a".repeat(64), questions: [
+    { question: "Do you want to buy a property?", condition: "Purchase intent", reason: "No purchase intent recorded.", priority: 2 },
+    { question: "Are your parents interested in investing?", condition: "Parents investment", reason: "Not recorded.", priority: 1 },
+  ] };
+  assert.equal((await registerExpertQuestions(folder, "TEST", request)).created, 2);
+  assert.equal((await registerExpertQuestions(folder, "TEST", request)).created, 0);
+  assert.equal((await registerExpertQuestions(folder, "TEST", { ...request, definition_hash: "b".repeat(64), questions: [{ ...request.questions[0], question: "DO YOU WANT TO BUY A PROPERTY!" }] })).created, 0);
+  const reloaded = await readMissingInfo(folder, "TEST"); assert.equal(reloaded.data.questions.length, 2); assert.equal(reloaded.data.buddy_questions?.length, 2);
+  const rows = await listMissingInfoQuestions(folder, "TEST", new URLSearchParams());
+  assert.equal(rows.rows[0].question, request.questions[0].question); assert.equal(rows.rows[0].priority, 2);
+  const context = await buddyMissingInfoContext(folder, "TEST"); assert.equal(context.groups[0].summary_questions[0], request.questions[0].question);
+  assert.equal(context.groups[0].eligible_question_ids[0], reloaded.data.questions[0].question_id);
+  await assert.rejects(registerExpertQuestions(other, "TEST", request), { status: 404 });
+  assert.equal((await readMissingInfo(other, "OTHER")).data.questions.length, 0);
+});
+
+test('Expert question → Buddy → approval → confirmed answer resolves without changing another identity', async t => {
+  const { folder, other } = await setup(t);
+  const otherBefore = await readProfile(other, 'OTHER');
+  await registerExpertQuestions(folder, 'TEST', { definition_hash: 'f'.repeat(64), questions: [{ question: 'Do you enjoy swimming?', condition: 'Swimming interest', reason: 'Swimming preference is not recorded.', priority: 2 }] });
+  const stored = (await readMissingInfo(folder, 'TEST')).data, questionId = stored.questions[0].question_id;
+  const buddy = new BuddyService();
+  const first = await buddy.chat(folder, 'TEST', { request_id: randomUUID(), purpose: 'missing_info', message: 'Let us discuss my unanswered questions.' }, { async complete(_system, input) {
+    const context = input as { missing_info: { may_ask: boolean; groups: { summary_questions: string[] }[] } };
+    assert.equal(context.missing_info.may_ask, true); assert.equal(context.missing_info.groups[0].summary_questions[0], 'Do you enjoy swimming?');
+    return { reply: 'Do you enjoy swimming?', suggestions: [], missing_info_question_ids: [questionId] };
+  } });
+  const reply = await buddy.chat(folder, 'TEST', { request_id: randomUUID(), conversation_id: first.conversation_id, message: 'I enjoy swimming.' }, { async complete() {
+    return { reply: 'Review your preference before saving it.', suggestions: [{ category: 'like', keyword: 'Swimming', definition: 'I enjoy swimming.', evidence: 'I enjoy swimming.', reason: 'Your stated interest.', affinity: .8, context: '' }] };
+  } });
+  const before = await readProfile(folder, 'TEST'); assert.equal(before.profile.properties.preferences.length, 0);
+  const proposal = reply.proposals[0]; assert(proposal);
+  await buddy.approve(folder, 'TEST', { proposal_id: proposal.proposal_id, revision: proposal.revision, confirmed: true, category: proposal.category, preference: proposal.preference });
+  const latest = await readProfile(folder, 'TEST'); assert.notEqual(latest.profile_revision, before.profile_revision);
+  assert.equal(latest.profile.properties.preferences[0].definition, 'I enjoy swimming.');
+  await organiseMissingInfo(folder, 'TEST', { async complete(_system, input) {
+    const facts = (input as { confirmed_facts: Record<string, string> }).confirmed_facts;
+    const source = Object.keys(facts).find(key => key.startsWith('preference.'))!; assert(facts[source].includes('I enjoy swimming.'));
+    return { groups: [{ title: 'Swimming', question_ids: [questionId], summary_questions: [] }], resolutions: [{ question_id: questionId, evidence: [{ source, quote: 'I enjoy swimming.' }] }] };
+  } });
+  assert.equal((await listMissingInfoQuestions(folder, 'TEST', new URLSearchParams())).total, 0);
+  assert.equal((await readMissingInfo(folder, 'TEST')).data.questions[0].status, 'resolved');
+  assert.deepEqual(await readProfile(other, 'OTHER'), otherBefore);
 });

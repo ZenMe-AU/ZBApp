@@ -9,7 +9,7 @@ import { BuddyService } from "./buddy.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
 import { readTwinSource } from "./twin-source.ts";
 
-import { listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
+import { registerExpertQuestions, listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
 
 const buddy = new BuddyService();
 
@@ -260,5 +260,23 @@ app.http("contact", {
     const contactId = resolveContactId(request.params.contactId);
     return { jsonBody: request.method === "GET" ? await readContact(folder, id, contactId)
       : await updateContact(folder, id, contactId, request.headers.get("if-match"), await readJsonBody(request)) };
+  }),
+});
+
+import { dispatchChanges, indexSource, sendChangeBatch } from './index-changes.ts';
+app.http('indexSource', { route: 'v1/profiles/{externalId}/index-source', methods: ['GET'], authLevel: 'anonymous',
+  handler: fixtureOnly(async request => ({ headers: { 'Cache-Control': 'no-store' }, jsonBody: await indexSource(resolveFixtureIdentityId(request.params.externalId)) })) });
+app.http('refreshIndex', { route: 'v1/index/refresh', methods: ['POST'], authLevel: 'anonymous',
+  handler: fixtureOnly(async () => ({ jsonBody: await dispatchChanges(sendChangeBatch, undefined, undefined, true) })) });
+app.timer('dispatchIndexChanges', { schedule: '0 * * * * *', runOnStartup: false, handler: async (_timer, context) => {
+  if (process.env.QFF_INDEX_SYNC_ENABLED !== '1' || process.env.QFF_FIXTURE_MODE !== '1' || process.env.WEBSITE_SITE_NAME) return;
+  try { await dispatchChanges(sendChangeBatch); } catch { context.error('Index change delivery failed; the next minute will retry. Check the repository and source data.'); }
+} });
+
+app.http("expertMissingInfo", {
+  route: "v1/profiles/{externalId}/missing-info/expert", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    return { jsonBody: await registerExpertQuestions(await resolveProfileFolder(id), id, await readJsonBody(request)) };
   }),
 });

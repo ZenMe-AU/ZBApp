@@ -10,6 +10,8 @@
     "LLM_MODEL": "gemini-flash-lite-latest",
     "LLM_API_KEY": "Get the key from https://aistudio.google.com/app/api-keys",
     "LLM_TIMEOUT_MS": "30000",
-    "LLM_CONTEXT_WINDOW_TOKENS": ""
+    "LLM_CONTEXT_WINDOW_TOKENS": "",
+    "QFF_INDEX_SYNC_ENABLED": "0",
+    "QFF_REPOSITORY_API_URL": "http://127.0.0.1:7182"
   }
 }
