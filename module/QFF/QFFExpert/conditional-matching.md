@@ -1,5 +1,15 @@
 # Expert definitions and conditional matching
 
+## Current matching policy — 13 December 2026
+
+Jake’s clarification supersedes earlier attribute-based matching examples and benchmark results below. Match only **recorded preferences** (interests, wants, values and boundaries). Student/parent status, residence, occupation, possessions and available funds are excluded even when the search explicitly asks for them. A fact stored in a preference record is still an attribute; the existing AI instructions exclude it.
+
+Emma’s student status and Brisbane address do not support a friendship match. Without confirmed friendship interest she receives **0%**, remains unknown and is absent from confirmed results. “Likes studying” can match; “is a student” and “who lives in Brisbane?” cannot. A desire to live in Brisbane is a preference; current residence is not.
+
+Only eligible preferences enter AI matching and vector retrieval. Code rejects non-preference citations. Attribute-only searches return an empty plan, zero scores and a short “Search by preferences” hint, without registering irrelevant personal questions. A 0% threshold does not turn zero support into a match. The existing formula among known preference conditions, required/optional gates and default 80% threshold remain unchanged; optional unknowns still reduce coverage rather than the score denominator.
+
+Missing Info/Buddy can continue learning attributes or other facts; that does not authorize Matcher to use them. IDT may still answer factual questions, but its Research classification requires separate preference evidence. No schema migration, automatic profile-to-preference conversion, additional search AI call or change to Buddy is required. Restart Matcher to clear old process-local plans; rerun searches for current-policy results. Saved Research snapshots remain historical.
+
 Implemented fixture workflow, 8 December 2026. This supplements the existing Research contracts; it does not replace saved Research or IDT.
 
 ## Findings from the previous implementation
@@ -11,9 +21,10 @@ The existing Matcher forwarded the full criteria and live identity sources in on
 ```mermaid
 flowchart TD
   UI[Expert UI: select or edit a full agent definition] --> EF[Expert API: independent search]
-  UI <--> DF[Expert API: definition JSON files]
+  UI <--> DF[Expert API: configuration CRUD]
+  DF <--> QR
   EF --> M[Matcher]
-  M --> IR[Identity Repository: latest confirmed profile data]
+  M --> IR[Identity Repository: active preferences for matching]
   M --> EQ[Query embedding]
   EQ --> QR[QFF Repository: existing vector index]
   QR --> M
@@ -34,18 +45,20 @@ Buddy collects information with the user; IDT remains the representative queried
 
 ## Expert versus Research
 
-- Expert is the default workspace. The main controls are a saved-agent picker, **New**, **Save Agent**, and a compact definition field matching the Run expert button height (40px desktop, 44px mobile). After a successful unsaved search, an inline save prompt remains available. The keyboard-accessible save dialog contains **Agent name**, **Purpose** and **Matching criteria**; it has no Type field or separate Draft Agent action. Purpose is optional for compatibility with existing definitions. Saving preserves failed inputs, uses existing revision checks, and does not run AI. Saved purpose is included as context before the explicit matching criteria when running an agent. Declining the prompt suppresses it for the same definition during the session; Save Agent remains available beside New.
+- Expert is the default workspace, with a saved-expert picker, **Reset**, **Save Expert**, a full-width resizable question, **Min. match** and **Search**. Saving retains name, question and minimum score; no Type or automatic save prompt is shown. Saving does not run AI.
 - `POST /api/v1/experts/search` calls Matcher directly, without creating or running Research. A shared response adapter is reused by both services.
-- Expert labels its table **Expert matches** and uses **Run expert**. Editing an agent’s purpose saves the reusable definition without invoking AI and clears results from the previous purpose. Research labels its table **Research findings**, keeps **Search / Find more / Narrow**, and exposes a collapsible **Research trail** of existing search and twin-question steps. Switching workspaces preserves each workspace’s draft and results.
-- Existing Research search, expand, narrow, follow-up and versioned saved results remain available in the Research workspace. Its exploratory Candidates view retains unknowns. Expert's default Confirmed matches view contains only confirmed matches. Empty results say **No matching identities found.**
-- Agent JSON files use Expert's existing atomic-file conventions in `func/.data/agents/<expert_id>.json`, overridable by `QFF_EXPERT_AGENTS_ROOT`. These files are ignored by Git. Version 1 fields: `expert_id`, `name`, optional `purpose`, `definition`, integer `revision`, creation/update timestamps. New UI saves omit `expert_type`; existing legacy `expert_type` metadata remains readable and is preserved on edit, without being displayed or required. This additive change needs no migration. Saves require `expected_revision`; conflicting edits return 409, identical retries do not create another version.
-- The pre-existing `definitions` directory is for saved Research manifests. Dashboard `.agent.md` files describe fixture people and are not reused as expert personas. The repository did not contain an implemented general-purpose Expert Agent file format, so this additive JSON format follows Expert's storage architecture.
+- Both normal tables show confirmed matches only. Search diagnostics retain unmatched, unknown and failed findings. Profile details preserve criteria and evidence. Research keeps search/expand/narrow, twin questions, its trail and versioned saves.
+- Research uses the same one-call condition extraction and required preference gates as Expert. It retains categorical results without a numeric optional-preference cutoff; internal condition plans and scores are omitted from its existing response. Expert's default 80% and configurable threshold are unchanged. Research search does not gain automatic Missing Info writes.
+- Expert configurations now use the existing QFF Repository LanceDB `expert_configurations` table through its API. Legacy JSON files are imported without deletion or overwriting newer DB records. IDs, revisions, optional type metadata and timestamps are preserved. See [Expert storage](./expert-storage.md) for schema, CRUD, migration and fixture access limits.
+- The `definitions` directory still holds saved Research manifests; it is not the Expert configuration store. Dashboard `.agent.md` files remain unrelated fixture-person definitions.
 
 ## Conditions, evidence and scoring
 
-One model response supplies a shared plan (`target`, `interpretation`, conditions, required AND/OR expression) and each identity's condition assessments. Each condition has a label, required/optional classification, rationale, a natural question for the human, and an exact `definition_quote` linking it to the search definition. Missing or fabricated definition quotes are rejected. The condition detail table displays that quote. Unclear wording must be explained in the interpretation. The prompt distinguishes requester attributes, actual candidate intent and current residence, preserves negation and context, and requires all meaningful constraints to remain visible, including optional ones.
+One model response supplies a shared plan (`target`, `interpretation`, conditions, required AND/OR expression) and each identity's condition assessments. Each condition has a label, required/optional classification, rationale, a natural question for the human, and an exact `definition_quote` linking it to the search definition. Missing or fabricated definition quotes are rejected. The condition detail table displays that quote. Unclear wording must be explained in the interpretation. The prompt distinguishes requester attributes, actual candidate intent and current residence, preserves negation and context, and extracts only preference constraints, including optional ones. Attributes are excluded even if explicitly requested.
 
-Each condition is `matched`, `not_matched` or `unknown`. On the model wire, `known_conditions` contains only assessed rows and `unknown_conditions` lists the remaining IDs. The adapter expands these into the existing public condition rows; an omitted or duplicated classification still fails. An explicitly all-unknown list may omit the empty known array. Source IDs are shortened to per-identity aliases for generation and restored before owned exact-quote validation; no source text is removed. Known results must quote a current source belonging to the assessed identity. Unknown does not mean dislike, contradiction or consent. Duplicate/foreign identity IDs, missing conditions and unverifiable quotes remain explicit errors; they never become non-matches. No second AI reviewer or automatic AI retry is used.
+Each condition is `matched`, `not_matched` or `unknown`. On the model wire, `known_conditions` contains only assessed rows and `unknown_conditions` lists the remaining IDs. The adapter expands these into the existing public condition rows. Explicit unknown rows may omit their empty evidence and explanation; these receive the same empty evidence and standard unknown explanation as IDs in `unknown_conditions`. If a provider also emits an explicit unknown row without evidence for an ID in `unknown_conditions`, that redundant representation is merged. Missing classifications, repeated IDs within either list, conflicting judgments and unverifiable quotes still fail. An explicitly all-unknown list may omit the empty known array. Source IDs are shortened to per-identity aliases for generation and restored before owned exact-quote validation; all eligible preference text is retained; profile attributes and relations are excluded. Known results must quote a current preference source belonging to the assessed identity. Unknown does not mean dislike, contradiction or consent. Failures remain errors, never non-matches. Expert diagnostics distinguish incomplete conditions, malformed evidence, foreign sources, non-exact quotations and unsupported known judgments without exposing raw provider payloads. No second AI reviewer or automatic AI retry is used.
+
+A validated plan is cached for the exact definition even when individual candidate assessments fail. Changing only the numeric threshold reuses that interpretation; every search still evaluates current repository facts. The existing cache holds up to 64 plans in the Matcher process and clears on restart or eviction. It does not persist plans or cache candidate answers, and therefore does not guarantee identical model judgments across searches or process restarts.
 
 The code applies three-valued AND/OR logic:
 
@@ -75,9 +88,9 @@ An explicit `70% match` or `90% match` overrides the default. Conflicting numeri
 
 ## Reusing interpretation without caching people
 
-The Matcher keeps up to 64 validated condition plans in process memory, keyed by the exact complete definition. Only a complete, error-free evaluation populates this cache. Repeated searches send `supplied_plan` and require new assessments against freshly loaded sources; they do not regenerate the plan. Changed definitions create a new plan, and service restarts clear the cache. Returned plans are cloned so callers cannot mutate the retained plan. No identity facts, match results or approvals are cached here.
+The Matcher keeps up to 64 validated condition plans in process memory, keyed by the exact complete definition. A validated plan can populate this cache even when an individual candidate assessment fails. Repeated searches send `supplied_plan` and require new assessments against freshly loaded sources; they do not regenerate the plan. Changed definitions create a new plan, and service restarts clear the cache. Returned plans are cloned so callers cannot mutate the retained plan. No identity facts, match results or approvals are cached here.
 
-This reduces repeated output and stabilizes interpretation within the running process; it does not prove an ambiguous first interpretation is correct. `plan_cache_hit` is exposed alongside the existing timing metrics. DeepSeek uses temperature zero to reduce sampling variation, without claiming deterministic inference. The prompt explicitly prohibits treating another occupation as proof of non-student status, other hobbies as dislikes, or absent data as a contradiction.
+This reduces repeated output and stabilizes interpretation within the running process; it does not prove an ambiguous first interpretation is correct. `plan_cache_hit` is exposed alongside the existing timing metrics. DeepSeek uses temperature zero to reduce sampling variation, without claiming deterministic inference. The prompt excludes personal attributes, prohibits treating other hobbies as dislikes, and keeps absent preference evidence unknown.
 
 ## Missing Info and approved answers
 
@@ -105,7 +118,7 @@ Matcher loads live confirmed evidence on every search, including unindexed/stale
 - Identity Repository: additive `/v1/profiles/{id}/missing-info/expert`, inside the same local fixture guard.
 - No QFF Repository schema update. Existing Research snapshot validation remains unchanged; conditional execution data is not silently inserted into legacy saved Research snapshots.
 
-Metrics distinguish repository retrieval, query embedding (including authentication), vector search, candidate/question context collection, AI evaluation, Missing Info recording, total duration, matching AI calls and embedding calls. The UI exposes them under Search interpretation & performance. Missing Info registration latency is included when enabled.
+Metrics distinguish repository retrieval, query embedding (including authentication), vector search, candidate/question context collection, AI evaluation, Missing Info recording, total duration, matching AI calls and embedding calls. The UI logs available metrics in the developer console under [QFF Expert]. Missing Info registration latency is included when enabled.
 
 ## Verification and remaining limits
 
@@ -119,7 +132,7 @@ The scoring policy is an explainable prototype, not a calibrated prediction. Nat
 | --- | --- |
 | `QFFMatcher/func/src/conditions.ts`, `conditions.test.ts` | Shared condition plan, three-valued AND/OR, owned quotation validation, deterministic scoring and focused tests |
 | `QFFMatcher/func/src/contracts.ts`, `index.ts`, `provider.ts`, `retrieval.ts`, `missing-info.ts` | Additive evaluation mode, one-call output budget, timings, existing-question context and repository registration |
-| `QFFExpert/func/src/agents.ts`, `agents.test.ts`, `index.ts` | Independent Expert definition JSON lifecycle and search endpoints |
+| `QFFExpert/func/src/agents.ts`, `agents.test.ts`, `index.ts` | Expert configuration API client, legacy JSON import and search endpoints |
 | `QFFExpert/func/src/contracts.ts`, `research.ts`, `failure-reasons.ts` | Common validated Matcher adapter and clear failures without changing legacy Research persistence |
 | `QFFExpert/ui/src/experts.ts`, `main.ts`, `style.css`, `browser-check.mjs` | Expert/Research workspaces, full definition editor, confirmed-only results, condition explanations, timings, browser verification |
 | `IdentityRepository/src/missing-info.ts`, `index.ts`, `missing-info.test.ts` | Prepared-question batch ingestion, owned existing storage, deduplication, priority and Buddy approval verification |
@@ -171,6 +184,24 @@ See [fixture scenarios and measured results](./fixture-testing.md) for the enric
 
 ## User-selected match percentage (9 December 2026)
 
-Expert has one compact **Min. match** numeric control between the criteria field and Run expert. On mobile, the criteria field occupies its own row, with Min. match and Run expert below it. It starts at 80, accepts whole numbers from 0 to 100, and remembers the preference in this browser. Changing it clears stale findings/progress; Run expert evaluates current information using the selected minimum. It is a browser setting shared across agents, not a new agent type or a separate configuration screen.
+Expert has one compact **Min. match** numeric control between the criteria field and Search. On mobile, the criteria field occupies its own row, with Min. match and Search below it. It starts at 80, accepts whole numbers from 0 to 100, and saves the minimum with each Expert in QFF Repository. Changing it clears stale findings/progress; Search evaluates current information using the selected minimum. It is saved per Expert in QFF Repository, not a browser-global setting or a separate configuration screen.
 
-Expert forwards optional numeric `match_threshold` to Matcher. Both request parsers validate the range. In conditional mode this explicit value overrides percentage wording in the criteria; callers omitting it retain the existing text/environment/default behavior. Mandatory failures and unknown required facts still prevent a confirmed match even at 0%. No extra model call or persistence migration is required. The browser check verifies a source-derived 50% score matches at 50 and fails at 80 through the complete service chain, plus reload persistence and invalid input.
+Expert forwards optional numeric `match_threshold` to Matcher. Both request parsers validate the range. In conditional mode this explicit value overrides percentage wording in the criteria; callers omitting it retain the existing text/environment/default behavior. Mandatory failures, unknown required preferences and a zero score still prevent a confirmed match even at 0%. Threshold evaluation adds no model call. Expert configuration persistence and legacy migration are described in [Expert storage](./expert-storage.md). The browser check verifies a source-derived 50% score matches at 50 and fails at 80 through the complete service chain, plus reload persistence and invalid input.
+
+## Result ordering (10 December 2026)
+
+Expert defaults to numeric Score descending: 100%, 80%, 60%. Missing scores appear last in broader views. New searches and returning to Expert reset this default; manual column sorting remains available. Research does not inherit a hidden score sort. This changes presentation only, not scores or the matching decision. See the updated [business context](../business-context.md) and [system diagram](../ARCHITECTURE_DIAGRAM.md) for current service and learning boundaries.
+
+## Historical search-intent verification (13 December 2026, before preference-only policy)
+
+Expert conditional matching and Research discovery share audience instructions in Matcher. They separate requester/business context from the audience being sought, keep audience-specific conditions within their alternatives, distinguish residence from purchase intent, preserve explicit shared professions and exclusions, and leave absent facts unknown. These are instructions inside the existing batched call; no additional classifier, AI request, API field, screen or scoring policy was added. Existing quote and gate validation remains in place; it does not prove the model's semantic interpretation.
+
+Verification: the 8 Expert baseline cases already passed before this clarification, so the earlier reported misinterpretation was not reproduced. After the change, `node module/QFF/QFFMatcher/func/live-check.mjs` passed 13 live-provider checks using synthetic facts: existing 3 Expert checks plus 5 customer-intent scenarios through both Expert and Research. Each used one provider call. Scenarios include business introductions, paraphrased alternative audiences, student-only deposits, baby-product buyers versus shops, electric-car buyers versus mechanic expertise, exclusions and explicit shared professions. The test makes no repository writes. The 22 Matcher automated tests include a Missing Info regression: a matched parent receives no student-deposit question, while a student with an unknown deposit does. This is focused regression evidence, not a guarantee for every natural-language request.
+
+### Shared requirements and alternative-audience display
+
+New provider plans explicitly return `shared_required_ids` (empty when none). The parser validates those IDs against required conditions and enforces them alongside the alternative expression, even if a provider leaves a declared common condition out of one alternative. This metadata is normalized into the existing gate; public API and stored plan schemas are unchanged. Cached plans already contain the normalized gate. Plans missing the declaration are not accepted or cached. This structural check cannot detect a shared condition that the model never extracts.
+
+A reported property query reproduced an important ambiguity: the model sometimes scoped Brisbane CBD only to students, while calling it shared in prose. The user's clarification was that both students and parents must want to buy or invest in student accommodation there. Verification used that explicit sentence; the unclarified phrasing is not claimed fixed. The live suite now passes 15 checks, including an out-of-area parent rejected and a parent with no location information marked insufficient in both Expert and Research. During regression checks, an irrelevant residence condition was incorrectly treated as optional; instructions now exclude explicitly irrelevant/not-required conditions from scoring unless separately preferred. The 24 unit tests include enforcement of common conditions across incomplete OR groups and refusal to cache missing declarations.
+
+The detail UI describes coverage as known information for the criteria used in this match. It shows applicable conditions first and retains other alternatives in a collapsed section. It no longer shows a cross-audience summary above the score. In the local synthetic Daniel profile, a CBD investment apartment for a university-aged child is explicitly recorded, so a confirmed parent-investor match remains supported after the clarified search. Identity data was not edited during these checks; live verification disabled Missing Info writes.

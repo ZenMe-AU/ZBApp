@@ -1,160 +1,113 @@
-# QFF - Business Context
+# QFF — Business Context
 
-## Bounded Context
+Updated 13 December 2026 to reflect the implemented local fixture workflow and Expert configuration persistence.
 
-Quest Friend Finder (QFF) helps people describe themselves and their preferences, discover compatible connections, and decide how to interact. It also supports analytical research and stewardship of the information used for matching, while keeping identity-owned information separate from derived information.
+## Purpose and scope
 
-This is the combined ecosystem view. The fixture IDT preview and Expert research/Matcher integration with saved research are implemented; broader external-input flows remain planned. Fixture-mode identities are simulated. The [agreed Expert workflow](./QFFExpert/design-architecture.md) searches all fixture identities without security filtering or pairwise IDs. See the [system architecture](./ARCHITECTURE_DIAGRAM.md) and component documentation for implementation status.
+QFF helps people maintain their identity and preferences, learn with Buddy, and explore how their digital twin represents them. Specialists use QFF Expert to find compatible identities and investigate their needs using recorded evidence.
 
-## System Diagram
+This page describes the working fixture flow. All fixture identities are available to Matcher, using their existing IDs. Production login, permissions and pairwise IDs are deferred; this is not a claim of production privacy enforcement. Canonical ontology matching and broader external-observation submission remain separate planned capabilities.
+
+## Business context diagram
+
+Arrows identify requests or information exchanged. Buddy belongs inside Identity Repository. Digital Twin is a separate representative, accessed through IDT.
 
 ```mermaid
 flowchart LR
-  Person("👤<br/>Identity user")
-  External("👤<br/>External party")
-  Analyst("👤<br/>Data analyst")
-  Modeler("👤<br/>Canonical modeler")
-  Specialist("👤<br/>Domain specialist")
-  Operator("👤<br/>Lineage viewer")
-  LLM["LLM provider"]
-  LineageRecords["Lineage records"]
-
-  subgraph Identity["Identity and interaction"]
-    IdentityUI["QFFIdentity"]
-    IdentityRepo["Identity Repository"]
-    IDT["IDT Public API"]
+  Owner["Identity user"]
+  Specialist["Domain specialist"]
+  IdentityUI["QFFIdentity UI"]
+  ExpertUI["QFF Expert UI<br/>Expert and Research"]
+  Expert["QFF Expert service"]
+  Matcher["QFFMatcher"]
+  IDT["IDT<br/>Digital Twin representative"]
+  subgraph Identity["Identity Repository"]
+    API["Identity API and owned records<br/>Profile, preferences, contexts, contacts and observations"]
+    Buddy["Buddy<br/>Personal assistant and conversation memory"]
+    Missing["Missing Info and linked Buddy questions"]
   end
+  QFFRepo["QFF Repository<br/>Expert configurations, derived index and research results"]
+  Lance["Existing QFF LanceDB<br/>expert_configurations, embeddings and research snapshots"]
+  Manifests["Expert-owned JSON<br/>Research manifests"]
+  Worker["Semantic Derivation<br/>Refresh changed embeddings"]
 
-  subgraph Matching["Matching and derived information"]
-    Matcher["QFFMatcher"]
-    QFFRepo["QFF Repository"]
-    Derivation["Semantic derivation"]
-  end
+  Owner -->|"Maintain information; review and approve changes"| IdentityUI
+  IdentityUI -->|"Profile, preferences and contacts"| API
+  IdentityUI <-->|"Conversation and reviewed proposals"| Buddy
+  API -->|"Latest owned context"| Buddy
+  Buddy -->|"Apply user-approved updates"| API
+  IdentityUI <-->|"Review gaps and discuss with Buddy"| Missing
+  Missing -->|"Questions for a dedicated conversation"| Buddy
+  IdentityUI <-->|"View my digital twin"| IDT
+  API -->|"Identity, preferences and attributed observations"| IDT
 
-  subgraph Analysis["Research and stewardship"]
-    ExpertUI["QFF Expert UI"]
-    Expert["QFF Expert"]
-    Viz["QFFViz"]
-    ModelerUI["QFFModeler"]
-    Lineage["QFFLineage"]
-  end
+  Specialist <-->|"Define, run and inspect research"| ExpertUI
+  ExpertUI <-->|"Expert configuration, minimum match and findings"| Expert
+  Expert <-->|"Search criteria; evidence-based results"| Matcher
+  API -->|"Current active preferences only"| Matcher
+  QFFRepo -->|"Semantic relevance ranking"| Matcher
+  Matcher -->|"Unanswered Expert conditions"| Missing
+  Expert <-->|"Ask twins; narrow or enrich findings"| IDT
+  Expert <-->|"Create, load, update and delete Experts; save and reopen research snapshots"| QFFRepo
+  QFFRepo <-->|"Read and persist records"| Lance
+  Expert <-->|"Versioned research manifests"| Manifests
 
-  Person -->|Manage identity and preferences| IdentityUI
-  Person -->|View own digital twin| IdentityUI
-  IdentityUI -->|Twin view and insights| Person
-  Person -->|Discover connections| Matcher
-  External -->|Direct identity interaction| IDT
-  External -->|Conduct analytics| ExpertUI
-  Analyst -->|Analyze information| Viz
-  Modeler -->|Curate concepts| ModelerUI
-  Specialist -->|Collect research insights| ExpertUI
-  Operator -->|Explore lineage| Lineage
-
-  IdentityUI -->|Identity and preferences| IdentityRepo
-  IdentityUI -->|Own twin query| IDT
-  IDT -->|Twin view and insights| IdentityUI
-  IdentityRepo -->|Identity and observations| IDT
-  IDT -->|External observation| IdentityRepo
-  IdentityRepo -->|Identity and preferences| Matcher
-  QFFRepo -->|Derived matching information| Matcher
-  ExpertUI -->|Search definition, execution request and revised criteria| Expert
-  Expert -->|Dataset| ExpertUI
-  ExpertUI -->|Dataset| External
-  Expert -->|Matching request| Matcher
-  Matcher -->|Matching identity IDs and short summary| Expert
-  Expert -->|Identity question and matching context| IDT
-  IDT -->|Finding and information gap| Expert
-  ExpertUI -->|Dataset| Specialist
-  Expert -->|Analytical result| QFFRepo
-  IdentityRepo -->|Identity information| Viz
-  Viz -->|Identity corrections| IdentityRepo
-  QFFRepo -->|Derived information| Viz
-  Viz -->|Analyst override| QFFRepo
-  IdentityRepo -->|Preferences| Derivation
-  QFFRepo -->|Concept catalogue| Derivation
-  Derivation -->|Derived mappings| QFFRepo
-  ModelerUI -->|Derivation request| Derivation
-  IdentityRepo -->|Preferences| ModelerUI
-  ModelerUI -->|Concept and mapping decisions| QFFRepo
-  QFFRepo -->|Concept catalogue| ModelerUI
-  LineageRecords -->|Lineage metadata| Lineage
-  IdentityRepo -->|Buddy request| LLM
-  LLM -->|Buddy response| IdentityRepo
-  IDT -->|Analytical context| LLM
-  LLM -->|Analytical response| IDT
-  Expert -->|Analytical instructions| LLM
-  LLM -->|Analytical response| Expert
+  API -->|"Minute-batched source changes"| QFFRepo
+  QFFRepo -->|"Pending refresh jobs"| Worker
+  API -->|"Current indexable sources"| Worker
+  Worker -->|"Updated embeddings"| QFFRepo
 ```
 
-## User Interactions
+## User workflows
 
-| User type | System component | Business outcome |
+| Workspace | User action | Result |
 | --- | --- | --- |
-| Identity user | QFFIdentity | **Manage identity.** Maintain profile, preferences and contacts; interact with Buddy and review proposals. |
-| Identity user | QFFIdentity | **View my digital twin.** Request a view of their selected fixture identity and explore insights based on identity information and external observations. QFFIdentity obtains the twin view from IDT. |
-| Identity user | QFFMatcher | **Discover connections.** Receive matching suggestions and explanations without exposing another person's private information. |
-| External party | IDT Public API | **Interact directly with an identity.** Query its twin and contribute observations without directly changing identity information. |
-| External party | QFF Expert UI | **Conduct analytics.** Define searches, inspect findings in an AG Grid dataset, and refine criteria to narrow or expand the candidate list. |
-| Data analyst | QFFViz | **Analyze information.** Explore identity and derived information and review corrections or overrides. |
-| Canonical modeler | QFFModeler | **Curate shared concepts.** Review the catalogue and mappings used for matching and analysis. |
-| Domain specialist | QFF Expert UI | **Collect research insights.** Discover matching fixture identities, ask their twins for further information and iteratively refine the research dataset. |
-| Lineage viewer | QFFLineage | **Understand lineage.** Explore declared datasets and observed runs. |
+| QFFIdentity | Maintain profile, preferences, contexts and owned contacts | Current information remains in Identity Repository. |
+| QFFIdentity / Buddy | Discuss gaps and review suggested changes | Approval writes supported profile/preference/contact changes; archiving preserves proposals without approving them. |
+| View my digital twin | Explore a scenario through IDT | A representative answers from known identity information, preferences and attributed observations. It is separate from Buddy. |
+| Expert | Enter criteria or load an Expert; set **Min. match**; Search | The normal table shows confirmed matches sorted by score descending. Unknowns, non-matches and failures remain in the API response and developer console; there is no customer diagnostics panel. |
+| Expert | Save Expert | Save name, matching criteria and minimum score in the existing QFF Repository LanceDB. Type is not required or displayed. |
+| Research | Search, Find more people, Narrow current candidates, Ask twins | Build and refine an exploratory dataset with a visible research trail. |
+| Research | Save and reopen | Persist named, versioned research steps and findings. Export is not part of the agreed scope. |
 
-## System/Domain Interactions
+Expert starts with an 80% minimum. The user can choose 0–100%; Save Expert persists it with that Expert and selection restores it. The explicit setting takes precedence over percentage wording in the criteria. Configurations use separate columns in QFF Repository’s `expert_configurations` table, rather than a single JSON payload. Changing the minimum clears findings; Search performs a new evaluation. The question occupies a full-width resizable row. Progress appears beside Save Expert while searching, then gives way to the match count. Technical diagnostics, including reported matching token usage, are logged in the browser console.
 
-| Source system | Target system | Information asset |
-| --- | --- | --- |
-| QFFIdentity | Identity Repository | Identity |
-| QFFIdentity | Identity Repository | Preference |
-| QFFIdentity | Identity Repository | Contact |
-| QFFIdentity | Identity Repository | Buddy conversation |
-| Identity user | QFFIdentity | Own twin query |
-| QFFIdentity | IDT | Own twin query |
-| IDT | QFFIdentity | Twin view |
-| IDT | QFFIdentity | Analytical insight |
-| QFFIdentity | Identity user | Twin view |
-| QFFIdentity | Identity user | Analytical insight |
-| External party | IDT | External observation |
-| Identity Repository | IDT | Identity |
-| Identity Repository | IDT | External observation |
-| IDT | Identity Repository | External observation |
-| Identity Repository | QFFMatcher | Identity |
-| Identity Repository | QFFMatcher | Preference |
-| QFF Repository | QFFMatcher | Derived matching information |
-| External party | QFF Expert UI | Agent definition |
-| QFF Expert UI | QFF Expert | Agent definition |
-| QFF Expert UI | QFF Expert | Agent execution request |
-| QFF Expert | QFF Expert UI | Dataset |
-| QFF Expert UI | External party | Dataset |
-| QFF Expert UI | QFF Expert | Revised search criterion |
-| QFF Expert | QFFMatcher | Matching request |
-| QFFMatcher | QFF Expert | Matching identity ID and short summary |
-| QFF Expert | IDT | Identity question and matching context |
-| IDT | QFF Expert | Finding and information gap |
-| QFF Expert | QFF Repository | Analytical result |
-| Identity Repository | QFFViz | Identity |
-| QFFViz | Identity Repository | Identity correction |
-| QFF Repository | QFFViz | Derived information |
-| QFFViz | QFF Repository | Analyst override |
-| Identity Repository | Semantic derivation | Preference |
-| QFF Repository | Semantic derivation | Concept catalogue |
-| Semantic derivation | QFF Repository | Derived mapping |
-| QFFModeler | Semantic derivation | Derivation request |
-| Identity Repository | QFFModeler | Preference |
-| QFFModeler | QFF Repository | Concept decision |
-| QFFModeler | QFF Repository | Mapping decision |
-| QFF Repository | QFFModeler | Concept catalogue |
-| Lineage records | QFFLineage | Lineage metadata |
-| QFF Expert UI | Domain specialist | Dataset |
-| Identity Repository | LLM provider | Buddy request |
-| LLM provider | Identity Repository | Buddy response |
-| IDT | LLM provider | Analytical context |
-| LLM provider | IDT | Analytical response |
-| QFF Expert | LLM provider | Analytical instruction |
-| LLM provider | QFF Expert | Analytical response |
+## What a match means
 
-## Related Contexts
+AI extracts preference conditions only and evaluates each against current active preferences. Personal attributes (residence, student/parent status, occupation, possessions and financial means) are excluded even when explicitly requested. “Likes studying” can match a preference; “is a student” cannot. Friendship discovery requires confirmed interest in making friends; unknown willingness gives 0% when no requested preference is supported. Code validates source ownership and exact citations, applies declared shared requirements across audience alternatives, evaluates required AND/OR conditions and calculates the score. Requester occupation and offered services are separated from candidate requirements in the existing Matcher prompt; this is not a separate AI service. Explicit clarification remains necessary when a location or other condition could apply to only one audience. The default weight is 1 for each applicable condition.
 
-- [QFFIdentity](./QFFIdentity/business-context.md), [Identity Repository](./IdentityRepository/business-context.md), and [IDT](./IDT/func/business-context.md)
-- [QFFMatcher](./QFFMatcher/readme.md), [QFF Repository](./QFFRepository/business-context.md), and [QFF Expert](./QFFExpert/business-context.md)
-- [QFFViz](./QFFViz/readme.md), [QFFModeler](./QFFModeler/readme.md), and [QFFLineage](./QFFLineage/README.md)
+**Match score = matched known-condition weight / total known-condition weight × 100.**
+
+Unknown conditions are excluded from that denominator. Evidence coverage separately reports how much of the applicable condition set is known. A high score with low coverage does not mean every condition is confirmed. The score is not purchase probability or embedding similarity.
+
+- A failed mandatory requirement prevents a match, regardless of score.
+- An unknown required gate, or no known conditions, yields Missing info.
+- A satisfied required gate and a positive score at or above the chosen minimum yields Match. Zero supported preferences never yields a confirmed match, even with a 0% minimum.
+- Invalid or unverifiable model responses remain failed checks, not non-matches.
+
+An Expert search uses one batched Matcher AI assessment plus one query-embedding call. Ask twin and Research narrowing use separate IDT calls; Buddy also has its own calls. Expert itself does not directly call an LLM. Current vector search orders all fixture candidates and their sources; it does not prune the list to a top-k subset.
+
+## Data and learning boundaries
+
+Identity Repository owns source JSON, Buddy conversations, archived proposals, contacts and Missing Info. Matcher reads profiles through the existing API but projects only active preferences with contexts/affinities into matching; display names are metadata. It excludes profile details and relations; it does not receive private Buddy conversations or owned contact notes. IDT uses its separate source view, including profile attributes and attributed external observations, for answers. Its Research match classification uses preferences only, with separate preference citations and the existing independent review. A matching result or twin answer never automatically becomes a confirmed identity fact.
+
+Expert conditional searches can register unanswered conditions in the existing identity-owned Missing Info/Buddy queue. Registration does not make an additional per-person AI call. The user can discuss a question with Buddy and approve a supported update. Missing Info/Buddy may still learn attributes, preferences or other information; learning a fact does not authorize matching on it. The next search reads the latest approved preferences; the embedding index catches up through periodic reconciliation.
+
+QFF Repository owns Expert configurations, the derived vector index and saved research snapshots in its existing LanceDB dataset. Expert owns research-manifest JSON. Legacy Expert configuration JSON is imported without changing the original backup files; subsequent configuration edits use LanceDB. See [Expert storage and viewing saved records](./QFFExpert/expert-storage.md#viewing-the-table).
+
+Semantic Derivation reads current sources through APIs and embeds changed text. Identity/source IDs and revisions keep records separate. This is minute-based snapshot reconciliation, not database-log CDC; worker polling adds another interval and generation time.
+
+The fixture set has seven identities: six enriched synthetic profiles and a sparse JIO control. Recent property, baby-product, car and broadband scenarios are labelled personal details in profile JSON, not separate structured preferences, so those details no longer establish matches. They are preserved without automatic conversion. See the [fixture verification report](./QFFExpert/fixture-testing.md) for measured results and measured limitations; the latest dated verification supersedes the initial run.
+
+## Wider ecosystem and planned work
+
+QFFViz, QFFModeler and QFFLineage remain separate workspaces for analysis, canonical-model stewardship and lineage. Their broader correction/override, canonical derivation and match-transaction flows are not implied to be implemented by the Expert fixture diagram above. External observation submission through IDT, production access policies and binding transactions are not introduced here.
+
+## Related documentation
+
+- [System architecture and runtime boundaries](./ARCHITECTURE_DIAGRAM.md)
+- [Expert business context](./QFFExpert/business-context.md) and [conditional matching](./QFFExpert/conditional-matching.md)
+- [Matcher business context](./QFFMatcher/business-context.md)
+- [Identity Repository business context](./IdentityRepository/business-context.md) and [IDT business context](./IDT/func/business-context.md)
+- [QFF Repository business context](./QFFRepository/business-context.md) and [embedding refresh](./SemanticDerivation/README.md)
+- [QFFViz](./QFFViz/readme.md), [QFFModeler](./QFFModeler/readme.md), [QFFLineage](./QFFLineage/README.md)

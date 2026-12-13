@@ -1,91 +1,76 @@
-# Identity Repository Business Context
+# Identity Repository — Business Context
 
-The [Expert fixture research design](./design-architecture.md) adds Matcher as a read-only consumer of all fixture identities. Expert calls Matcher and IDT, not this repository directly. Pairwise IDs and security filtering are not required in this workflow. Access-control and external-input submission descriptions below are broader planned capabilities, not implemented fixture prerequisites.
+Updated 10 December 2026. Identity Repository owns identity source records, the Buddy personal assistant, reviewed updates and knowledge gaps. IDT is a separate representative service. Expert reaches source information through Matcher and IDT, not by reading this repository directly.
+
+## Implemented context
 
 ```mermaid
 flowchart LR
-  User("👤<br/>Identity user")
-  External("👤<br/>External party")
-  Operator("👤<br/>Dashboard operator")
-
-  QFFIdentity["QFFIdentity<br/>User UI"]
-  QFFViz["QFFViz<br/>Analytics UI"]
-  IDT["IDT Public API<br/>Identity's Digital Face"]
-  Dashboard["Dashboard<br/>Agent orchestrator"]
-  Matcher["Matcher service"]
-  MissingInfo["Missing Info<br/>Knowledge gaps"]
-
-  subgraph Repo["Identity Repository<br/>Bounded Context"]
-    API["Identity Repository API"]
-    subgraph Records["Current user's saved records"]
-      ProfileData["Profile records"]
-      PreferenceData["Preference and context records"]
-      ContactData["Contact records<br/>What this user knows about others"]
-      MemoryData["Buddy memory and recommendation records"]
-    end
-    BuddyBackend["AI Buddy backend<br/>Prepares context and generates replies"]
-    Missing["Identity-owned Missing Info record<br/>Original request and linked Buddy question"]
+  User["Identity user"]
+  UI["QFFIdentity UI"]
+  IDT["IDT representative"]
+  Matcher["Matcher"]
+  Dashboard["Dashboard agents"]
+  Worker["Semantic Derivation"]
+  QFF["QFF Repository"]
+  LLM["LLM provider"]
+  subgraph Repo["Identity Repository"]
+    API["Profile, preference, contact and source APIs"]
+    Records["Identity-owned JSON<br/>Profile, preferences, contexts,<br/>contacts and observations"]
+    Buddy["Buddy backend"]
+    Memory["Buddy conversations, memory,<br/>proposals, archive and approvals"]
+    Missing["Missing Info and linked questions"]
+    Capture["Minute-based source revision reconciliation"]
   end
-
-  LLM["LLM Provider<br/>OpenAI-compatible"]
-
-  User -->|"Manage profile<br/>Chat with Buddy<br/>Approve proposals"| QFFIdentity
-  User -->|"Answer knowledge gaps"| MissingInfo
-  External -->|"Query/interact with<br/>identity's public face"| IDT
-  User -->|"Analyze with<br/>synthetic data"| QFFViz
-  Operator -->|"Configure agents"| Dashboard
-
-  QFFIdentity -->|"Identity + Preferences"| API
-  QFFIdentity -->|"Contacts + Relations"| API
-  QFFIdentity -->|"Buddy conversations"| API
-  QFFIdentity -->|"Approvals"| API
-  QFFIdentity -->|"Access Control"| API
-  MissingInfo -->|"Knowledge gaps"| API
-  MissingInfo -->|"Answers"| API
-  IDT -->|"Read: Identity + Input Data<br/>Write: Input Records"| API
-  IDT -->|"Read: Access Records"| API
-  API -->|"Fixture identity and preference"| Matcher
-  QFFViz -->|"Identity<br/>(read-only)"| API
-  Dashboard -->|"Identity"| API
-  Dashboard -->|"Knowledge gaps"| API
-  API -->|"Buddy message"| LLM
-  API -->|"Preference proposals"| LLM
+  User <-->|"Manage, chat, review and approve"| UI
+  UI <--> API
+  UI <--> Buddy
+  UI <--> Missing
+  API <--> Records
+  Records -->|"Latest owned context"| Buddy
+  Buddy <--> Memory
+  Buddy <-->|"Generate replies and proposals"| LLM
+  Buddy -->|"Apply reviewed updates"| Records
+  Missing -->|"Dedicated question conversation"| Buddy
+  IDT -->|"Read twin source view"| API
+  Matcher -->|"Read profiles; match active preferences only"| API
+  Matcher -->|"Register Expert gaps"| Missing
+  Dashboard -->|"Read configured identity"| API
+  Dashboard -->|"Submit unanswered questions"| Missing
+  Capture --> Records
+  Capture -->|"Coalesced revision notifications"| QFF
+  Worker -->|"Read index source view"| API
 ```
 
-| User type | System component | Business Outcome |
-| --- | --- | --- |
-| Identity user | QFFIdentity | **Manage profile.** View, create, or delete a profile to act as a person. |
-| Identity user | QFFIdentity | **Edit personal details.** Change or add name, age, gender, location, occupation, summary, and custom fields. |
-| Identity user | QFFIdentity | **Manage preferences.** Add, search, edit and delete preferences and the contexts they apply in. |
-| Identity user | QFFIdentity | **Manage contacts.** Create, view, and edit personal notes about other people. |
-| Identity user | QFFIdentity | **Interact with Buddy.** Chat, write diary entries, ask for reply suggestions, review and approve proposals, or delete conversations. |
-| Identity user | QFFIdentity | **Control external access.** Grant or revoke which external parties can access their digital twin and what fields are visible. |
-| Identity user | Missing Info | **Answer knowledge gaps.** Review questions that agents could not answer from this identity's information; provide answers with optional Buddy assistance. |
-| Analyst (using synthetic data) | QFFViz | **Analyze identities.** View fixture profiles and their properties for analysis purposes. Read-only access. |
-| External party (analyst, service, individual) | IDT Public API | **Interact with identity's public face.** Query digital twin, view analytical insights, provide observations or input (per access record). |
-| Dashboard operator | Dashboard | **Configure agent scenarios.** Select identities for agents to use, then start a run. Agents read their identity and record inputs. |
+## User outcomes and authority
 
-| Source | Target | Information Asset |
-| --- | --- | --- |
-| QFFIdentity | Identity Repository | Identity (user profile: name, age, gender, location, occupation, summary, custom fields) |
-| QFFIdentity | Identity Repository | Preference (setting, applicable context, revision state) |
-| QFFIdentity | Identity Repository | Contact knowledge (the current user's notes and preferences recorded about another person) |
-| QFFIdentity | Identity Repository | Buddy conversation (chat, diary entries, approval decisions) |
-| QFFIdentity | Identity Repository | Approval decision (accepted or rejected proposal for preference, profile field, contact) |
-| QFFIdentity | Identity Repository | Analyst Access Record (who can access this identity's public face and what fields) |
-| QFFViz | Identity Repository | Identity (read-only; for analytics) |
-| Identity Repository | Matcher service | Fixture identity and preference |
-| Missing Info | Identity Repository | Missing Info question (unanswered gap from agent execution) |
-| Missing Info | Identity Repository | Missing Info answer (user-provided response to a knowledge gap) |
-| IDT Public API | Identity Repository | Identity (read-only) |
-| IDT Public API | Identity Repository | Input data record (read-only) |
-| IDT Public API | Identity Repository | Analyst Access Record (for authorization checks) |
-| IDT Public API | Identity Repository | Input data record (observations, measurements, events from external parties) |
-| Dashboard | Identity Repository | Identity (agent's configured profile) |
-| Dashboard | Identity Repository | Input record (agent-observed or recorded input about the identity) |
-| Dashboard | Identity Repository | Missing Info question (gap to record from agent execution) |
-| Identity Repository | LLM Provider | Buddy message (conversation request for reply or guidance) |
-| Identity Repository | LLM Provider | Preference proposal (AI-generated suggestions for preferences or profile updates) |
+| Action | Stored outcome |
+| --- | --- |
+| Edit profile | Identity fields and labelled personal details, with revision checks. |
+| Edit preferences/contexts | Interests, wants, values and boundaries with context affinities and stable preference IDs. |
+| Maintain contacts | What the current user knows about a contact; never the contact's authoritative profile. |
+| Chat with Buddy | Conversation-scoped memory, replies and proposed changes. Buddy runs in this backend, not the browser. |
+| Accept a proposal | Reviewed, supported update through the existing approval workflow. |
+| Archive a proposal | Retain its content/history outside active review; archiving does not approve it. |
+| Review Missing Info | See unanswered questions, discuss them with Buddy and approve supported updates. |
 
+Practical recommendation feedback such as Another suggestion or Not for now stays in its conversation and does not automatically create authoritative preferences. Neither an Expert search nor a twin response silently approves identity changes.
 
-Practical recommendations remain part of Buddy conversation, distinct from profile-change proposals. Buddy considers the current request and constraints before saved interests or goals. Recommendation replies can receive **Another suggestion** or **Not for now** feedback, saved within the current conversation. These actions never approve or create profile changes; ordinary later proposals still require owner review. This local workflow does not depend on IDT, Offers, Expert services or production authentication.
+## Consumer-specific data
+
+- **Buddy:** latest owned personal information, preferences/boundaries, contexts, contact notes and conversation/memory context through the existing Buddy mechanism.
+- **Matcher:** active preferences with kind and signed context affinities, projected from the existing profile response. Profile attributes and relations are excluded from matching. Private Buddy conversations, contact notes and pending proposals are excluded. Matcher can register knowledge gaps but cannot approve source facts.
+- **IDT:** the separate twin-source view, including identity information, preferences and attributed external observations. Buddy and IDT are not the same role.
+- **Embedding worker:** indexable profile fields/details and active preference text. Private conversations, contacts, relations and external observations are not indexed in this implemented slice.
+
+Questions from conditional Expert searches enter the existing identity-owned Missing Info/Buddy queue. Registration deduplicates questions and does not add a separate AI call per identity. Dashboard ingestion retains its existing Buddy question preparation behavior. User-approved answers can update the owner’s source records and resolve linked questions.
+
+## Refresh and fixture status
+
+Direct JSON edits and API updates are detected by minute-based revision reconciliation when enabled. Identity Repository sends coalesced change batches to QFF Repository; a separate worker processes pending embeddings. This is snapshot reconciliation rather than database-log CDC. Matcher reads current facts independently of index freshness.
+
+There are seven reviewed fixture profiles. Six have clearly labelled synthetic property, baby-product, car and broadband details. These latest scenario preferences are embedded in personal-detail text rather than separately added preference objects. JIO remains sparse as an unknown-data control. Existing preferences, including Daniel's approved golf interest, remain preserved.
+
+Fixture guards and existing identity ownership checks remain. Production login/access-record enforcement and broader external-observation submission through IDT are deferred. These future capabilities are not required to run the current fixture workflow.
+
+See [repository implementation](./readme.md), [Expert matching](../QFFExpert/conditional-matching.md), [IDT context](../IDT/func/business-context.md), [embedding refresh](../SemanticDerivation/README.md), and the [top-level business context](../business-context.md).

@@ -1,10 +1,10 @@
 # Identity Repository — Expert Search Architecture
 
-Status: existing fixture source APIs, planned Expert/Matcher integration. Follow the [agreed fixture workflow](../QFFExpert/design-architecture.md).
+Status: fixture source APIs, Expert/Matcher integration, Missing Info registration and batched index notifications implemented. Updated 10 December 2026. Follow the [agreed fixture workflow](../QFFExpert/design-architecture.md).
 
 ## Role and boundaries
 
-Identity Repository remains the authority for identity source records and separately attributed external observations. Matcher compares search criteria against all fixture identities via this API. IDT reads the selected identity's current sources to answer Expert follow-ups. Expert and Expert UI do not call Identity Repository directly.
+Identity Repository remains the authority for identity source records and separately attributed external observations. Matcher compares preference criteria against all fixture identities via this API, projecting active preferences only. Attributes remain available to Buddy and factual IDT answers but do not determine a match. IDT reads the selected identity's current sources to answer Expert follow-ups. Expert and Expert UI do not call Identity Repository directly.
 
 ```mermaid
 flowchart LR
@@ -25,11 +25,11 @@ See [src/index.ts](./src/index.ts), [src/twin-source.ts](./src/twin-source.ts) a
 
 ## Source ownership
 
-Matcher and IDT read data; matching explanations, Expert criteria and result datasets do not overwrite identity records. Buddy interactions and existing owner editing/approval paths keep their current responsibilities. An Expert research execution is not implicitly a Buddy conversation or an external observation submission.
+Matcher and IDT read source data; Matcher may also register identity-owned Missing Info questions through the dedicated API. Neither can approve source updates; matching explanations, Expert criteria and result datasets do not overwrite identity records. Buddy interactions and existing owner editing/approval paths keep their current responsibilities. An Expert research execution is not implicitly a Buddy conversation or an external observation submission.
 
-## Before implementation
+## Current integration
 
-Confirm which existing source fields the matching contract needs and how a complete all-fixture comparison is coordinated. Add repository APIs only if a concrete gap is identified. The workflow does not require duplicating profiles into an Expert store or inventing a new identity schema.
+Matcher reads every fixture through existing source APIs. Conditional Expert requests can register questions at `POST /api/v1/profiles/{externalId}/missing-info/expert`. Index-source reads and minute-batched notifications support the separate embedding worker. No duplicated Expert profile store or new identity schema is needed. See the [business context](./business-context.md) for Buddy, source-view and approval boundaries.
 
 ## Verification
 
