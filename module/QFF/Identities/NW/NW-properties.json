@@ -1,0 +1,118 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying a car this year",
+      "definition": "I want to buy a car within the next twelve months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "b501ae5a-965f-4774-87c7-a90104afbbad"
+    },
+    {
+      "keyword": "Battery-electric car",
+      "definition": "I do not want a battery-electric car; I want a plug-in hybrid instead.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.9
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "dc3e3d77-92b6-47d8-bc6d-432d5e4c7038"
+    },
+    {
+      "keyword": "Five-seat car",
+      "definition": "I want a car with at least five seats.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "90e318f1-63d4-4497-9899-28fdc8848c85"
+    },
+    {
+      "keyword": "Buying a new car",
+      "definition": "I do not want a new car; I want a used car only.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.9
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "b8cb50ed-e1a0-4ef8-890a-8839e4dfd078"
+    },
+    {
+      "keyword": "Home charging",
+      "definition": "I want to charge my next plug-in hybrid at home.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "974695ab-b42e-447e-9d6f-0a9b069a0456"
+    },
+    {
+      "keyword": "Playing golf",
+      "definition": "I dislike playing golf and do not want to join golf outings.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "preference_id": "ea7ac7c8-d867-47b6-8fd8-9a1c2d32c8e6"
+    },
+    {
+      "keyword": "Live music",
+      "definition": "I enjoy live rock music.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "0a5241b5-59aa-4929-ae15-f69c5b593ec4"
+    },
+    {
+      "keyword": "Strategy games",
+      "definition": "I enjoy cooperative strategy board games.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "5b29c239-2a63-454c-8fbd-efc0aa7e59c9"
+    },
+    {
+      "keyword": "Low-pressure recreation",
+      "definition": "I prefer leisure activities without pressure to compete.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "5b1ac81e-3712-4fee-a5ae-4294cf848a0a"
+    }
+  ],
+  "identity_id": "NW"
+}

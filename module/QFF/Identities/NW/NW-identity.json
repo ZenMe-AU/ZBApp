@@ -1,0 +1,13 @@
+{
+  "name": "Noah Williams",
+  "location": "Newcastle, New South Wales, Australia",
+  "occupation": "Sound technician",
+  "summary": "I enjoy live music, weekend drives and playing strategy games.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "NW"
+}

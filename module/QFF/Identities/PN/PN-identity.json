@@ -1,0 +1,13 @@
+{
+  "name": "Priya Nair",
+  "location": "Ipswich, Queensland, Australia",
+  "occupation": "Physiotherapist",
+  "summary": "I am planning a long-term home purchase and prefer quiet downtime with my existing friends.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "PN"
+}

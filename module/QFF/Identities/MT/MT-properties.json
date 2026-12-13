@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Disposable diaper purchases",
+      "definition": "I plan to buy disposable diapers regularly for my own baby.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "5a11015b-fa9a-454c-8916-aa873572a9ec"
+    },
+    {
+      "keyword": "Fragrance-free diapers",
+      "definition": "I prefer fragrance-free disposable diapers.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "c9abebe4-c511-460a-9704-e06247a27638"
+    },
+    {
+      "keyword": "Plant-based diapers",
+      "definition": "I prefer diapers made with plant-based materials.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "e6f735a9-ccde-433e-9616-0913739712dc"
+    },
+    {
+      "keyword": "Monthly diaper subscription",
+      "definition": "I want a monthly diaper delivery subscription.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "d19bb4da-c20f-4d35-9854-fce255fb859f"
+    },
+    {
+      "keyword": "Compostable diaper packaging",
+      "definition": "I prefer compostable outer packaging for my diaper purchases.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "7742ada4-d864-4e05-8a00-b0cef4530bc0"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I enjoy easy walks through parks.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "e8412526-749f-460f-bb07-5b908d3d3c05"
+    },
+    {
+      "keyword": "Photography",
+      "definition": "I like taking photos of plants and everyday life.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "10958c84-fa48-452a-a6aa-3ec630a16cd4"
+    },
+    {
+      "keyword": "Studying",
+      "definition": "I enjoy studying new subjects and learning with other people.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "7d307c4c-f484-4622-b35a-42d82d00e7ea"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I want to make new friends through relaxed shared activities.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "60e0ca79-cfa9-4f6d-96d7-e96715010843"
+    },
+    {
+      "keyword": "Low-waste shopping",
+      "definition": "I value reducing unnecessary packaging when I shop.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "292db732-ec7e-466d-877f-0096d287fd70"
+    }
+  ],
+  "identity_id": "MT"
+}

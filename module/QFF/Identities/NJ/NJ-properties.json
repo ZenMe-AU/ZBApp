@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying in Brisbane CBD",
+      "definition": "I want to buy a home in Brisbane CBD; that is my required purchase area.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "152fa48f-038c-40f8-9bd8-58eab9fd500b"
+    },
+    {
+      "keyword": "Apartment living",
+      "definition": "I prefer a residential apartment rather than a detached house.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "18ffa19e-6cb8-4b83-92df-ea6a8a750be9"
+    },
+    {
+      "keyword": "Buying within six months",
+      "definition": "I intend to buy my home within the next six months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "0774d305-e098-482b-9259-73a35f3f9c5d"
+    },
+    {
+      "keyword": "Walkable property location",
+      "definition": "I want my future home within walking distance of everyday shops.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "a732ed6d-72df-45de-91d9-9c91b914f015"
+    },
+    {
+      "keyword": "Pet-friendly building",
+      "definition": "I want a pet-friendly building that permits a cat.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "198d2d90-af72-480d-8146-80ddf52a50c8"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I enjoy leisurely walks beside the river.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "24c773a5-9287-47fd-b3b8-8e3cbe3c0105"
+    },
+    {
+      "keyword": "Photography",
+      "definition": "I enjoy taking photographs of birds and local streets.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.83
+        }
+      ],
+      "preference_id": "e076bf17-b80c-4f97-af4d-4b775bdccd82"
+    },
+    {
+      "keyword": "Coffee",
+      "definition": "I enjoy trying independent coffee shops.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "f4a85293-c066-464e-bcd8-41973a047983"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I want to make new friends and am open to meeting people through relaxed activities.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "30228da6-53fb-476e-9ef6-aa1b9e9253a8"
+    },
+    {
+      "keyword": "Honest communication",
+      "definition": "I value honest, considerate communication.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "2b7f6e55-a389-40d5-b7fd-70599dd1bc04"
+    }
+  ],
+  "identity_id": "NJ"
+}

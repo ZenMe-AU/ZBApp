@@ -1,0 +1,13 @@
+{
+  "name": "Lucas Martin",
+  "location": "Sunshine Coast, Queensland, Australia",
+  "occupation": "Building surveyor",
+  "summary": "I enjoy golf, outdoor activities and comparing technology before making purchases.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "LM"
+}

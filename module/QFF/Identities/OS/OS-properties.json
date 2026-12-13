@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying in Brisbane CBD",
+      "definition": "I want to buy a residential property in Brisbane CBD.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "b3e55aed-cd5c-4b39-a68b-a7b239b8a63b"
+    },
+    {
+      "keyword": "Apartment living",
+      "definition": "I prefer a residential apartment.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "bfd17ea8-0fee-40c7-819f-fa0a519e400e"
+    },
+    {
+      "keyword": "Buying within six months",
+      "definition": "I do not want to buy within six months; I plan to wait at least twelve months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "9b441b8b-8d94-46ae-9611-5ef70a3d6a1f"
+    },
+    {
+      "keyword": "Walkable property location",
+      "definition": "I want a home within walking distance of everyday shops.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "14e3b207-cbf5-4f9b-9b18-8908b3721edd"
+    },
+    {
+      "keyword": "Pet-friendly building",
+      "definition": "I want a pet-friendly building so I can keep a dog.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "7c2daab4-ddda-49f3-bd1b-46e723e88a20"
+    },
+    {
+      "keyword": "Moderate hiking",
+      "definition": "I enjoy moderate hikes with breaks to look at the scenery.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "f69ee56a-255d-4a98-bb29-51d956f6cca1"
+    },
+    {
+      "keyword": "Live music",
+      "definition": "I like live acoustic music and small concerts.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "b25df43b-812e-4255-9317-a733d90a096d"
+    },
+    {
+      "keyword": "Gardening",
+      "definition": "I enjoy growing herbs and vegetables.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "2baaa624-993b-4abe-ae1d-5b2531acf6c1"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I am open to making new friends through shared hobbies.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "9b896db9-c4ff-483e-a747-33e6b54171a6"
+    },
+    {
+      "keyword": "Reliability",
+      "definition": "I value people keeping the plans they agree to.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "c61f0762-84f5-4753-8ba1-b364d2adc594"
+    }
+  ],
+  "identity_id": "OS"
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Hannah Wilson",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Part-time postgraduate student and administrator",
+  "summary": "I keep household purchases flexible and enjoy gardening and peaceful walks.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "HW"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Nora Jensen",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Library assistant",
+  "summary": "I prefer a walkable home and relaxed outdoor activities. I am exploring my first property purchase.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    },
+    {
+      "label": "First-home buyer",
+      "value": "This would be my first property purchase."
+    }
+  ],
+  "identity_id": "NJ"
+}

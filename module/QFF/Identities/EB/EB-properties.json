@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Disposable diaper purchases",
+      "definition": "I want to buy disposable diapers regularly for my own baby.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "5bb78acb-8233-4718-ab5d-06a0413dab42"
+    },
+    {
+      "keyword": "Fragrance-free diapers",
+      "definition": "I prefer fragrance-free diapers.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "c00f0a6e-5bb4-44e0-b3ff-c03de0ffc925"
+    },
+    {
+      "keyword": "Plant-based diapers",
+      "definition": "I do not want plant-based diaper materials; I prefer conventional synthetic absorbent materials.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.7
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "f4bda775-3417-4e5d-877e-5eefbb64b8dc"
+    },
+    {
+      "keyword": "Monthly diaper subscription",
+      "definition": "I want a monthly diaper subscription.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "27d2337d-b04d-4cfa-9659-465797548ae3"
+    },
+    {
+      "keyword": "Compostable diaper packaging",
+      "definition": "I prefer compostable outer packaging for diapers.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "9be41f15-20f7-4d30-aa92-07379eda682e"
+    },
+    {
+      "keyword": "Cycling",
+      "definition": "I enjoy relaxed weekend bike rides.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "84c69212-53c4-4e62-b587-84910817cbdd"
+    },
+    {
+      "keyword": "Live music",
+      "definition": "I enjoy hearing local bands play live.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "011f315c-d734-4358-9928-bac46de79fa8"
+    },
+    {
+      "keyword": "Coffee",
+      "definition": "I like trying different coffee roasts.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "ccf414a3-53e9-45f4-832d-0af79b75bee3"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I am interested in making new friends who share my hobbies.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "75813b6c-81df-4e8a-b1d0-cf9510c91276"
+    },
+    {
+      "keyword": "Repairing things",
+      "definition": "I prefer repairing useful equipment before replacing it.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "94a5e35e-2f8e-4b5e-a6d1-8a1913a1d03d"
+    }
+  ],
+  "identity_id": "EB"
+}

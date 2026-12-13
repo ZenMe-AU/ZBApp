@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Changing broadband",
+      "definition": "I want to switch my home broadband service within six months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "d23fa128-46ab-4ef0-a23b-7394685482e9"
+    },
+    {
+      "keyword": "Fast broadband",
+      "definition": "I want at least 250 Mbps home broadband.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "2b451d6d-17f8-4984-98c5-836b8a7c66de"
+    },
+    {
+      "keyword": "Month-to-month broadband",
+      "definition": "I do not want a month-to-month broadband contract; I prefer a fixed twelve-month contract.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "cad6f104-df9b-4832-a4bf-8e7838d1fed6"
+    },
+    {
+      "keyword": "Unlimited broadband data",
+      "definition": "I want unlimited broadband data.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "90687ef9-9169-4d92-8db9-5c6991effacf"
+    },
+    {
+      "keyword": "Australian phone support",
+      "definition": "I prefer Australian-based phone support for broadband.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "ea77fdf4-2128-41fd-8515-db70d0482b11"
+    },
+    {
+      "keyword": "Live music",
+      "definition": "I enjoy live jazz and acoustic concerts.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "84680b93-0538-44c4-b251-9d49ea86dd55"
+    },
+    {
+      "keyword": "Studying",
+      "definition": "I enjoy studying languages and practising with other learners.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "661bf20e-c3e8-4f97-a0e1-87fa0f0cc4ed"
+    },
+    {
+      "keyword": "Cooking",
+      "definition": "I like trying new recipes and sharing meals.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "715a62e3-0498-4bf3-81be-dfd4bee56735"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I want to make new friends through shared interests.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "b1ed1210-05b2-4660-9d4e-ba73359a9837"
+    },
+    {
+      "keyword": "Patience",
+      "definition": "I value patient and respectful conversation.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "7101eb31-33a9-4d81-99f3-290d7d2e09a0"
+    }
+  ],
+  "identity_id": "AH"
+}

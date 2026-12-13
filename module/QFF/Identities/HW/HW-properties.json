@@ -1,0 +1,118 @@
+{
+  "preferences": [
+    {
+      "keyword": "Disposable diaper purchases",
+      "definition": "I plan regular disposable diaper purchases for my own toddler.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "f9aec336-6003-4cf3-92c8-62903db40423"
+    },
+    {
+      "keyword": "Fragrance-free diapers",
+      "definition": "I prefer fragrance-free disposable diapers.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "46550ab4-d804-406a-a9b4-8cdd315d4203"
+    },
+    {
+      "keyword": "Plant-based diapers",
+      "definition": "I do not want diapers made with plant-based materials; I prefer conventional materials.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.7
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "32af8d2d-3355-4d7e-9b4d-cdce5fecada6"
+    },
+    {
+      "keyword": "Monthly diaper subscription",
+      "definition": "I do not want a diaper subscription; I prefer one-off purchases as needed.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.9
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "2dfcbf25-91e8-4385-a57b-474de645a31d"
+    },
+    {
+      "keyword": "Compostable diaper packaging",
+      "definition": "I prefer compostable outer packaging for diapers.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "04842e97-4219-4865-9662-be6d5ab4dad6"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I enjoy leisurely walks in green spaces.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "69a775b6-a0e0-4a84-9073-a5613a3d23ae"
+    },
+    {
+      "keyword": "Coffee",
+      "definition": "I enjoy coffee with my existing friends.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "9cece1a2-2821-4ab2-b4d8-c5a6904b2d5c"
+    },
+    {
+      "keyword": "Gardening",
+      "definition": "I like caring for native plants.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "8ddf9030-e798-4039-8e2c-f53cd7b6f2a4"
+    },
+    {
+      "keyword": "Purchase flexibility",
+      "definition": "I value being able to change products without a recurring commitment.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "ddc0edac-ed95-41ca-bab0-6b11a5dda4b9"
+    }
+  ],
+  "identity_id": "HW"
+}

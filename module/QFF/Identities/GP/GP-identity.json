@@ -1,0 +1,13 @@
+{
+  "name": "Grace Park",
+  "location": "Melbourne, Victoria, Australia",
+  "occupation": "Data analyst",
+  "summary": "I enjoy learning, photo walks and collaborative technical projects.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "GP"
+}

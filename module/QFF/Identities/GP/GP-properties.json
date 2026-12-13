@@ -1,0 +1,130 @@
+{
+  "preferences": [
+    {
+      "keyword": "Changing broadband",
+      "definition": "I want to change my home broadband service within the next six months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "6881707f-152d-452b-a3e3-eb12b171b0e0"
+    },
+    {
+      "keyword": "Fast broadband",
+      "definition": "I want at least 250 Mbps broadband; my preferred plan is 500 Mbps.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "0e0ce98c-ab06-4103-aa4c-f36dce63f35e"
+    },
+    {
+      "keyword": "Month-to-month broadband",
+      "definition": "I want a month-to-month broadband contract without a fixed term.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "d0bd92be-243c-413f-a2f5-076974b34cf4"
+    },
+    {
+      "keyword": "Unlimited broadband data",
+      "definition": "I want unlimited home broadband data.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "1393ae3b-a45c-4a4e-b314-4e4c15892ed2"
+    },
+    {
+      "keyword": "Australian phone support",
+      "definition": "I prefer Australian-based phone support for my broadband service.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "119dd940-326e-42ba-91b7-cecd8d16fafc"
+    },
+    {
+      "keyword": "Photography",
+      "definition": "I enjoy photographing architecture and nature.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "ee316a72-25e3-4fef-abe8-32b3556f6949"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I enjoy long walks at an easy pace.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "aad257c2-9fc0-4a1d-86d6-a50fa825cc58"
+    },
+    {
+      "keyword": "Studying",
+      "definition": "I like studying new topics and exchanging what I learn.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "bfc02753-f1d9-495d-81dd-30c75963a7cd"
+    },
+    {
+      "keyword": "Coding",
+      "definition": "I enjoy programming small projects in my spare time.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "ae79e3d1-301c-432a-aad5-4d5f6e53a40f"
+    },
+    {
+      "keyword": "Privacy",
+      "definition": "I value clear privacy policies and control over my data.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "f4f9f37d-36ab-43a7-9772-94643e9e970c"
+    }
+  ],
+  "identity_id": "GP"
+}

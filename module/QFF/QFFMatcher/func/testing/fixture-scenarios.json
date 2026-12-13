@@ -1,22 +1,245 @@
 [
   {
     "name": "Property purchase",
-    "criteria": "Find people who want to buy property in Brisbane CBD (required). Optional preferences: purchase budget at least AUD 600,000; available cash deposit at least AUD 100,000; prefers a residential apartment; intends to buy within 6 months. Current residence is not a requirement.",
-    "expected_matches": { "50": ["AP", "DM", "ET", "LO"], "80": ["AP", "DM"], "100": ["AP"] }
+    "criteria": "Find people who want to buy a home in Brisbane CBD (required). Optional preferences: wants an apartment; intends to buy within six months; wants a home within walking distance of everyday shops; wants a pet-friendly home. Current residence is not a requirement.",
+    "expected_matches": {
+      "50": [
+        "NJ",
+        "OS",
+        "PN"
+      ],
+      "80": [
+        "NJ",
+        "OS"
+      ],
+      "100": [
+        "NJ"
+      ]
+    },
+    "expected_scores": {
+      "NJ": 100,
+      "OS": 80,
+      "PN": 60,
+      "DM": 0
+    },
+    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
   },
   {
     "name": "Diapers",
-    "criteria": "Find people who regularly buy or plan regular disposable diaper purchases for their own infant or toddler (required). Optional preferences: prefers fragrance-free diapers; monthly diaper budget at least AUD 100; wants a monthly diaper subscription; prefers plant-based diaper materials.",
-    "expected_matches": { "50": ["AP", "ET", "LO"], "80": ["AP", "LO"], "100": ["AP"] }
+    "criteria": "Find people who want to buy disposable diapers regularly for their own baby or toddler (required). Optional preferences: prefers fragrance-free diapers; prefers plant-based diaper materials; wants a monthly diaper subscription; prefers compostable outer packaging.",
+    "expected_matches": {
+      "50": [
+        "EB",
+        "HW",
+        "MT"
+      ],
+      "80": [
+        "EB",
+        "MT"
+      ],
+      "100": [
+        "MT"
+      ]
+    },
+    "expected_scores": {
+      "MT": 100,
+      "EB": 80,
+      "HW": 60,
+      "AP": 0
+    },
+    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+  },
+  {
+    "name": "Diapers conversational wording",
+    "criteria": "I sell diapers. Find parents who want regular disposable diaper purchases for their own baby or toddler. This purchase intent is required. Preferably, they want fragrance-free diapers, plant-based materials, a monthly subscription and compostable outer packaging. Do not infer preferences from parenthood.",
+    "expected_matches": {
+      "50": [
+        "EB",
+        "HW",
+        "MT"
+      ],
+      "80": [
+        "EB",
+        "MT"
+      ],
+      "100": [
+        "MT"
+      ]
+    },
+    "expected_scores": {
+      "MT": 100,
+      "EB": 80,
+      "HW": 60
+    },
+    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
   },
   {
     "name": "Cars",
-    "criteria": "Find people who intend to buy a car within 12 months (required). Optional preferences: wants a battery-electric vehicle; car budget at least AUD 50,000; needs at least five seats; will buy new only.",
-    "expected_matches": { "50": ["AP", "DM", "LO", "SC"], "80": ["AP", "DM", "LO"], "100": ["AP"] }
+    "criteria": "Find people who intend to buy a car within twelve months (required). Optional preferences: wants a battery-electric car; wants at least five seats; wants a brand-new car only; wants to charge the car at home.",
+    "expected_matches": {
+      "50": [
+        "LM",
+        "NW",
+        "SA"
+      ],
+      "80": [
+        "LM",
+        "SA"
+      ],
+      "100": [
+        "LM"
+      ]
+    },
+    "expected_scores": {
+      "LM": 100,
+      "SA": 80,
+      "NW": 60,
+      "DM": 0
+    },
+    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
   },
   {
     "name": "Broadband",
-    "criteria": "Find people who want to change their home broadband service within 6 months (required). Optional preferences: needs at least 250 Mbps; monthly broadband budget at least AUD 90; wants a month-to-month contract; wants unlimited data.",
-    "expected_matches": { "50": ["AP", "DM", "ET", "MR"], "80": ["AP", "DM", "MR"], "100": ["AP", "DM"] }
+    "criteria": "Find people who want to change their home broadband service within six months (required). Optional preferences: wants at least 250 Mbps; wants a month-to-month contract; wants unlimited data; prefers Australian-based phone support.",
+    "expected_matches": {
+      "50": [
+        "AH",
+        "GP",
+        "ZB"
+      ],
+      "80": [
+        "AH",
+        "GP"
+      ],
+      "100": [
+        "GP"
+      ]
+    },
+    "expected_scores": {
+      "GP": 100,
+      "AH": 80,
+      "ZB": 60,
+      "DM": 0
+    },
+    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+  },
+  {
+    "name": "Shared leisure interests",
+    "criteria": "Find people who enjoy at least one of these activities: walking, moderate hiking, photography, or live music. Any one is enough.",
+    "thresholds": [
+      80
+    ],
+    "expected_matches": {
+      "80": [
+        "AH",
+        "AP",
+        "DM",
+        "EB",
+        "ET",
+        "GP",
+        "HW",
+        "LM",
+        "LO",
+        "MR",
+        "MT",
+        "NJ",
+        "NW",
+        "OS",
+        "PN",
+        "SA",
+        "SC"
+      ]
+    },
+    "expected_scores": {}
+  },
+  {
+    "name": "Golf and explicit dislike",
+    "criteria": "Find people who enjoy playing golf. This interest is required.",
+    "thresholds": [
+      80
+    ],
+    "expected_matches": {
+      "80": [
+        "DM",
+        "LM",
+        "SA"
+      ]
+    },
+    "expected_scores": {
+      "DM": 100,
+      "LM": 100,
+      "SA": 100,
+      "NW": 0,
+      "ET": 0
+    },
+    "expected_non_matches": [
+      "NW"
+    ],
+    "expected_insufficient_info": [
+      "ET"
+    ]
+  },
+  {
+    "name": "Friendship willingness",
+    "criteria": "Find people who want to make new friends. Their willingness is required; location and occupation are not matching criteria.",
+    "thresholds": [
+      80
+    ],
+    "expected_matches": {
+      "80": [
+        "AH",
+        "EB",
+        "LM",
+        "MT",
+        "NJ",
+        "OS",
+        "SA"
+      ]
+    },
+    "expected_scores": {
+      "ET": 0,
+      "HW": 0,
+      "PN": 0,
+      "ZB": 0
+    },
+    "expected_non_matches": [
+      "PN",
+      "ZB"
+    ],
+    "expected_insufficient_info": [
+      "ET",
+      "HW"
+    ]
+  },
+  {
+    "name": "Language study versus student status",
+    "criteria": "Find people who enjoy studying foreign languages. This interest is required; being a student is not a requirement.",
+    "thresholds": [
+      80
+    ],
+    "expected_matches": {
+      "80": [
+        "AH"
+      ]
+    },
+    "expected_scores": {
+      "HW": 0
+    }
+  },
+  {
+    "name": "Attributes alone do not match",
+    "criteria": "Find people who live in Brisbane or are currently university students. Either attribute is enough.",
+    "thresholds": [
+      80
+    ],
+    "expected_matches": {
+      "80": []
+    },
+    "expected_scores": {
+      "ET": 0,
+      "HW": 0,
+      "NJ": 0
+    },
+    "no_preference_conditions": true
   }
 ]

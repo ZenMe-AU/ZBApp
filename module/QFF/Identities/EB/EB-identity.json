@@ -1,0 +1,13 @@
+{
+  "name": "Ethan Brooks",
+  "location": "Toowoomba, Queensland, Australia",
+  "occupation": "Electrician",
+  "summary": "I like practical household products, cycling and small music venues.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "EB"
+}

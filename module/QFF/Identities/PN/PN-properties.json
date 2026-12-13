@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying in Brisbane CBD",
+      "definition": "I want to buy a home in Brisbane CBD.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "77a428e3-dcfd-4dc1-92b3-9a3a10d947a0"
+    },
+    {
+      "keyword": "Apartment living",
+      "definition": "I do not want an apartment; I want a detached house only.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.9
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "52367874-326b-42a7-8433-8a183061aa44"
+    },
+    {
+      "keyword": "Buying within six months",
+      "definition": "I do not want to buy within six months; my purchase target is eighteen months away.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "db853d30-a112-4fc7-87e6-b59493487904"
+    },
+    {
+      "keyword": "Walkable property location",
+      "definition": "I want a home within walking distance of everyday shops.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "330b7d22-1192-427f-924a-fb2a5b55da83"
+    },
+    {
+      "keyword": "Pet-friendly home",
+      "definition": "I want a pet-friendly home where I can keep my dog.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "f63cff18-4563-4b2f-9012-ee4faead378a"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I enjoy gentle walks in local parks.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "d51cc24a-f7b5-41f1-9624-b815ac358fc4"
+    },
+    {
+      "keyword": "Coffee",
+      "definition": "I enjoy good coffee at quiet cafes.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "c9da2842-5d22-4aba-a32a-97557045d1fb"
+    },
+    {
+      "keyword": "Reading",
+      "definition": "I like reading historical novels.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "248d364d-97ac-42dc-b057-72a77681ea03"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I do not want to make new friends at present; I want to spend my social time with existing friends.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "2fa8e546-9c47-41c7-8be1-cdd0cb891448"
+    },
+    {
+      "keyword": "Quiet time",
+      "definition": "I value quiet time without pressure to socialize.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "51fa235b-d3e3-472f-a871-e7b7bb591096"
+    }
+  ],
+  "identity_id": "PN"
+}

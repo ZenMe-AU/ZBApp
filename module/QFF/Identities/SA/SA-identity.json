@@ -1,0 +1,13 @@
+{
+  "name": "Sofia Alvarez",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Cafe manager",
+  "summary": "I like social golf, cooking and finding useful second-hand products.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "SA"
+}

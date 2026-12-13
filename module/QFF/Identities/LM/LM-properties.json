@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying a car this year",
+      "definition": "I intend to buy a car within the next twelve months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "5ce2f831-ae01-4df1-b93a-e2909c838fc4"
+    },
+    {
+      "keyword": "Battery-electric car",
+      "definition": "I want a battery-electric vehicle, not a petrol or hybrid car.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "def030f0-5f94-4c0b-93ee-6ea8b60d4cda"
+    },
+    {
+      "keyword": "Five-seat car",
+      "definition": "I want a car with at least five seats.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "20b832a7-9dcc-476b-b324-20b82995dd17"
+    },
+    {
+      "keyword": "Buying a new car",
+      "definition": "I want to buy a brand-new car only.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "b723a0d2-838f-4f79-a6bd-ede07487a082"
+    },
+    {
+      "keyword": "Home charging",
+      "definition": "I want to charge my next car at home.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "d0c10159-0c31-4db9-b918-a81cefc27621"
+    },
+    {
+      "keyword": "Playing golf",
+      "definition": "I enjoy playing golf, especially relaxed weekend rounds.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "c3ae43b4-e9ef-46c5-b785-fb7a22376733"
+    },
+    {
+      "keyword": "Moderate hiking",
+      "definition": "I like moderate hiking on marked trails.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "67ceca2e-03ae-464f-b705-1c9b54343a76"
+    },
+    {
+      "keyword": "Technology",
+      "definition": "I enjoy learning how new consumer technology works.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "357e1d93-e584-4e5f-b31c-50fc01bf83a0"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I want to make new friends through shared recreational activities.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "3db88489-468c-4329-b855-254756f14840"
+    },
+    {
+      "keyword": "Clear product information",
+      "definition": "I value clear specifications and honest product advice.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "723c3fb1-4807-4142-b20b-19e0f1af8293"
+    }
+  ],
+  "identity_id": "LM"
+}

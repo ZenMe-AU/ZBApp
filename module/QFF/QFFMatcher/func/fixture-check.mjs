@@ -10,24 +10,43 @@ const sparse = '1ec642f0-01f1-4b91-96b0-6b34dec87847';
 const selected = scenarios.filter(s => !process.env.MATCHER_TEST_SCENARIO || s.name === process.env.MATCHER_TEST_SCENARIO);
 assert(selected.length, 'Unknown fixture scenario');
 for (const scenario of selected) {
-  for (const threshold of [50, 80, 100]) {
-    const criteria = `${scenario.criteria} At least a ${threshold}% match.`;
+  let previousPlan, previousEvaluations;
+  for (const threshold of scenario.thresholds || [50, 80, 100]) {
+    const criteria = scenario.criteria;
     const entry = { scenario: scenario.name, threshold, criteria };
     try {
-      const response = await fetch(`${base}/api/v1/matches`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ criteria, evaluation_mode: 'conditions', record_missing_info: false }), signal: AbortSignal.timeout(120000) });
+      const response = await fetch(`${base}/api/v1/matches`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ criteria, match_threshold: threshold, evaluation_mode: 'conditions', record_missing_info: false }), signal: AbortSignal.timeout(120000) });
       const result = await response.json(); entry.result = result;
       assert.equal(response.status, 200, JSON.stringify(result));
       entry.matches = result.matches.map(r => r.identity_id).sort();
+      if (previousPlan) {
+        assert.equal(result.metrics.plan_cache_hit, 1);
+        assert.deepEqual(result.plan, previousPlan, 'Changing only the threshold must retain the interpretation');
+      }
+      previousPlan = result.plan;
       assert.equal(result.complete, true, JSON.stringify(result.errors));
       assert.equal(result.metrics.ai_calls, 1);
       assert.deepEqual(entry.matches, scenario.expected_matches[threshold]);
       assert(result.insufficient_info.some(r => r.identity_id === sparse), 'Unrecorded JIO facts must remain unknown');
+      const rows = [...result.matches, ...result.non_matches, ...result.insufficient_info];
+      for (const [id, score] of Object.entries(scenario.expected_scores || {})) {
+        assert.equal(rows.find(row => row.identity_id === id)?.evaluation.score, score, `${id}: score must follow its recorded preferences`);
+      }
+      for (const category of ['non_matches', 'insufficient_info']) {
+        for (const id of scenario[`expected_${category}`] || []) {
+          assert(result[category].some(row => row.identity_id === id), `${id}: an explicit denial must stay distinct from missing information`);
+        }
+      }
+      if (scenario.no_preference_conditions) assert.equal(result.plan.conditions.length, 0, 'Attributes must not become preference criteria');
       for (const row of [...result.matches, ...result.non_matches, ...result.insufficient_info]) {
         assert.equal(row.evaluation.threshold, threshold);
         for (const condition of row.evaluation.conditions) {
           if (condition.status !== 'unknown') assert(condition.evidence.length, 'Every known judgment needs saved evidence');
         }
       }
+      const evaluations = [...result.matches, ...result.non_matches, ...result.insufficient_info].map(row => ({ id: row.identity_id, score: row.evaluation.score, required: row.evaluation.required_status, conditions: row.evaluation.conditions.map(c => ({ id: c.id, status: c.status })) })).sort((a, b) => a.id.localeCompare(b.id));
+      if (previousEvaluations) assert.deepEqual(evaluations, previousEvaluations, 'The same fixture facts must retain their condition judgments and scores');
+      previousEvaluations = evaluations;
       entry.passed = true;
     } catch (error) { entry.passed = false; entry.error = error.message; report.failures.push({ scenario: scenario.name, threshold, error: error.message }); }
     report.results.push(entry); await writeFile(output, JSON.stringify(report, null, 2) + '\n');

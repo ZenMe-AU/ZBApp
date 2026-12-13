@@ -1,0 +1,13 @@
+{
+  "name": "Oliver Santos",
+  "location": "Gold Coast, Queensland, Australia",
+  "occupation": "Transport planner",
+  "summary": "I am considering a future move and enjoy outdoor trips and live performances.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "OS"
+}

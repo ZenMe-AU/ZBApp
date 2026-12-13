@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Buying a car this year",
+      "definition": "I intend to buy a car within the next twelve months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "6d414527-f42f-4c7d-991f-c4f82e7d01e5"
+    },
+    {
+      "keyword": "Battery-electric car",
+      "definition": "I want a battery-electric vehicle.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "c84fcf23-b481-4b1d-9558-d1b31d54da2b"
+    },
+    {
+      "keyword": "Five-seat car",
+      "definition": "I want a car with at least five seats.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "998dc099-36aa-4255-8c31-5f82bf6e6573"
+    },
+    {
+      "keyword": "Buying a new car",
+      "definition": "I do not want a brand-new car; I will buy used only.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.9
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "9493fc9e-c9a9-4122-9851-768c8f90f002"
+    },
+    {
+      "keyword": "Home charging",
+      "definition": "I want to charge my next car at home.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "dcc4dea8-d2a6-4eca-bc02-baf856b5278b"
+    },
+    {
+      "keyword": "Playing golf",
+      "definition": "I enjoy playing casual golf with friends.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "3ddd2e18-eb76-4f37-960f-3858cb0b8b09"
+    },
+    {
+      "keyword": "Walking",
+      "definition": "I like walking through parks and along the river.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "8059a342-21b1-4a7e-9d09-ad381bedba7c"
+    },
+    {
+      "keyword": "Cooking",
+      "definition": "I enjoy cooking meals to share with others.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "acb04c95-9caf-47c3-8404-d40e24fc466b"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I am open to making new friends through shared interests.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "aea11579-1b8c-483f-8c44-e4af87dc6f9c"
+    },
+    {
+      "keyword": "Reusing products",
+      "definition": "I prefer reusing good-quality products instead of buying everything new.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "c4554b94-f5b1-4313-bc60-67670c12e764"
+    }
+  ],
+  "identity_id": "SA"
+}

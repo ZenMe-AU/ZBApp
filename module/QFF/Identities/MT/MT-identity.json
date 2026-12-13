@@ -1,0 +1,17 @@
+{
+  "name": "Mei Tan",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Product illustrator",
+  "summary": "I like simple household routines, photography and learning new creative techniques.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    },
+    {
+      "label": "Household",
+      "value": "Lives with a partner and an infant."
+    }
+  ],
+  "identity_id": "MT"
+}

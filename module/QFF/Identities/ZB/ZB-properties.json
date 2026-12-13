@@ -1,0 +1,131 @@
+{
+  "preferences": [
+    {
+      "keyword": "Changing broadband",
+      "definition": "I want to change my home broadband service within six months.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "d9d3e265-3049-4f41-9394-9f6edb2233ad"
+    },
+    {
+      "keyword": "Fast broadband",
+      "definition": "I do not want a 250 Mbps or faster plan; I only want a 100 Mbps plan.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "ab0cdd0e-cc1a-4d8e-8fef-4f98da48a161"
+    },
+    {
+      "keyword": "Month-to-month broadband",
+      "definition": "I do not want a month-to-month broadband plan; I prefer a fixed twelve-month contract.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "55004416-36b3-4bde-b63b-6cca85c0c948"
+    },
+    {
+      "keyword": "Unlimited broadband data",
+      "definition": "I want unlimited broadband data.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "ff63f1d5-452e-4d8a-9052-e1b2883efba9"
+    },
+    {
+      "keyword": "Australian phone support",
+      "definition": "I prefer Australian-based phone support for broadband.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "1b1074b6-a4bf-453e-8b4c-2d6fc734084c"
+    },
+    {
+      "keyword": "Coffee",
+      "definition": "I enjoy good coffee in quiet cafes.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "3670bd91-875d-40d9-91f6-927eb299a52f"
+    },
+    {
+      "keyword": "Art galleries",
+      "definition": "I enjoy visiting art galleries and ceramic exhibitions.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "fb598f62-f552-4990-9e7a-3404b89d4db9"
+    },
+    {
+      "keyword": "Yoga",
+      "definition": "I like gentle yoga as a quiet activity.",
+      "kind": "interest",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "1f9fae27-739d-4d7c-80f2-e399b415ea26"
+    },
+    {
+      "keyword": "Making new friends",
+      "definition": "I am not looking to make new friends at present.",
+      "kind": "want",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -0.8
+        }
+      ],
+      "want_type": "goal",
+      "preference_id": "6a8fc30f-3ab5-4999-9bcf-b098d1a2838d"
+    },
+    {
+      "keyword": "Personal space",
+      "definition": "I value having personal space and time to myself.",
+      "kind": "value",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0.8
+        }
+      ],
+      "preference_id": "56bfccea-62d1-49b5-bb3d-1e271d4c804d"
+    }
+  ],
+  "identity_id": "ZB"
+}

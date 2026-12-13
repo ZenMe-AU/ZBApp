@@ -1,0 +1,13 @@
+{
+  "name": "Zoe Bennett",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Ceramic artist",
+  "summary": "I like quiet creative activities and keeping services simple.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "ZB"
+}

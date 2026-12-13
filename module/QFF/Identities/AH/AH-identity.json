@@ -1,0 +1,13 @@
+{
+  "name": "Amir Hassan",
+  "location": "Brisbane, Queensland, Australia",
+  "occupation": "Chef",
+  "summary": "I enjoy studying languages, cooking for friends and listening to live music.",
+  "details": [
+    {
+      "label": "Fixture provenance",
+      "value": "Entirely synthetic profile for preference matching tests; not a real person."
+    }
+  ],
+  "identity_id": "AH"
+}
