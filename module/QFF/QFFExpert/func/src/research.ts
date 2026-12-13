@@ -35,7 +35,8 @@ export function transport(env = process.env, fetchFn: typeof fetch = fetch): Tra
 function evaluation(v: unknown): ConditionEvaluation | undefined {
   if (v === undefined) return undefined;
   if (!record(v) || ![v.score, v.threshold, v.coverage].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100)
-    || !['matched', 'not_matched', 'unknown'].includes(v.required_status as string) || !text(v.explanation, 2000) || !Array.isArray(v.conditions) || !v.conditions.length || v.conditions.length > 12) throw invalid();
+    || !['matched', 'not_matched', 'unknown'].includes(v.required_status as string) || !text(v.explanation, 2000) || !Array.isArray(v.conditions) || v.conditions.length > 12) throw invalid();
+  if (!v.conditions.length && (v.score !== 0 || v.coverage !== 0 || v.required_status !== 'unknown')) throw invalid();
   for (const c of v.conditions) {
     if (!record(c) || (c.definition_quote !== undefined && !text(c.definition_quote, 500)) || typeof c.applicable !== 'boolean' || !text(c.id, 40) || !text(c.label, 500) || !text(c.reason, 1000) || !text(c.question, 500) || !text(c.explanation, 1000)
       || !['required', 'optional'].includes(c.requirement as string) || !['matched', 'not_matched', 'unknown'].includes(c.status as string) || !Array.isArray(c.evidence)
@@ -83,9 +84,9 @@ export async function search(request: SearchRequest, call: Transport): Promise<R
   if (findings.length !== raw.total_identities) throw invalid();
   if (raw.metrics !== undefined && (!record(raw.metrics) || Object.values(raw.metrics).some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0))) throw invalid();
   if (raw.warnings !== undefined && (!Array.isArray(raw.warnings) || !raw.warnings.every(x => text(x, 1000)))) throw invalid();
-  if (raw.plan !== undefined && (!record(raw.plan) || !text(raw.plan.target, 1000) || !text(raw.plan.interpretation, 2000))) throw invalid();
+  if (raw.plan !== undefined && (!record(raw.plan) || !text(raw.plan.target, 1000) || !text(raw.plan.interpretation, 2000) || (raw.plan.conditions !== undefined && !Array.isArray(raw.plan.conditions)))) throw invalid();
   return { request_id: raw.request_id, complete: raw.complete as boolean, total_identities: raw.total_identities as number, findings,
-    ...(request.evaluation_mode && raw.metrics ? { metrics: raw.metrics as Record<string, number> } : {}), ...(raw.warnings ? { warnings: raw.warnings as string[] } : {}),
+    ...(raw.metrics ? { metrics: raw.metrics as Record<string, number> } : {}), ...(raw.warnings ? { warnings: raw.warnings as string[] } : {}),
     ...(raw.plan ? { plan: raw.plan as ResearchResult['plan'] } : {}) };
 }
 export async function queryTwins(request: QueryRequest, call: Transport): Promise<ResearchResult> {

@@ -13,7 +13,7 @@ test('one query embedding ranks all fixtures and their own sources without dropp
   const embedder={model:{name:'test',version:'1',dimensions:2},async embed(texts:string[]){calls++;assert.deepEqual(texts,['golf']);return [[1,0]];}};
   const fetchFn: typeof fetch=async (url,options)=>{
     assert.equal(new URL(String(url)).pathname,'/api/v1/index/search');
-    assert.deepEqual(JSON.parse(options?.body as string),{model:embedder.model,vector:[1,0]});
+    assert.deepEqual(JSON.parse(options?.body as string),{model:embedder.model,vector:[1,0],source_type:'preference'});
     return Response.json({identities:[{identity_id:'BB',distance:0.1,source_ids:['preference:p1','identity:name']},{identity_id:'REMOVED',distance:0,source_ids:['identity:name']}]});
   };
   const result=await rankCandidates(snapshot,'golf',{},fetchFn,embedder);

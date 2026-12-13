@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMatchingRequest, type MatchingCandidate } from "./contracts.ts";
 import { loadCandidateSnapshot } from "./identity-source.ts";
-import { validateAssessment, matchCandidates } from "./matching.ts";
+import { matchCandidates } from "./matching.ts";
 import { matchingProvider } from "./provider.ts";
 
 const env = { QFF_FIXTURE_MODE: "1" };
@@ -19,7 +19,6 @@ const profile = (id: string, revision = "r1") => ({ profile_revision: revision, 
 } });
 const candidate = (id = "DT"): MatchingCandidate => ({ identity_id: id, display_name: `Synthetic ${id}`, profile_revision: "r1", sources: [{ source_id: "preference:p1", kind: "preference", text: "Enjoys mountain hiking." }] });
 const query = parseMatchingRequest({ criteria: "Find people who enjoy hiking" });
-const answer = { status: "match", summary: "They enjoy mountain hiking.", evidence: [{ source_id: "preference:p1", quote: "Enjoys mountain hiking." }], unknowns: [] };
 
 test("reads every fixture through GET APIs, preserves signed context, excludes superseded preferences and reloads fresh data", async () => {
   const ids = Array.from({ length: 31 }, (_, i) => `fixture_${i}`);
@@ -33,6 +32,8 @@ test("reads every fixture through GET APIs, preserves signed context, excludes s
   assert.equal(first.total_identities, 31); assert.equal(first.candidates.length, 31); assert.deepEqual(first.errors, []);
   assert.equal(urls.length, 32); assert.equal(first.candidates.at(-1)?.identity_id, "fixture_30");
   assert.match(JSON.stringify(first), /-0.8/); assert.doesNotMatch(JSON.stringify(first), /TEST_NARRATIVE_SENTINEL|Superseded interest/);
+  assert(first.candidates.every(c => c.sources.every(s => s.kind === 'preference')));
+  assert.doesNotMatch(JSON.stringify(first.candidates.map(c => c.sources)), /Brisbane|Bicycle|identity:name/);
   revision = "r2";
   assert.equal((await loadCandidateSnapshot(env, fetchFn)).candidates[0].profile_revision, "r2");
 });
@@ -53,68 +54,86 @@ test("unreadable and foreign-owner fixtures remain explicit errors, and unsafe o
 });
 
 
-test('one call assesses all identities; missing or invalid rows remain failures', async () => {
+const plan = (definition = query.criteria) => ({ target: 'People who enjoy hiking', interpretation: 'Only the hiking preference is eligible.',
+  conditions: [{ id: 'c1', label: 'Enjoys hiking', requirement: 'required', reason: 'Requested interest.', question: 'Do you enjoy hiking?', definition_quote: definition }],
+  shared_required_ids: ['c1'], required_alternatives: [['c1']],
+});
+const known = (identity_id: string, positive = true) => ({ identity_id, known_conditions: [{ condition_id: 'c1', status: positive ? 'matched' : 'not_matched', explanation: 'Recorded preference.', evidence: [{ source_id: 's0', quote: positive ? 'Enjoys mountain hiking.' : 'Dislikes mountain hiking.' }] }], unknown_conditions: [] });
+const snapshot = (...candidates: MatchingCandidate[]) => ({ candidates, total_identities: candidates.length, errors: [] });
+
+test('one condition call retains categorical Research results, missing rows and unreadable identities', async () => {
   const negative = candidate('NO'); negative.sources[0].text = 'Dislikes mountain hiking.';
   let calls = 0;
-  const result = await matchCandidates({ total_identities: 5, candidates: [candidate('YES'), negative, candidate('UNKNOWN'), candidate('MISSING')], errors: [{identity_id:'UNREADABLE',message:'Cannot read'}] }, query, {
-    async complete(_system,input) {
-      calls++; assert.equal((input as {identities:unknown[]}).identities.length,4);
-      return {assessments:[
-        {...answer,identity_id:'YES'},
-        {identity_id:'NO',status:'no_match',summary:'Dislikes hiking.',evidence:[{source_id:'preference:p1',quote:'Dislikes mountain hiking.'}],unknowns:[]},
-        {identity_id:'UNKNOWN',status:'insufficient_info',summary:'Not recorded.',evidence:[],unknowns:['Hiking preference']},
-      ]};
-    }
+  const result = await matchCandidates({ total_identities: 5, candidates: [candidate('YES'), negative, candidate('UNKNOWN'), candidate('MISSING')], errors: [{ identity_id: 'UNREADABLE', message: 'Cannot read' }] }, query, {
+    async complete(_system, input) {
+      calls++; assert.equal((input as { candidate_identities: unknown[] }).candidate_identities.length, 4);
+      return { plan: plan(), assessments: [known('YES'), known('NO', false), { identity_id: 'UNKNOWN', known_conditions: [], unknown_conditions: ['c1'] }] };
+    },
   });
-  assert.equal(calls,1); assert.equal(result.matches[0].identity_id,'YES'); assert.equal(result.non_matches[0].identity_id,'NO');
-  assert.equal(result.insufficient_info[0].identity_id,'UNKNOWN'); assert.equal(result.evaluated_identities,3); assert.equal(result.complete,false);
-  assert.deepEqual(result.errors.map(e=>e.identity_id),['UNREADABLE','MISSING']);
+  assert.equal(calls, 1); assert.equal(result.matches[0].identity_id, 'YES'); assert.equal(result.non_matches[0].identity_id, 'NO');
+  assert.equal(result.insufficient_info[0].identity_id, 'UNKNOWN'); assert.equal(result.evaluated_identities, 3); assert.equal(result.complete, false);
+  assert.deepEqual(result.errors.map(e => e.identity_id), ['UNREADABLE', 'MISSING']);
+  assert.equal(result.plan, undefined); assert.equal(result.matches[0].evaluation, undefined);
 });
 
-test('validation uses only the owning identity sources and server metadata, without a review call', () => {
-  for(const bad of [
-    {...answer,identity_id:'OTHER'},
-    {...answer,identity_id:'DT',evidence:[]},
-    {...answer,identity_id:'DT',evidence:[{source_id:'foreign',quote:'Enjoys mountain hiking.'}]},
-    {...answer,identity_id:'DT',evidence:[{source_id:'preference:p1',quote:'Owns a Volkswagen'}]},
-    {...answer,identity_id:'DT',evidence:[{source_id:'preference:p1',text:'Enjoys mountain hiking.'}]},
-  ]) assert.throws(()=>validateAssessment(candidate(),bad),{status:502});
-  const row=validateAssessment(candidate(),{...answer,identity_id:'DT',display_name:'Invented',profile_revision:'Invented'});
-  assert.equal(row.display_name,'Synthetic DT');assert.equal(row.profile_revision,'r1');
-  const minimal = candidate(); minimal.sources = [{source_id:'identity:name',kind:'identity',text:'name: Synthetic DT'}];
-  assert.equal(validateAssessment(minimal,{identity_id:'DT',status:'insufficient_info',summary:'Hiking preference is not recorded.',evidence:[],unknowns:['Hiking preference']}).status,'insufficient_info');
+test('Research derives decisions from the preference plan, not a categorical vote or attribute unknowns', async () => {
+  const criteria = 'Find people who enjoy hiking and have one million dollars in their bank account. Both are required.';
+  const c = candidate(); c.sources.push({ source_id: 'identity:balance', kind: 'identity', text: 'Has one million dollars.' });
+  const result = await matchCandidates(snapshot(c), { criteria }, { async complete(_system, input) {
+    assert.doesNotMatch(JSON.stringify(input), /Has one million dollars|identity:balance/);
+    return { plan: plan('enjoy hiking'), assessments: [{ ...known('DT'), status: 'insufficient_info', unknowns: ['Bank account balance'] }] };
+  } });
+  assert.equal(result.complete, true); assert.equal(result.matches[0].identity_id, 'DT');
+  assert.deepEqual(result.matches[0].unknowns, []); assert.doesNotMatch(result.matches[0].summary, /bank|balance/i);
 });
 
-test('foreign or duplicate identity rows reject the batch; one corrupt citation affects only its owner', async () => {
-  const snapshot={total_identities:2,candidates:[candidate('AA'),candidate('BB')],errors:[]};
-  for(const assessments of [
-    [{...answer,identity_id:'AA'},{...answer,identity_id:'OTHER'}],
-    [{...answer,identity_id:'AA'},{...answer,identity_id:'AA'}],
-  ]) {
-    let calls=0;
-    const result=await matchCandidates(snapshot,query,{async complete(){calls++;return {assessments};}});
-    assert.equal(calls,1);assert.equal(result.errors.length,2);assert.equal(result.matches.length,0);
+test('Research required gates and positive evidence remain decisive without an optional percentage cutoff', async () => {
+  const criteria = 'Enjoys hiking; preferably enjoys swimming.';
+  const shared = plan('Enjoys hiking'); shared.conditions.push({ id: 'c2', label: 'Enjoys swimming', requirement: 'optional', reason: 'Preferred interest.', question: 'Do you enjoy swimming?', definition_quote: 'enjoys swimming' });
+  const c = candidate(); c.sources.push({ source_id: 'preference:swimming', kind: 'preference', text: 'Dislikes swimming.' });
+  const optional = { condition_id: 'c2', status: 'not_matched', explanation: 'Recorded dislike.', evidence: [{ source_id: 's1', quote: 'Dislikes swimming.' }] };
+  const result = await matchCandidates(snapshot(c), { criteria }, { async complete() { const row = known('DT'); return { plan: shared, assessments: [{ ...row, known_conditions: [...row.known_conditions, optional] }] }; } });
+  assert.equal(result.matches.length, 1); assert.equal(result.matches[0].evaluation, undefined);
+  const unknown = await matchCandidates(snapshot(c), { criteria }, { async complete() { return { plan: shared, assessments: [{ identity_id: 'DT', known_conditions: [optional], unknown_conditions: ['c1'] }] }; } });
+  assert.equal(unknown.matches.length, 0); assert.equal(unknown.insufficient_info.length, 1);
+});
+
+test('Research validates exact owned preference citations and server identity metadata', async () => {
+  for (const evidence of [[], [{ source_id: 'foreign', quote: 'Enjoys mountain hiking.' }], [{ source_id: 's0', quote: 'Owns a Volkswagen' }], [{ source_id: 's0', text: 'Enjoys mountain hiking.' }], [{ source_id: 'identity:location', quote: 'Lives in Brisbane.' }]]) {
+    const c = candidate(); c.sources.push({ source_id: 'identity:location', kind: 'identity', text: 'Lives in Brisbane.' });
+    const row = known('DT');
+    const result = await matchCandidates(snapshot(c), query, { async complete() { return { plan: plan(), assessments: [{ ...row, known_conditions: [{ ...row.known_conditions[0], evidence }] }] }; } });
+    assert.equal(result.matches.length, 0); assert.equal(result.errors.length, 1);
   }
-  snapshot.candidates[1].sources[0].text='Dislikes hiking.';
-  const result=await matchCandidates(snapshot,query,{async complete(){return {assessments:[{...answer,identity_id:'AA'},{...answer,identity_id:'BB'}]};}});
-  assert.equal(result.matches.length,1);assert.equal(result.errors[0].identity_id,'BB');
+  const result = await matchCandidates(snapshot(candidate()), query, { async complete() { return { plan: plan(), assessments: [{ ...known('DT'), display_name: 'Invented', profile_revision: 'Invented' }] }; } });
+  assert.equal(result.matches[0].display_name, 'Synthetic DT'); assert.equal(result.matches[0].profile_revision, 'r1');
 });
 
-test('empty repository makes no AI calls; criteria limits remain', async () => {
-  const result=await matchCandidates({total_identities:0,candidates:[],errors:[]},query,{async complete(){throw Error('Unexpected call');}});
-  assert.equal(result.complete,true);
-  for(const value of [null,{}, {criteria:' '},{criteria:'x'.repeat(6001)}])assert.throws(()=>parseMatchingRequest(value),{status:400});
+test('foreign and duplicate identities reject the batch; a bad citation affects only its owner', async () => {
+  const data = snapshot(candidate('AA'), candidate('BB'));
+  for (const assessments of [[known('AA'), known('OTHER')], [known('AA'), known('AA')]]) {
+    const result = await matchCandidates(data, query, { async complete() { return { plan: plan(), assessments }; } });
+    assert.equal(result.errors.length, 2); assert.equal(result.matches.length, 0);
+  }
+  data.candidates[1].sources[0].text = 'Dislikes mountain hiking.';
+  const result = await matchCandidates(data, query, { async complete() { return { plan: plan(), assessments: [known('AA'), known('BB')] }; } });
+  assert.equal(result.matches.length, 1); assert.equal(result.errors[0].identity_id, 'BB');
 });
 
-test('provider failure does not retry or leak secrets; every identity remains an explicit error', async () => {
-  const settings={MATCHER_AI_MODE:'live',MATCHER_LLM_BASE_URL:'http://127.0.0.1:1234/v1',MATCHER_LLM_MODEL:'synthetic',MATCHER_LLM_API_KEY:'test-secret'};
-  for(const [status,reason] of [[429,/rate or quota/],[401,/rejected access/],[503,/temporarily unavailable/]] as const){
-    let calls=0;
-    const provider=matchingProvider(settings,async(_url,options)=>{
-      calls++;assert.equal((options?.headers as Record<string,string>).Authorization,'Bearer test-secret');
-      return new Response('PRIVATE_PROVIDER_PAYLOAD',{status});
-    });
-    const result=await matchCandidates({total_identities:2,candidates:[candidate('AA'),candidate('BB')],errors:[]},query,provider);
-    assert.equal(calls,1);assert.equal(result.errors.length,2);assert.match(result.errors[0].message,reason);assert.doesNotMatch(JSON.stringify(result),/PRIVATE_PROVIDER_PAYLOAD|test-secret/);
+test('Research attribute-only and empty searches never create matches', async () => {
+  const result = await matchCandidates(snapshot(candidate()), { criteria: 'Who lives in Brisbane?' }, { async complete() { return { plan: { target: 'Residents', interpretation: 'Residence is excluded.', conditions: [], shared_required_ids: [], required_alternatives: [] }, assessments: [] }; } });
+  assert.equal(result.matches.length, 0); assert.equal(result.insufficient_info.length, 1); assert.equal(result.complete, true);
+  const empty = await matchCandidates(snapshot(), query, { async complete() { throw Error('Unexpected call'); } });
+  assert.equal(empty.complete, true);
+  for (const value of [null, {}, { criteria: ' ' }, { criteria: 'x'.repeat(6001) }]) assert.throws(() => parseMatchingRequest(value), { status: 400 });
+});
+
+test('provider failure does not retry or leak secrets; every identity remains an error', async () => {
+  const settings = { MATCHER_AI_MODE: 'live', MATCHER_LLM_BASE_URL: 'http://127.0.0.1:1234/v1', MATCHER_LLM_MODEL: 'synthetic', MATCHER_LLM_API_KEY: 'test-secret' };
+  for (const [status, reason] of [[429, /rate or quota/], [401, /rejected access/], [503, /temporarily unavailable/]] as const) {
+    let calls = 0;
+    const provider = matchingProvider(settings, async () => { calls++; return new Response('PRIVATE_PROVIDER_PAYLOAD', { status }); });
+    const result = await matchCandidates(snapshot(candidate('AA'), candidate('BB')), query, provider);
+    assert.equal(calls, 1); assert.equal(result.errors.length, 2); assert.match(result.errors[0].message, reason); assert.doesNotMatch(JSON.stringify(result), /PRIVATE_PROVIDER_PAYLOAD|test-secret/);
   }
 });

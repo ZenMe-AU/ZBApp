@@ -7,6 +7,14 @@ const evidence = [{ source_id: 'preference:hiking', quote: 'Enjoys hiking.' }];
 const assessment = (id: string, status = 'match') => ({ identity_id: id, display_name: `Synthetic ${id}`, profile_revision: 'r1', status, summary: 'Recorded hiking preference.', evidence, unknowns: status === 'insufficient_info' ? ['Budget'] : [] });
 const response = () => ({ request_id: 'request1', created_at: '2026-12-07T00:00:00Z', criteria, total_identities: 4, evaluated_identities: 3, complete: false,
   matches: [assessment('AA')], non_matches: [assessment('BB', 'no_match')], insufficient_info: [assessment('CC', 'insufficient_info')], errors: [{ identity_id: 'DD', message: 'PRIVATE_PROVIDER_PAYLOAD' }] });
+test('Expert and Research forward measured timings and tokens; absent usage remains absent', async () => {
+  const metrics = { ai_calls: 1, total_ms: 100, prompt_tokens: 123, completion_tokens: 45, total_tokens: 168 };
+  for (const request of [{ criteria }, { criteria, evaluation_mode: 'conditions' as const }]) {
+    assert.deepEqual((await search(request, async () => ({ ...response(), metrics }))).metrics, metrics);
+    assert.equal((await search(request, async () => response())).metrics, undefined);
+    await assert.rejects(search(request, async () => ({ ...response(), metrics: { total_tokens: -1 } })), { status: 502 });
+  }
+});
 test('search calls only Matcher, preserves all classifications and source revision, sanitizes upstream errors', async () => {
   const result = await search({ criteria }, async (service, path, body) => {
     assert.equal(service, 'Matcher'); assert.equal(path, '/api/v1/matches'); assert.deepEqual(body, { criteria }); return response();
@@ -21,6 +29,15 @@ test('invalid, duplicated or incomplete Matcher responses cannot replace finding
     { ...response(), matches: [{ ...assessment('AA'), evidence: [] }] }]) {
     await assert.rejects(search({ criteria }, async () => raw), { status: 502 });
   }
+});
+
+test('preference-only guidance accepts empty zero-score evaluations, never fabricated positive scores', async () => {
+  const row = { ...assessment('AA', 'insufficient_info'), evidence: [], unknowns: ['Search by preferences.'], evaluation: { score: 0, threshold: 80, coverage: 0, required_status: 'unknown', conditions: [], explanation: 'Attributes are excluded.' } };
+  const raw = { ...response(), total_identities: 1, evaluated_identities: 1, complete: true, matches: [], non_matches: [], insufficient_info: [row], errors: [], plan: { target: 'Residents', interpretation: 'Location is an attribute.', conditions: [], required: null } };
+  const result = await search({ criteria }, async () => raw);
+  assert.deepEqual(result.plan!.conditions, []); assert.equal(result.findings[0].evaluation!.score, 0);
+  row.evaluation.score = 100;
+  await assert.rejects(search({ criteria }, async () => raw), { status: 502 });
 });
 test('IDT queries are bound to selected identities, use two workers, keep errors and preserve current evidence', async () => {
   let active = 0, peak = 0;
@@ -62,4 +79,19 @@ test('known failure reasons survive Matcher and IDT transport while arbitrary pa
 test('search keeps a validated match percentage for the Matcher request', () => {
   assert.deepEqual(parseSearch({ criteria: 'Golf', match_threshold: 50 }), { criteria: 'Golf', match_threshold: 50 });
   for (const value of [-1, 101, NaN, Infinity, '80', null]) assert.throws(() => parseSearch({ criteria: 'Golf', match_threshold: value }), { status: 400 });
+});
+
+test('condition validation diagnostics survive the Matcher adapter as errors, never non-matches', async () => {
+  for (const [message, expected] of [
+    ['The AI assessment omitted, duplicated or conflicted on a condition.', /missing, duplicate or conflicting/],
+    ['The AI assessment returned malformed evidence.', /incorrectly formatted evidence/],
+    ['The AI assessment cited a source outside this identity.', /does not belong to this identity/],
+    ['The AI assessment quote did not exactly match the saved source.', /differs from the saved source/],
+    ['The AI assessment made a known judgment without evidence.', /without supporting evidence/],
+  ] as const) {
+    const raw = response(); raw.errors[0].message = message;
+    const result = await search({ criteria }, async () => raw);
+    assert.equal(result.findings.at(-1)!.status, 'error');
+    assert.match(result.findings.at(-1)!.summary, expected);
+  }
 });

@@ -14,7 +14,7 @@ export async function rankCandidates(snapshot: CandidateSnapshot, criteria: stri
     if (metrics) metrics.embedding_query_ms = performance.now() - embeddingStarted;
     const vectorStarted = performance.now();
     const response = await fetchFn(new URL('/api/v1/index/search', base), { method: 'POST', redirect: 'error', cache: 'no-store',
-      signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: provider.model, vector }) });
+      signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: provider.model, vector, source_type: 'preference' }) });
     if (!response.ok) { await response.body?.cancel(); throw new Error('Index unavailable'); }
     const data = await jsonBody(response.body, 8 * 1024 * 1024);
     if (!record(data) || !Array.isArray(data.identities)) throw new Error('Invalid ranking');
@@ -26,7 +26,7 @@ export async function rankCandidates(snapshot: CandidateSnapshot, criteria: stri
     }
     if (metrics) metrics.vector_search_ms = performance.now() - vectorStarted;
     const collecting = performance.now();
-    // Keep every current fixture and its full live evidence. Unindexed/stale identities are still assessed.
+    // Keep every current fixture and its live preferences. Unindexed/stale identities are still assessed.
     // A retrieval cutoff needs recall evaluation and an explicit "not evaluated" UI state before larger datasets.
     const candidates = snapshot.candidates.map(candidate => {
       const ids = rankings.get(candidate.identity_id)?.source_ids || [];

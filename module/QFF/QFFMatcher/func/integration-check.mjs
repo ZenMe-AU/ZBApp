@@ -38,12 +38,12 @@ const mock = createServer(async (req, res) => {
     assert.equal(req.url, "/v1/chat/completions"); aiCalls++;
     let raw = ""; for await (const chunk of req) raw += chunk;
     const request = JSON.parse(raw), input = JSON.parse(request.messages[1].content);
-    const result={assessments:input.identities.map(({identity_id:id})=>{
+    const result={plan:{target:'People who enjoy hiking',interpretation:'Hiking preference only.',conditions:[{id:'c1',label:'Enjoys hiking',requirement:'required',definition_quote:'enjoy hiking',reason:'Requested interest.',question:'Do you enjoy hiking?'}],shared_required_ids:['c1'],required_alternatives:[['c1']]},assessments:input.candidate_identities.map(({identity_id:id})=>{
       evaluated.push(id);
-      return id === 'UNKNOWN' ? {identity_id:id,status:'insufficient_info',summary:'Hiking preference is not recorded.',evidence:[],unknowns:['Hiking preference']}
-        : {identity_id:id,status:id==='YES'?'match':'no_match',summary:id==='YES'?'Enjoys hiking.':'Dislikes hiking.',evidence:[{source_id:'preference:hiking',quote:id==='YES'?'Enjoys hiking.':'Dislikes hiking.'}],unknowns:[]};
+      return id === 'UNKNOWN' ? {identity_id:id,known_conditions:[],unknown_conditions:['c1']}
+        : {identity_id:id,known_conditions:[{condition_id:'c1',status:id==='YES'?'matched':'not_matched',explanation:'Recorded preference.',evidence:[{source_id:'s0',quote:id==='YES'?'Enjoys hiking.':'Dislikes hiking.'}]}],unknown_conditions:[]};
     })};
-    return json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(result) } }] });
+    return json({ usage: { prompt_tokens: 123, completion_tokens: 45, total_tokens: 168 }, choices: [{ finish_reason: "stop", message: { content: JSON.stringify(result) } }] });
   } catch { json({ error: "Synthetic provider rejected the request." }, 500); }
 });
 await new Promise(resolve => mock.listen(0, "127.0.0.1", resolve));
@@ -74,6 +74,7 @@ try {
   assert.deepEqual(result.insufficient_info.map(x => x.identity_id), ["UNKNOWN"]);
   assert.deepEqual(result.errors.map(x => x.identity_id), ["UNREADABLE"]);
   assert.equal(aiCalls,1); assert.equal(embeddingCalls,1); assert.equal(indexCalls,1);
+  assert.equal(result.metrics.prompt_tokens, 123); assert.equal(result.metrics.completion_tokens, 45); assert.equal(result.metrics.total_tokens, 168);
   assert.equal(reads.length, 5); assert.deepEqual(evaluated.sort(), ["NO", "UNKNOWN", "YES"]);
   const invalid = await fetch("http://127.0.0.1:17192/api/v1/matches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ criteria: " " }) });
   assert.equal(invalid.status, 400);

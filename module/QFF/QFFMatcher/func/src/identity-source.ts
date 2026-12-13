@@ -12,17 +12,7 @@ function candidateFromProfile(data: unknown, id: string): MatchingCandidate {
   if (!record(identity) || identity.identity_id !== id || !record(properties) || properties.identity_id !== id
     || !Array.isArray(properties.preferences) || !record(relations) || relations.identity_id !== id || !Array.isArray(relations.relations)) throw invalid();
   const sources: MatchingSource[] = [];
-  for (const field of ["name", "summary", "occupation", "location", "age", "gender"] as const) {
-    const value = identity[field];
-    if (value === undefined || value === null || value === "") continue;
-    if (!text(value) && !(typeof value === "number" && Number.isFinite(value))) throw invalid();
-    sources.push({ source_id: `identity:${field}`, kind: "identity", text: `${field}: ${value}` });
-  }
-  if (identity.details !== undefined && !Array.isArray(identity.details)) throw invalid();
-  for (const [index, detail] of ((identity.details ?? []) as unknown[]).entries()) {
-    if (!record(detail) || !text(detail.label) || !text(detail.value)) throw invalid();
-    sources.push({ source_id: `identity:detail:${index}`, kind: "identity", text: `${detail.label}: ${detail.value}` });
-  }
+  // Knowing an attribute does not authorize using it for matching. Names remain display metadata only.
   const preferences = new Set<string>();
   for (const item of properties.preferences) {
     if (!record(item) || !text(item.preference_id) || preferences.has(item.preference_id)) throw invalid();
@@ -34,10 +24,6 @@ function candidateFromProfile(data: unknown, id: string): MatchingCandidate {
       || (item.want_type !== undefined && !["wish", "goal"].includes(item.want_type as string))) throw invalid();
     sources.push({ source_id: `preference:${item.preference_id}`, kind: "preference",
       text: `${item.keyword}: ${item.definition}\nKind: ${item.kind}${item.want_type ? ` (${item.want_type})` : ""}\nContexts and signed affinities: ${JSON.stringify(item.personas)}` });
-  }
-  for (const [index, relation] of relations.relations.entries()) {
-    if (!record(relation)) throw invalid();
-    sources.push({ source_id: `relation:${index}`, kind: "relation", text: JSON.stringify(relation) });
   }
   return { identity_id: id, display_name: text(identity.name) ? identity.name : id, profile_revision: data.profile_revision, sources };
 }

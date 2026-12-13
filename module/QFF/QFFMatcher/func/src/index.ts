@@ -32,7 +32,10 @@ app.http("matchFixtures", { route: "v1/matches", methods: ["POST"], authLevel: "
     const query = parseMatchingRequest(await jsonBody(request.body, 64 * 1024, 400));
     if (running) throw new MatcherError(409, "A fixture search is already running. Wait for it to finish before starting another.");
     const policy = query.evaluation_mode ? scorePolicy(query.criteria, process.env, query.match_threshold) : undefined;
-    const provider = matchingProvider();
+    const usage: Record<string, number> = {};
+    const provider = matchingProvider(process.env, fetch, reported => {
+      for (const [key, value] of Object.entries(reported)) usage[key] = (usage[key] ?? 0) + value;
+    });
     running = true;
     try {
       const start = performance.now(), metrics: Record<string, number> = { ai_calls: 0, embedding_calls: 0, embedding_query_ms: 0, vector_search_ms: 0, candidate_collection_ms: 0, missing_info_recording_ms: 0 };
@@ -47,7 +50,7 @@ app.http("matchFixtures", { route: "v1/matches", methods: ["POST"], authLevel: "
       metrics.ai_matching_ms = performance.now() - evaluating;
       if (query.evaluation_mode && query.record_missing_info) { const writing = performance.now(); await recordMatchingQuestions(result); metrics.missing_info_recording_ms = performance.now() - writing; }
       metrics.total_ms = performance.now() - start;
-      result.metrics = { ...result.metrics, ...Object.fromEntries(Object.entries(metrics).map(([k, v]) => [k, Math.round(v)])) };
+      result.metrics = { ...result.metrics, ...Object.fromEntries(Object.entries(metrics).map(([k, v]) => [k, Math.round(v)])), ...usage };
       return { jsonBody: result };
     } finally { running = false; }
   }),

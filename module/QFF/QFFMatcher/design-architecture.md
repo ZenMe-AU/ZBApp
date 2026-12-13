@@ -13,7 +13,7 @@ QFFMatcher here means the matching service capability. The existing QFFMatcher b
 ```mermaid
 flowchart LR
   Expert["Expert Func"] -->|"Matching request"| Matcher["Matcher service"]
-  Identity["Identity Repository"] -->|"Fixture identity and preferences"| Matcher
+  Identity["Identity Repository"] -->|"Active preferences; identity metadata"| Matcher
   QFF["QFF Repository"] -->|"Derived matching information"| Matcher
   Matcher -->|"Matching identity IDs and short summary"| Expert
 ```
@@ -24,7 +24,7 @@ Read sources through repository APIs. Expert must not bypass Matcher to scan ide
 
 Each new discovery/expansion request considers all repository identities, not only the currently displayed candidate list. Expert can make further requests as criteria evolve. A matching summary explains the returned match; it is not proof of unsupported personal facts.
 
-The [canonical ontology plan](../plan-canonical-ontology.md) proposes semantic retrieval, canonical mappings and distinct kind/affinity signals. The [scripted matching baseline](../matching.md) explicitly awaits review. Neither specifies the final Expert research algorithm. The user selected AI assessment of saved evidence for the first fixture prototype. It now embeds the query once, retrieves exact cosine-ranked source references from QFF Repository, and groups them by identity. All current fixtures and their full live evidence are assessed in one AI call, with ID and source-citation validation in code. There is no second AI review, fixed result cutoff or baseline threshold. Similarity must not be labelled as calibrated probability.
+The [canonical ontology plan](../plan-canonical-ontology.md) proposes semantic retrieval, canonical mappings and distinct kind/affinity signals. The [scripted matching baseline](../matching.md) explicitly awaits review. Neither specifies the final Expert research algorithm. The user selected AI assessment of saved evidence for the first fixture prototype. It now embeds the query once, retrieves exact cosine-ranked source references from QFF Repository, and groups them by identity. All current fixtures and their live active preferences are assessed in one AI call, with ID and source-citation validation in code. There is no second AI review or fixed candidate-count cutoff. Categorical Research search has no numeric score threshold; conditional Expert search defaults to 80% and accepts an explicit user-selected minimum. Similarity must not be labelled as calibrated probability.
 
 ## Contracts to settle
 
@@ -32,8 +32,14 @@ The initial natural-language criteria and result contract is documented in [func
 
 ## Current implementation and verification
 
-The customer UI remains a starter. The service implements `POST /api/v1/matches` and fixture health at port 7192. Tests cover all-fixture consideration, source freshness, exact citations, single-call coverage, semantic ranking, unknowns, failures and read-only HTTP access. A synthetic live-AI smoke test checks semantic wording, explicit dislike and absent information. QFF vector retrieval is implemented; match transaction persistence remains planned; this first prototype does not save match transactions.
+The customer UI remains a starter. The service implements `POST /api/v1/matches` and fixture health at port 7192. Tests cover all-fixture consideration, source freshness, exact citations, single-call coverage, semantic ranking, unknowns, failures and read-only source HTTP access. Conditional Expert searches additionally register unanswered questions through the existing Missing Info API without approving identity facts. A synthetic live-AI smoke test checks semantic wording, explicit dislike and absent information. QFF vector retrieval is implemented; match transaction persistence remains planned; this first prototype does not save match transactions.
 
 ## Conditional Expert workflow (implemented 8 December 2026)
 
 See [Expert definitions and conditional matching](../QFFExpert/conditional-matching.md) for the independent Expert agent workspace, additive APIs, required/optional gates, scoring and thresholds, existing Missing Info/Buddy integration, persistence and verification. This supersedes earlier statements that Expert definitions or conditional evaluation are only planned. Legacy Research remains separate and backward compatible. QFF Repository continues to own the embedding index.
+
+## Intent and diagnostics boundary (13 December 2026)
+
+Intent interpretation runs in Matcher's existing batched provider request, sharing requester-versus-audience instructions between conditional Expert and categorical Research. Conditional plans retain required/optional distinctions, AND/OR audience alternatives and explicitly declared common requirements. Code enforces declared common requirements across branches and validates every known assessment against an owned source quotation. This does not prove semantic entailment or resolve ambiguous prose automatically. The exact-criteria process-local cache reuses plans, never identity facts; each request reads fresh preference sources. Attribute conditions and evidence are excluded even when explicitly requested. Preference-only scope applies equally to categorical Research and conditional Expert search.
+
+The provider forwards actual non-negative integer token counts through optional usage reporting without changing its assessment return contract. Matcher adds `prompt_tokens`, `completion_tokens` and `total_tokens` to existing metrics when supplied; Expert forwards them to the browser console. Missing token usage is not estimated. No extra provider call, customer panel, schema or dependency is introduced.

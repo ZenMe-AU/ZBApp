@@ -21,7 +21,7 @@ export function matchingAvailability(env = process.env) {
   catch (error) { return { available: false, reason: (error as Error).message }; }
 }
 // Matcher owns its provider settings; no keys or source payloads are returned to callers.
-export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetch): MatchingProvider {
+export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetch, onUsage?: (usage: Record<string, number>) => void): MatchingProvider {
   const config = settings(env);
   return { async complete(system, input) {
     const serialized = JSON.stringify(input);
@@ -44,6 +44,15 @@ export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetc
         throw new MatcherError(502, message);
       }
       const envelope = await jsonBody(response.body, 256 * 1024);
+      // Keep provider-reported usage even when the generated assessment fails validation.
+      if (record(envelope) && record(envelope.usage)) {
+        const usage: Record<string, number> = {};
+        for (const key of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
+          const value = envelope.usage[key];
+          if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) usage[key] = value;
+        }
+        if (Object.keys(usage).length) onUsage?.(usage);
+      }
       if (!record(envelope) || !Array.isArray(envelope.choices)) throw new Error();
       const choice = envelope.choices[0];
       if (!record(choice) || choice.finish_reason === "length" || !record(choice.message) || !(text(choice.message.content) && choice.message.content.length <= 128000)) throw new Error();
