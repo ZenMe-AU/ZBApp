@@ -1,90 +1,53 @@
-# QFF Repository - Business Context
+# QFF Repository — Business Context
 
-## Bounded Context
+Updated 11 December 2026. QFF Repository owns QFF-derived data and its runtime access boundary. Identity source information remains in Identity Repository. The implemented fixture slice includes catalogue access, the identity embedding index, Expert configurations and versioned Expert research snapshots.
 
-QFF Repository owns the active concept catalogue and QFF-derived information. It gives analysts a shared view of concepts and derived results without changing customers' identity information, which remains in Identity Repository.
-
-The local developer can inspect the catalogue and the specialist can save and reopen Expert research results. Analyst, modelling, matching and derivation interactions below remain planned; see the [README](./readme.md) for implementation status.
-
-## System Diagram
+## Implemented context
 
 ```mermaid
 flowchart LR
-  Developer("👤<br/>Local developer")
-  Analyst("👤<br/>Analyst")
-  Modeler("👤<br/>Canonical modeler")
-  Requester("👤<br/>Match requester")
-  Viz["QFFViz"]
-  ModelerUI["QFFModeler"]
-  MatcherUI["QFFMatcher"]
-  Matcher["Matcher service"]
-  Expert["QFF Expert"]
-  ExpertUI["QFF Expert UI"]
-  Specialist("👤<br/>Domain specialist")
-  Derivation["Semantic derivation service"]
-  QFF["QFF Repository"]
+  Identity["Identity Repository"]
+  Worker["Semantic Derivation worker"]
+  Embedding["Embedding provider"]
+  Matcher["Matcher"]
+  Expert["Expert API"]
+  UI["Expert UI<br/>Expert and Research workspaces"]
+  Specialist["Domain specialist"]
+  QFF["QFF Repository API"]
+  Store["QFF-owned LanceDB<br/>Catalogue, model-specific vectors,<br/>research snapshots and Expert configurations"]
+  Jobs["Durable index job state"]
 
-  QFF -->|Catalogue and derived data availability| Developer
-  Analyst -->|Analyze derived information| Viz
-  Modeler -->|Catalogue review| ModelerUI
-  Requester -->|Discover compatible connections| MatcherUI
-  MatcherUI -->|Match request| Matcher
-  Matcher -->|Matching result| MatcherUI
-  QFF -->|Catalogue and derived information| Viz
-  Viz -->|Analyst override| QFF
-  QFF -->|Catalogue and mappings| ModelerUI
-  ModelerUI -->|Concept and mapping decisions| QFF
-  QFF -->|Catalogue| Derivation
-  Derivation -->|Derived mappings and run records| QFF
-  QFF -->|Derived matching information| Matcher
-  Matcher -->|Match transaction| QFF
-  Specialist -->|Research criteria| ExpertUI
-  ExpertUI -->|Definition and execution request| Expert
-  Expert -->|Findings dataset| ExpertUI
-  ExpertUI -->|Research dataset| Specialist
-  Expert -->|Analytical result| QFF
-  QFF -->|Analytical result| Expert
+  Identity -->|"Minute-batched changed source revisions"| QFF
+  Worker <-->|"Pending jobs, reusable vectors and committed generations"| QFF
+  Worker -->|"Read current index sources"| Identity
+  Worker -->|"Embed changed text"| Embedding
+  Matcher <-->|"Query vector and semantic relevance ranking"| QFF
+  Specialist <--> UI
+  UI <--> Expert
+  Expert <-->|"Configuration CRUD and research snapshots"| QFF
+  QFF <--> Store
+  QFF <--> Jobs
 ```
 
-## User Interactions
+## Responsibilities
 
-| User type | System component | Business outcome |
-| --- | --- | --- |
-| Local developer | QFF Repository | **Inspect the catalogue.** View the active catalogue and whether derived data is available. |
-| Analyst | QFFViz | **Analyze derived information.** Explore QFF results and record approved overrides without changing customers' source preferences. |
-| Canonical modeler | QFFModeler | **Curate the catalogue.** Review concepts and mappings for a consistent shared model. |
-| Match requester | QFFMatcher | **Discover compatible connections.** Receive a permitted matching result without exposing another person's private information. |
-| Domain specialist | QFF Expert UI | **Refine research.** Review a findings dataset that can narrow or expand as search criteria change. |
-
-## System/Domain Interactions
-
-| Source system | Target system | Information asset |
-| --- | --- | --- |
-| QFF Repository | Local developer | Concept catalogue |
-| QFF Repository | Local developer | Derived data availability |
-| QFF Repository | QFFViz | Concept catalogue |
-| QFF Repository | QFFViz | Derived information |
-| QFFViz | QFF Repository | Analyst override |
-| QFF Repository | QFFModeler | Concept catalogue |
-| QFF Repository | QFFModeler | Mapping |
-| QFFModeler | QFF Repository | Concept decision |
-| QFFModeler | QFF Repository | Mapping decision |
-| QFF Repository | Semantic derivation service | Concept catalogue |
-| Semantic derivation service | QFF Repository | Derived mapping |
-| Semantic derivation service | QFF Repository | Derivation run |
-| QFF Repository | Matcher service | Derived matching information |
-| Matcher service | QFF Repository | Match transaction |
-| QFF Expert | QFF Repository | Analytical result |
-| QFF Repository | QFF Expert | Analytical result |
-
-## Related Contexts
-
-| Context | Relationship |
+| Capability | Current behavior |
 | --- | --- |
-| Identity Repository | Owns customers' source identity information and preferences; QFF-derived information does not replace them. |
-| QFFViz | Planned analyst interface for exploring QFF information and recording approved overrides. |
-| QFFModeler | Planned interface for curating concepts and reviewing mappings. |
-| Semantic derivation service | Planned producer of derived information using source preferences and the catalogue. |
-| Matcher service | Planned consumer of derived matching information and producer of match transactions. |
+| Source-change intake | Persist/deduplicate batches, invalidate changed generations and expose pending refresh jobs. |
+| Derived vectors | Keep identity/source IDs, revisions, hashes and model information separate; publish complete generations. |
+| Semantic search | Rank current compatible vectors. Return relevance/freshness information; do not decide whether a person matches business requirements. |
+| Expert configurations | Reuse the existing LanceDB dataset for `expert_configurations`; create, read, update and delete name, question and minimum score with revision checks. Import legacy JSON without overwriting current DB records or resurrecting deleted Experts. |
+| Research storage | Store immutable result snapshots with replay-safe writes. Expert owns the corresponding manifest and revision workflow. |
+| Canonical catalogue | Preserve existing catalogue storage and APIs. New embeddings do not replace canonical model tables. |
 
-The [Expert research integration design](./design-architecture.md) keeps analytical result storage behind this API. Versioned Expert snapshot storage and retrieval are implemented; see [the storage contract](../QFFExpert/saved-research.md).
+Semantic Derivation, Matcher and Expert use this API; they do not open LanceDB directly. The worker embeds changed text and reuses compatible unchanged vectors. Profile reconciliation and worker polling have separate minute intervals. Failed jobs remain available for retry; stale vectors are not silently treated as current. Matcher still evaluates all live fixture identities rather than relying on the index as proof or as a top-k exclusion filter. Matcher requests `source_type: "preference"` on index search and evaluates only active preferences. Attribute vectors remain available to other consumers; no re-embedding or schema migration is required.
+
+Expert saves research results here, not private Buddy conversations or authoritative identity facts. Expert name, saved question and minimum match percentage use the dedicated `expert_configurations` table in this same LanceDB dataset. Research manifests remain Expert-owned JSON. See [configuration storage](../QFFExpert/expert-storage.md). Match scores are calculated by Matcher, not QFF Repository.
+
+The default dataset is `.data/` inside this workspace, or `QFF_DATASET_PATH` when configured. `GET /api/v1/expert/configurations` returns active Expert payloads for inspection. There is no dedicated database-table browser in the current Expert UI. See [viewing the table](../QFFExpert/expert-storage.md#viewing-the-table) for the existing UI/API and read-only terminal query.
+
+## Wider scope
+
+Canonical ontology derivation, analyst overrides through QFFViz, modelling decisions through QFFModeler and automatic match-transaction persistence are broader planned workflows. The current Matcher reads semantic ranking; it does not persist match transactions. Do not interpret those future relationships as dependencies of the implemented Expert fixture search.
+
+See [repository implementation](./readme.md), [embedding refresh and storage contracts](../SemanticDerivation/README.md), [saved research](../QFFExpert/saved-research.md), and the [system architecture](../ARCHITECTURE_DIAGRAM.md).

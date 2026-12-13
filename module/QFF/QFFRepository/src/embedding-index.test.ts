@@ -41,6 +41,22 @@ test('multiple identities share one model table without merging identical source
   assert.equal((await readEmbeddings('BB', path)).records.length, 1);
 });
 
+test('preference-only vector search excludes attributes without changing the shared index', async t => {
+  const path = await mkdtemp(join(tmpdir(), 'qff-preference-vectors-')); t.after(() => rm(path, { recursive: true, force: true }));
+  const revision = 'a'.repeat(64), model = { name: 'synthetic', version: '1', dimensions: 2 };
+  await acceptChanges({ stream_id: randomUUID(), batch_id: randomUUID(), sequence: 1, changes: [{ identity_id: 'AA', revision }] }, path);
+  const token = (await indexStatus(path)).jobs[0].token;
+  const records = [
+    { source_id: 'identity:location', source_type: 'identity', source_revision: revision, input_hash: revision, vector: [1, 0] },
+    { source_id: 'preference:study', source_type: 'preference', source_revision: revision, input_hash: revision, vector: [0, 1] },
+  ];
+  await commitEmbeddings('AA', { token, revision, model, records }, path);
+  assert.deepEqual((await searchEmbeddings({ model, vector: [1, 0], source_type: 'preference' }, path)).identities[0].source_ids, ['preference:study']);
+  assert.equal((await searchEmbeddings({ model, vector: [1, 0] }, path)).identities[0].source_ids.length, 2);
+  assert.equal((await readEmbeddings('AA', path)).records.length, 2);
+  assert.throws(() => searchEmbeddings({ model, vector: [1, 0], source_type: "preference' OR 1=1" }, path), { status: 400 });
+});
+
 test('exact cosine search ranks all current identities; stale, deleted and different-model vectors cannot enter results', async t => {
   const path = await mkdtemp(join(tmpdir(), 'qff-vector-search-')); t.after(() => rm(path, { recursive: true, force: true }));
   const revision='a'.repeat(64), model={name:'synthetic',version:'1',dimensions:2}, stream_id=randomUUID();

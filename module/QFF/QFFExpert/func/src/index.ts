@@ -39,7 +39,7 @@ app.http('openResearch', { route: 'v1/research/saved/{definitionId}', methods: [
   jsonBody: await openResearch(request.params.definitionId || '', request.query.get('snapshot_id') || undefined, resultStorage()),
 })) });
 
-import { listAgents, openAgent, saveAgent } from './agents.ts';
+import { listAgents, openAgent, saveAgent, deleteAgent } from './agents.ts';
 app.http('expertAgents', { route: 'v1/experts', methods: ['GET', 'POST'], authLevel: 'anonymous', handler: fixtureOnly(async request => ({
   jsonBody: request.method === 'GET' ? { agents: await listAgents() } : await saveAgent(await jsonBody(request.body, 64 * 1024, 400)),
 })) });
@@ -51,4 +51,9 @@ app.http('expertSearch', { route: 'v1/experts/search', methods: ['POST'], authLe
   try { return { jsonBody: await search({ ...query, evaluation_mode: 'conditions', record_missing_info: true }, transport()) }; }
   finally { running = false; }
 }) });
-app.http('openExpert', { route: 'v1/experts/{expertId}', methods: ['GET'], authLevel: 'anonymous', handler: fixtureOnly(async request => ({ jsonBody: await openAgent(request.params.expertId || '') })) });
+app.http('openExpert', { route: 'v1/experts/{expertId}', methods: ['GET', 'DELETE'], authLevel: 'anonymous', handler: fixtureOnly(async request => {
+  const id = request.params.expertId || '';
+  if (request.method === 'GET') return { jsonBody: await openAgent(id) };
+  const body = await jsonBody(request.body, 4096, 400);
+  return { jsonBody: await deleteAgent(id, (body as { expected_revision?: unknown } | null)?.expected_revision) };
+}) });

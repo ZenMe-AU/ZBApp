@@ -27,9 +27,10 @@ export function validateSnapshot(value: unknown): asserts value is Record<string
     if (!object(step) || !keys(step, ['operation', 'criteria', 'question', 'completed_at', 'result']) || !['search', 'expand', 'narrow', 'ask'].includes(step.operation)
       || !text(step.criteria) || !date(step.completed_at) || (step.question !== undefined && !text(step.question))) throw invalid();
     const result = step.result;
-    if (!object(result) || !keys(result, ['request_id', 'complete', 'total_identities', 'findings']) || !text(result.request_id, 200) || requests.has(result.request_id)
+    if (!object(result) || !keys(result, ['request_id', 'complete', 'total_identities', 'findings', 'metrics']) || !text(result.request_id, 200) || requests.has(result.request_id)
       || typeof result.complete !== 'boolean' || !Number.isSafeInteger(result.total_identities) || !Array.isArray(result.findings)
       || result.total_identities !== result.findings.length || result.complete !== result.findings.every((f: any) => f?.status !== 'error')) throw invalid();
+    if (result.metrics !== undefined && (!object(result.metrics) || Object.values(result.metrics).some(n => typeof n !== 'number' || !Number.isFinite(n) || n < 0))) throw invalid();
     requests.add(result.request_id);
     const ids = new Set<string>();
     for (const f of result.findings) {

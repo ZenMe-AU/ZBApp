@@ -74,6 +74,7 @@ function validateModel(v: unknown): asserts v is Model {
 // Rank all published sources, then group by their owning identity. No similarity threshold decides a match.
 export function searchEmbeddings(body: unknown, path = root()) {
   if (!object(body)) throw invalid();
+  if (body.source_type !== undefined && !['identity', 'preference'].includes(body.source_type)) throw invalid();
   validateModel(body.model);
   if (!Array.isArray(body.vector) || body.vector.length !== body.model.dimensions
     || !body.vector.every((v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e10)
@@ -85,7 +86,8 @@ export function searchEmbeddings(body: unknown, path = root()) {
     const count = jobs.reduce((sum, j) => sum + j.active!.count, 0);
     if (!count) return { identities: [] };
     const table = await (await openDataset(path)).openTable(`identity_embeddings_${hash(model).slice(0, 24)}`);
-    const filter = jobs.map(j => `(identity_id = '${j.identity_id}' AND generation = '${j.active!.generation}')`).join(' OR ');
+    const generations = jobs.map(j => `(identity_id = '${j.identity_id}' AND generation = '${j.active!.generation}')`).join(' OR ');
+    const filter = `(${generations})${body.source_type ? ` AND source_type = '${body.source_type}'` : ''}`;
     // Exact search over current generations avoids orphan rows and approximate-index recall loss in fixture mode.
     const rows = await table.vectorSearch(body.vector).distanceType('cosine').bypassVectorIndex()
       .where(filter).limit(count).select(['identity_id', 'source_id', '_distance']).toArray();

@@ -77,3 +77,25 @@ for (const [name, route, methods, action] of [
     catch (error) { return { status: error instanceof ResearchStorageError ? error.status : 500, headers, jsonBody: { error: error instanceof ResearchStorageError ? error.message : 'Embedding index is unavailable. Pending work has been retained.' } }; }
   } });
 }
+
+import { listExperts, readExpert, saveExpert, deleteExpert, importExpert } from './expert-configurations.ts';
+for (const [name, route, methods, action] of [
+  ['expertConfigurations', 'v1/expert/configurations', ['GET', 'POST'], async (r: import('@azure/functions').HttpRequest) => r.method === 'GET' ? { agents: await listExperts() } : saveExpert(await jsonBody(r.body, 64 * 1024, 400))],
+  ['importExpertConfiguration', 'v1/expert/configurations/import', ['POST'], async (r: import('@azure/functions').HttpRequest) => importExpert(await jsonBody(r.body, 64 * 1024, 400))],
+  ['expertConfiguration', 'v1/expert/configurations/{expertId}', ['GET', 'DELETE'], async (r: import('@azure/functions').HttpRequest) => {
+    const id = r.params.expertId || '';
+    if (r.method === 'GET') return readExpert(id);
+    const body = await jsonBody(r.body, 4096, 400);
+    return deleteExpert(id, (body as { expected_revision?: unknown } | null)?.expected_revision);
+  }],
+] as const) {
+  app.http(name, { route, methods: [...methods], authLevel: 'anonymous', handler: async (request, context) => {
+    const headers = { 'Cache-Control': 'no-store' };
+    if (process.env.QFF_FIXTURE_MODE !== '1' || process.env.WEBSITE_SITE_NAME) return { status: 503, headers, jsonBody: { error: 'Local fixture mode is required.' } };
+    try { return { headers, jsonBody: await action(request) }; }
+    catch (error) {
+      context.error(error);
+      return { status: error instanceof ResearchStorageError ? error.status : 500, headers, jsonBody: { error: error instanceof ResearchStorageError ? error.message : 'Expert storage is unavailable. Please retry.' } };
+    }
+  } });
+}

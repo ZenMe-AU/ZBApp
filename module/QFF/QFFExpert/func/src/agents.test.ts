@@ -1,42 +1,42 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { saveAgent, openAgent, listAgents } from './agents.ts';
-import { search } from './research.ts';
-test('Expert definitions persist independently of Research with conflict detection and retry safety', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'qff-expert-agent-')); t.after(() => rm(root, { recursive: true, force: true }));
-  const input = { expert_id: randomUUID(), expected_revision: 0, name: 'Synthetic buyer expert', expert_type: 'Property', definition: 'Find students who want to purchase property. At least an 80% match.' };
-  const first = await saveAgent(input, root); assert.equal(first.revision, 1);
-  assert.deepEqual(await saveAgent(input, root), first);
-  assert.equal((await listAgents(root)).length, 1); assert.deepEqual(await openAgent(input.expert_id, root), first);
-  assert.equal(JSON.parse(await readFile(join(root, `${input.expert_id}.json`), 'utf8')).definition, input.definition);
-  await assert.rejects(saveAgent({ ...input, definition: 'Different' }, root), { status: 409 });
-  const next = await saveAgent({ ...input, expected_revision: 1, definition: 'Find students interested in science.' }, root); assert.equal(next.revision, 2);
-  await assert.rejects(openAgent('../escape', root), { status: 400 });
-  let calls = 0;
-  await search({ criteria: next.definition, evaluation_mode: 'conditions', record_missing_info: true }, async (service, path, body) => {
-    calls++; assert.equal(service, 'Matcher'); assert.equal(path, '/api/v1/matches'); assert.deepEqual(body, { criteria: next.definition, evaluation_mode: 'conditions', record_missing_info: true });
-    return { request_id: 'synthetic', criteria: next.definition, created_at: new Date().toISOString(), total_identities: 0, evaluated_identities: 0, complete: true, matches: [], non_matches: [], insufficient_info: [], errors: [] };
-  });
-  assert.equal(calls, 1);
-});
+import { createExpertStore, expertStorage, type ExpertStorageCall } from './agents.ts';
 
-test('Agent name, purpose and criteria persist without a type; old configurations remain readable', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'qff-agent-purpose-')); t.after(() => rm(root, { recursive: true, force: true }));
-  const input = { expert_id: randomUUID(), expected_revision: 0, name: 'Housing', purpose: 'Help students find a first home', definition: 'Wants to buy an apartment in Brisbane CBD.' };
-  const first = await saveAgent(input, root);
-  assert.equal(first.expert_type, undefined);
-  assert.deepEqual(await openAgent(input.expert_id, root), first);
-  assert.deepEqual(await saveAgent(input, root), first);
-  const next = await saveAgent({ ...input, expected_revision: 1, purpose: 'Help first-home buyers' }, root);
-  assert.equal(next.revision, 2); assert.equal(next.definition, first.definition);
-  assert.equal(next.purpose, 'Help first-home buyers');
-  await assert.rejects(saveAgent({ ...input, purpose: 'x'.repeat(1001) }, root), { status: 400 });
-  await assert.rejects(saveAgent({ ...input, definition: 'x'.repeat(6000) }, root), { status: 400 });
-  const old = await saveAgent({ ...input, expert_id: randomUUID(), expert_type: 'Property' }, root);
-  const edited = await saveAgent({ expert_id: old.expert_id, expected_revision: 1, name: 'Renamed', definition: old.definition }, root);
-  assert.equal(edited.expert_type, 'Property'); assert.equal(edited.purpose, old.purpose);
+test('Legacy migration retries safely, keeps source files, then CRUD uses only Repository API', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'expert-migrate-')); t.after(() => rm(folder, { recursive: true, force: true }));
+  const saved = { version: 1, expert_id: randomUUID(), name: 'Synthetic expert', definition: 'Find diaper buyers.', revision: 4, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-02T00:00:00Z' };
+  const original = JSON.stringify({ ...saved, purpose: 'Old context' }), path = join(folder, `${saved.expert_id}.json`); await writeFile(path, original);
+  const calls: string[] = []; let unavailable = true;
+  const call: ExpertStorageCall = async (method, suffix, body) => {
+    calls.push(`${method} ${suffix}`);
+    if (unavailable) throw new Error('Synthetic unavailable repository');
+    if (suffix === '/import') { assert.deepEqual(body, saved); return { imported: true }; }
+    if (method === 'DELETE') { assert.deepEqual(body, { expected_revision: 4 }); return { deleted: true }; }
+    if (method === 'GET' && !suffix) return { agents: [{ ...saved, match_threshold: 80 }] };
+    return { ...saved, match_threshold: 80 };
+  };
+  const store = createExpertStore(call, folder);
+  await assert.rejects(store.listAgents(), /unavailable/); assert.equal(await readFile(path, 'utf8'), original);
+  unavailable = false;
+  assert.equal((await store.listAgents())[0].match_threshold, 80);
+  await store.openAgent(saved.expert_id); await store.saveAgent(saved); await store.deleteAgent(saved.expert_id, 4);
+  assert.deepEqual(calls, ['POST /import', 'POST /import', 'GET ', `GET /${saved.expert_id}`, 'POST ', `DELETE /${saved.expert_id}`]);
+  assert.equal(await readFile(path, 'utf8'), original);
+  await assert.rejects(store.openAgent('../outside'), { status: 400 });
+});
+test('A corrupt legacy file prevents partial migration and is preserved', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'expert-invalid-')); t.after(() => rm(folder, { recursive: true, force: true }));
+  const path = join(folder, `${randomUUID()}.json`); await writeFile(path, '{broken'); let calls = 0;
+  const store = createExpertStore(async () => { calls++; return {}; }, folder);
+  await assert.rejects(store.listAgents(), { status: 500 }); assert.equal(calls, 0); assert.equal(await readFile(path, 'utf8'), '{broken');
+});
+test('Repository transport restricts fixture access and preserves status errors', async () => {
+  let calls = 0;
+  const fake: typeof fetch = async (url, init) => { calls++; assert.equal(String(url), 'http://127.0.0.1:7182/api/v1/expert/configurations'); assert.equal(init?.redirect, 'error'); return Response.json({ error: 'Revision conflict' }, { status: 409 }); };
+  await assert.rejects(expertStorage({ QFF_REPOSITORY_API_URL: 'https://outside.example' }, fake)('GET', ''), { status: 503 }); assert.equal(calls, 0);
+  await assert.rejects(expertStorage({}, fake)('POST', '', {}), { status: 409 });
 });

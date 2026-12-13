@@ -43,3 +43,11 @@ The TypeScript/Node.js Azure Functions app is the only runtime component that op
 ## Embedding index updates
 
 [Semantic Derivation](../SemanticDerivation/README.md) documents the implemented change-batch API, persistent jobs, model-specific vector tables, generation publication, retries and local setup. QFF Repository owns the queue and LanceDB writes; generation runs in the separate worker.
+
+## Expert configurations
+
+The existing LanceDB dataset also owns `expert_configurations`: names, saved questions and minimum match thresholds, with optimistic revisions and deletion tombstones. Expert accesses this table only through Repository APIs. See [Expert configuration storage](../QFFExpert/expert-storage.md) for schema, endpoints, legacy JSON migration and tested persistence behavior.
+
+### Preference-only index retrieval
+
+`POST /api/v1/index/search` accepts optional `source_type: "preference"` (or `"identity"`). Matcher supplies `"preference"`; QFF Repository filters the existing source-type column before vector retrieval. The shared index and other consumers retain their existing records and default unfiltered behavior. No schema change or re-embedding is needed. Semantic similarity orders preferences; it does not establish a match.
