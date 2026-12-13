@@ -4,6 +4,7 @@ export function setupSavedResearch(options: {
   snapshot: () => ResearchSnapshot;
   restore: (snapshot: ResearchSnapshot) => void;
   busy: () => boolean;
+  reportError: (message: string) => void;
   setBusy: (busy: boolean) => void;
 }) {
   const dialog = document.querySelector<HTMLDialogElement>('#research-library')!;
@@ -18,7 +19,10 @@ export function setupSavedResearch(options: {
   let active: Definition | undefined, openedVersion = 0, dirty = false;
   let pending: { key: string; request: SaveRequest } | undefined;
   let newDefinitionId = crypto.randomUUID();
-  const showError = (e: unknown) => { error.textContent = e instanceof Error ? e.message : 'Saved research is unavailable. Your current results have been kept.'; error.hidden = false; };
+  const showError = (e: unknown) => {
+    options.reportError(e instanceof Error ? e.message : String(e));
+    error.textContent = 'Couldn’t save or load this research. Please try again. Your current results have been kept.'; error.hidden = false;
+  };
   function refresh() {
     save.disabled = options.busy() || !options.snapshot().steps.length || (!!active && !dirty);
     browse.disabled = options.busy();

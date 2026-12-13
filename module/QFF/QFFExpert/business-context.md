@@ -1,81 +1,75 @@
 # QFF Expert — Business Context
 
-## Bounded Context
+Current matching scope: **preferences only**, including Research discovery and IDT membership assessments. Personal attributes are excluded even when explicitly requested. Missing Info/Buddy remains broader. See the [13 December policy](./conditional-matching.md#current-matching-policy--13-december-2026) for examples and historical-test caveats.
 
-QFF Expert enables specialists to define searches, discover matching fixture identities, gather further information from their digital twins and iteratively build a research dataset. The specialist can start with many matches and narrow the list, or start with a few and expand it through further searches.
+Updated 11 December 2026. QFF Expert helps specialists discover compatible fixture identities, understand the evidence and investigate further through their digital twins.
 
-The UI presents findings in AG Grid; the function service coordinates Matcher and IDT. The [agreed architecture](./design-architecture.md) distinguishes this workflow from still-open data/API contracts. Fixture research and named, versioned saved research are implemented. The specialist can reopen earlier findings and continue research.
-
-This is fixture research: all repository identities are candidates, ordinary identity IDs are used, and security filtering and pairwise IDs are not required.
-
-## System Diagram
+## Implemented flow
 
 ```mermaid
 flowchart LR
-  Specialist("👤<br/>Domain specialist")
-  UI["QFF Expert UI"]
-  Expert["QFF Expert Func"]
-  Matcher["QFFMatcher service"]
-  IDT["IDT"]
-  Identity["Identity Repository"]
-  QFF["QFF Repository"]
-  JSON["Expert definition JSON store"]
-  LLM["LLM provider"]
-  Specialist -->|"Search criteria and refinement"| UI
-  UI -->|"Definition and execution request"| Expert
-  Expert -->|"Matching request"| Matcher
-  Identity -->|"Fixture identity and preference"| Matcher
-  QFF -->|"Derived matching information"| Matcher
-  Matcher -->|"Matching identity ID and short summary"| Expert
-  Expert -->|"Identity question and matching context"| IDT
-  Identity -->|"Identity and external observation"| IDT
-  IDT -->|"Finding and information gap"| Expert
-  Expert -->|"Findings dataset"| UI
-  UI -->|"Research dataset"| Specialist
-  Expert -->|"Agent definition"| JSON
-  JSON -->|"Agent definition"| Expert
-  Expert -->|"Analytical result"| QFF
-  QFF -->|"Analytical result"| Expert
-  Expert -->|"Analytical instruction"| LLM
-  LLM -->|"Analytical response"| Expert
+  Specialist["Domain specialist"]
+  UI["QFF Expert UI<br/>Expert and Research"]
+  Expert["Expert API"]
+  Matcher["Matcher"]
+  IDT["IDT representative"]
+  Identity["Identity Repository<br/>Sources, Buddy and Missing Info"]
+  QFF["QFF Repository<br/>Vector index, configurations and saved snapshots"]
+  Lance["Existing QFF LanceDB<br/>expert_configurations and research snapshots"]
+  Config["Expert-owned JSON<br/>Research manifests"]
+  LLM["LLM providers"]
+  Specialist <-->|"Criteria, minimum score and findings"| UI
+  UI <-->|"Configuration, execution and results"| Expert
+  Expert <-->|"Matching request and grounded assessments"| Matcher
+  Identity -->|"Current active preferences"| Matcher
+  QFF -->|"Semantic ordering"| Matcher
+  Matcher -->|"Unanswered Expert conditions"| Identity
+  Matcher <-->|"One batched assessment per search"| LLM
+  Expert <-->|"Ask twin; narrow or enrich"| IDT
+  Identity -->|"Identity and attributed observations"| IDT
+  IDT <-->|"Grounded response and verification"| LLM
+  Expert <-->|"Save and reopen research manifests"| Config
+  Expert <-->|"Expert configuration CRUD; save and reopen research results"| QFF
+  QFF <-->|"Persist and retrieve records"| Lance
 ```
 
-## User Interactions
+Expert has no direct LLM or Identity Repository dependency. Matcher handles discovery; IDT handles representation. Buddy remains the identity user's assistant inside Identity Repository, not an Expert agent.
 
-| User type | System component | Business outcome |
-| --- | --- | --- |
-| Domain specialist | QFF Expert UI | **Define a search.** Specify criteria for compatible identities and desired information. |
-| Domain specialist | QFF Expert UI | **Review findings.** Inspect the dataset assembled from matching explanations and twin responses. |
-| Domain specialist | QFF Expert UI | **Narrow or enrich research.** Introduce criteria that require further information from current candidates' twins. |
-| Domain specialist | QFF Expert UI | **Expand research.** Introduce criteria that lead to further matching requests and additional candidates. |
+## Expert and Research
 
-## System/Domain Interactions
+| Workspace | Implemented behavior |
+| --- | --- |
+| Expert | Run saved matching criteria against all fixtures using required/optional conditions, evidence, score and coverage. Default view shows confirmed matches sorted by score descending. |
+| Expert settings | **Min. match** beside the search/run controls defaults to 80%. The selected 0–100% minimum overrides percentage wording and is saved/restored per Expert in QFF Repository. |
+| Save Expert | Save name, matching criteria and minimum score; no Type or separate Draft Agent action. Existing configurations and revision checks are preserved. Legacy JSON configurations are imported; see [Expert storage](./expert-storage.md). |
+| Research discovery | Search replaces the dataset; Find more people unions candidates from another search. Expansion adds alternatives rather than enforcing every earlier narrowing condition. |
+| Research narrowing | IDT evaluates revised criteria for current candidates. Confirmed contradictions exclude a candidate; unknown information is not promoted to a match. A failed check must remain unresolved; the current error-state defect is noted below. |
+| Ask twin | Ask selected representatives for explanations and missing information. Enrichment does not automatically change membership or source facts. |
+| Save research | Persist a named, versioned manifest and result snapshot; reopen completed steps and findings. Export is out of scope following clarification. |
 
-| Source system | Target system | Information asset |
-| --- | --- | --- |
-| Domain specialist | QFF Expert UI | Search criterion and refinement |
-| QFF Expert UI | QFF Expert Func | Search definition |
-| QFF Expert UI | QFF Expert Func | Execution request |
-| QFF Expert Func | Matcher service | Matching request |
-| Identity Repository | Matcher service | Fixture identity and preference |
-| QFF Repository | Matcher service | Derived matching information |
-| Matcher service | QFF Expert Func | Matching identity ID and short summary |
-| QFF Expert Func | IDT | Identity question and matching context |
-| Identity Repository | IDT | Identity and external observation |
-| IDT | QFF Expert Func | Finding and information gap |
-| QFF Expert Func | QFF Expert UI | Findings dataset |
-| QFF Expert UI | Domain specialist | Research dataset |
-| QFF Expert Func | Expert definition JSON store | Agent definition |
-| Expert definition JSON store | QFF Expert Func | Agent definition |
-| QFF Expert Func | QFF Repository | Analytical result |
-| QFF Repository | QFF Expert Func | Analytical result |
-| QFF Expert Func | LLM provider | Analytical instruction |
-| LLM provider | QFF Expert Func | Analytical response |
+The question uses a full-width, vertically resizable row. A compact control bar below contains the saved-Expert picker, Reset, Save Expert, inline progress or match count, Min. match and Search. Controls wrap on mobile. Progress disappears after completion. Technical diagnostics are available in the browser developer console under `[QFF Expert]`; users see concise recovery guidance when a search cannot be completed. New searches and re-entering Expert restore descending score order; manual column sorting is still available.
 
-## Related Contexts
+## Matching and learning
 
-- [Matcher](../QFFMatcher/design-architecture.md) discovers candidates across all fixture identities; it is not a security-filtering step.
-- [IDT](../IDT/func/design-architecture.md) represents each identity and supplies supported findings or gaps.
-- [Identity Repository](../IdentityRepository/design-architecture.md) supplies authoritative sources to Matcher and IDT; Expert does not access it directly.
-- [QFF Repository](../QFFRepository/design-architecture.md) supplies derived matching information and is the analytical-result storage boundary.
-- [Expert UI](./ui/design-architecture.md) and [Expert Func](./func/design-architecture.md) define workspace responsibilities and remaining implementation decisions.
+Match score is the weighted fraction of known applicable conditions that are fulfilled, with weight 1 per condition by default. It is not probability. Unknown optional conditions are excluded from the denominator, while coverage reports how much is known. Required failures or unknown required gates prevent a confirmed match, irrespective of the minimum.
+
+Matcher uses one query embedding and one batched AI assessment. Current semantic ranking does not remove fixture identities from consideration. Separate Ask twin/narrowing operations invoke IDT; these calls are not included in the one Matcher assessment count. Unverifiable responses remain failed checks.
+
+Conditional Expert searches register unanswered conditions through Identity Repository's existing Missing Info/Buddy queue. Users discuss and approve changes in QFFIdentity. Search never directly approves facts. Updated sources are read on the next search, while the derived index refreshes asynchronously.
+
+## Persistence and scope
+
+| Owner | Data |
+| --- | --- |
+| Expert | Versioned research manifests; configuration API coordination |
+| QFF Repository | Expert configurations, research result snapshots and derived vectors |
+| Identity Repository | Profile, preferences, contacts, observations, Buddy memory/proposals/archive and Missing Info |
+| Browser | Unsaved workspace state only |
+
+All fixture identities and ordinary IDs are available. Production authorization and pairwise IDs are deferred. The current implementation is an interactive research tool, not an autonomous campaign planner or transaction executor.
+
+Saved configurations can be viewed through the Expert picker or the Repository's configuration API. See [viewing the table](./expert-storage.md#viewing-the-table). Configurations are shared in this local fixture workspace; developer-console diagnostics do not provide an authorization boundary.
+
+The 11 December review found that editing a question can leave previous results visible, and a later successful Research narrowing can clear an earlier failed check. These defects remain unresolved. The local services also reject overlapping searches with HTTP 409; test searches should not share an active demo server. See [runtime limits](../ARCHITECTURE_DIAGRAM.md#current-runtime-limits).
+
+See [conditional matching](./conditional-matching.md), [saved research](./saved-research.md), [fixture results and limitations](./fixture-testing.md), and the [system architecture](../ARCHITECTURE_DIAGRAM.md).

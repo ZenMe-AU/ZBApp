@@ -13,12 +13,13 @@ flowchart LR
   UI["Expert UI"] --> Expert["Expert Func"]
   Expert --> Matcher["Matcher service"]
   Expert --> IDT["IDT"]
-  Expert --> JSON["Expert definition JSON store — planned"]
+  Expert --> JSON["Research manifest JSON"]
   Expert --> QFF["QFF Repository"]
-  Expert --> LLM["LLM provider"]
+  Matcher --> LLM["LLM provider"]
+  IDT --> LLM
 ```
 
-Expert does not read Identity Repository or identity JSON directly. QFF Repository remains the only runtime access point for LanceDB. An LLM integration is part of the existing architecture, but its precise role in request translation, orchestration and aggregation is not specified; do not assume every operation requires a model call.
+Expert does not read Identity Repository or identity JSON directly. QFF Repository remains the only runtime access point for LanceDB. Expert has no direct LLM call. Matcher and IDT own their respective model interactions. Conditional searches forward the validated minimum match setting and register knowledge gaps through Matcher; they never approve source identity changes.
 
 ## Iterative execution
 
@@ -32,7 +33,7 @@ Matching summaries guide research; they are not authoritative identity facts. Pr
 
 ## Storage and contracts
 
-Expert owns definition JSON manifests. Completed request steps and findings are saved in immutable snapshots behind QFF Repository. See [the storage contract](../saved-research.md) for paths, revisions, retry and failure handling. No source identity data is written.
+Expert configuration CRUD goes through QFF Repository into its existing LanceDB dataset; see [Expert storage](../expert-storage.md). Expert retains the separate Research definition JSON manifests. Completed request steps and findings are saved in immutable snapshots behind QFF Repository. See [the storage contract](../saved-research.md) for paths, revisions, retry and failure handling. No source identity data is written.
 
 Fixture requests use ordinary identity IDs without security filtering, owner-approval checks or pairwise-ID mapping. This does not turn research into a write operation on identity source records.
 

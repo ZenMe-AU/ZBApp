@@ -1,6 +1,8 @@
 # QFF Expert — Iterative Fixture Search Architecture
 
-Status: agreed business workflow, documented 2026-12-07. Expert UI/service integration with Matcher and IDT and manual versioned research saving are implemented; see the [API contract](./func/api-specification.md) and [storage design](./saved-research.md). This document records the agreed workflow; it does not approve unspecified API contracts or storage schemas.
+Current matching scope: **preferences only**, including Research discovery and IDT membership assessments. Personal attributes are excluded even when explicitly requested. Missing Info/Buddy remains broader. See the [13 December policy](./conditional-matching.md#current-matching-policy--13-december-2026) for examples and historical-test caveats.
+
+Status: agreed business workflow, originally documented 2026-12-07; current boundaries reconciled 2026-12-10. Expert UI/service integration with Matcher and IDT and manual versioned research saving are implemented; see the [API contract](./func/api-specification.md) and [storage design](./saved-research.md). This document records the agreed workflow; it does not approve unspecified API contracts or storage schemas.
 
 ## Scope and authority
 
@@ -13,7 +15,7 @@ Keep the established service boundaries: Expert UI calls Expert Func; Expert Fun
 1. The specialist defines a search in QFF Expert UI.
 2. QFF Expert packages the criteria as a matching request and sends it to the QFFMatcher service.
 3. Matcher compares the request with all identities in Identity Repository, using QFF-owned derived matching information where appropriate.
-4. Matcher returns matching fixture identity IDs and a short matching summary. The first fixture implementation uses AI judgment of saved evidence, selected by the user after workflow review. Canonical scoring and thresholds remain undefined.
+4. Matcher returns matching fixture identity IDs and a short matching summary. The first fixture implementation uses AI judgment of saved evidence, selected by the user after workflow review. Conditional Expert scoring, required/optional gates and user-selected thresholds are implemented; canonical ontology scoring remains a separate future design.
 5. Expert uses the IDs, criteria and summaries to query the corresponding IDTs for more information as needed.
 6. Expert presents the findings as a dataset in an AG Grid table.
 7. The specialist supplies new criteria. Expert can query the current candidates' IDTs and update or narrow the list, or issue further matching requests to discover additional candidates and expand the list.
@@ -36,7 +38,8 @@ flowchart LR
   Expert --> Definitions["Expert-owned definition JSON store"]
   Expert --> QFF
   QFF --> Lance["LanceDB"]
-  Expert --> LLM["LLM provider"]
+  Matcher --> LLM["LLM provider"]
+  Matcher --> Embedding["Embedding provider"]
   IDT --> LLM
 ```
 
@@ -111,7 +114,7 @@ Saving is explicit. Reopening an older version and continuing creates a new vers
 | Area | Current evidence |
 | --- | --- |
 | Expert UI / Func | Fixture search, IDT follow-up/narrowing, candidate expansion and AG Grid findings implemented. Named, versioned snapshots preserve completed steps and findings across reloads. |
-| Matcher | Customer UI starter; the [first fixture API](../QFFMatcher/func/README.md) ranks all fixtures using QFF embeddings, then evaluates their live evidence in one AI call with exact-citation validation in code. It separates matches, non-matches, gaps and failures. Canonical matching and match transaction persistence remain planned. |
+| Matcher | Customer UI starter; the [first fixture API](../QFFMatcher/func/README.md) ranks all fixtures using QFF embeddings, then evaluates their live active preferences in one AI call with exact-citation validation in code. It separates matches, non-matches, gaps and failures. Canonical matching and match transaction persistence remain planned. |
 | IDT | Fixture twin metadata and conversational query API, source citations and unknowns are implemented. The owner preview remains unchanged; a separate `/research` API supplies criterion assessments and grounded answers to Expert. |
 | Identity Repository | Fixture listing/profile reads and twin-source reads exist. No new matching decision logic belongs here. |
 | QFF Repository | Local LanceDB foundations and catalogue API exist. Expert snapshot GET/PUT APIs and a separate immutable results table are implemented. |
@@ -119,7 +122,7 @@ Saving is explicit. Reopening an older version and continuing creates a new vers
 ## Contract references and remaining decisions
 
 - Criteria format and how Expert translates initial/revised criteria into matching requests and IDT questions.
-- Matching semantics, treatment of missing evidence, ranking/thresholds, and the contents of a short summary. No arbitrary top-N limit or score formula is approved here.
+- The implemented conditional semantics, unknown handling, score/coverage and minimum threshold are specified in [conditional matching](./conditional-matching.md). Future canonical ontology scoring remains separate; the fixture search does not apply top-k candidate pruning.
 - How Expert chooses between follow-up querying, narrowing, and new discovery; how repeated identities, previously excluded candidates, conflicting findings and revised criteria are handled.
 - Dataset row/column contract and how findings, matching explanations, uncertainty and source freshness are represented.
 - Saved definition IDs, revisions, snapshot storage and completed-step semantics are specified in [saved research](./saved-research.md). Background execution and retention remain future decisions.
@@ -130,7 +133,7 @@ The first Matcher request/assessment contract is now recorded in [its API specif
 
 ## Verification goals for implementation
 
-Verify all fixtures are considered for a matching request; IDs and matching summaries reach Expert; Expert can obtain grounded information from the corresponding IDTs; AG Grid reflects results; revised criteria can narrow and expand the candidate list; missing information is distinguishable from confirmed facts; and source identity/Buddy records remain unchanged. Verify the selected failure, retry and dataset-update rules once those contracts are agreed.
+Verify all fixtures are considered for a matching request; IDs and matching summaries reach Expert; Expert can obtain grounded information from the corresponding IDTs; AG Grid reflects results; revised criteria can narrow and expand the candidate list; missing information is distinguishable from confirmed facts; and authoritative identity facts remain unchanged until user approval. Conditional searches may add linked Missing Info/Buddy questions; verify this separately from read-only Research and IDT operations. Verify the implemented failure, retry and dataset-update rules against the current API contract.
 
 ## Workspace designs
 

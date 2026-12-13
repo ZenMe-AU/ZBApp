@@ -20,3 +20,5 @@ pnpm --dir module/QFF/QFFExpert/func test
 ```
 
 One synchronous research operation per process, two concurrent IDT workers, explicit partial failures, no automatic paid retries. Health does not test downstream provider availability. See the API specification for prototype limits and the browser verification command in the UI README.
+
+Expert configurations are stored through QFF Repository in its existing LanceDB dataset. Legacy agent JSON files are migration inputs/backups only. See [configuration CRUD, migration and verification](../expert-storage.md).

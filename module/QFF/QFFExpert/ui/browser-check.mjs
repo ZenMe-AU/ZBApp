@@ -4,9 +4,11 @@
  */
 // Real browser → Expert → Matcher / IDT → real Repository → disposable JSON. Synthetic AI only.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { openDataset } from '../../QFFRepository/src/repository.ts';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,14 +35,18 @@ const provider = createServer(async (req, res) => {
     aiRequests.push(input);
     if (failTwin && input.question) return json({ error: 'SYNTHETIC_PRIVATE_PROVIDER_ERROR' }, 503);
     let answer;
-    if (input.definition) {
+    if (input.definition === 'Who lives in Brisbane?') {
+      answer = { plan: { target: 'Residents', interpretation: 'Residence is an attribute, not a preference.', conditions: [], shared_required_ids: [], required_alternatives: [] }, assessments: [] };
+    }
+    else if (input.definition) {
+      const term = input.definition.toLowerCase().includes('camping') ? 'camping' : input.definition.toLowerCase().includes('cars') ? 'cars' : 'hiking';
       const conditions = [
-        { id: 'c1', label: 'Enjoys hiking', definition_quote: input.definition, requirement: 'required', reason: 'Explicit target interest.', question: 'Do you enjoy hiking?' },
-        { id: 'c2', label: 'Enjoys swimming', definition_quote: input.definition, requirement: 'optional', reason: 'Preferred additional interest.', question: 'Do you enjoy swimming?' },
+        { id: 'c1', label: `Enjoys ${term}`, definition_quote: input.definition, requirement: 'required', reason: 'Explicit target interest.', question: `Do you enjoy ${term}?` },
+        ...(input.definition.toLowerCase().includes('swimming') ? [{ id: 'c2', label: 'Enjoys swimming', definition_quote: input.definition, requirement: 'optional', reason: 'Preferred additional interest.', question: 'Do you enjoy swimming?' }] : []),
       ];
-      answer = { plan: { target: 'People who enjoy hiking', interpretation: 'Hiking is required; swimming is optional.', required_alternatives: [['c1']], conditions }, assessments: input.candidate_identities.map(c => ({
+      answer = { plan: { shared_required_ids: ['c1'], target: `People who enjoy ${term}`, interpretation: `${term} is required; other stated preferences are optional.`, required_alternatives: [['c1']], conditions }, assessments: input.candidate_identities.map(c => ({
         identity_id: c.identity_id, summary: 'Assessment of recorded interests.', conditions: conditions.map((condition, i) => {
-          const positive = input.definition.includes('no matching test') ? 'UNRECORDED_TEST' : i ? 'Enjoys swimming.' : 'Enjoys hiking.', negative = input.definition.includes('no matching test') ? 'UNRECORDED_NEGATIVE_TEST' : i ? 'Dislikes swimming.' : 'Dislikes hiking.';
+          const positive = input.definition.includes('no matching test') ? 'UNRECORDED_TEST' : i ? 'Enjoys swimming.' : `Enjoys ${term}.`, negative = input.definition.includes('no matching test') ? 'UNRECORDED_NEGATIVE_TEST' : i ? 'Dislikes swimming.' : `Dislikes ${term}.`;
           const source = c.sources.find(s => s.text.includes(positive) || s.text.includes(negative));
           return { condition_id: condition.id, status: source ? source.text.includes(positive) ? 'matched' : 'not_matched' : 'unknown', explanation: source ? 'Recorded interest.' : 'Not recorded.', evidence: source ? [{ source_id: source.source_id, quote: source.text.includes(positive) ? positive : negative }] : [] };
         }),
@@ -61,11 +67,12 @@ const provider = createServer(async (req, res) => {
         const status = !source ? 'insufficient_info' : source.text.includes(positive) ? 'match' : 'no_match';
         const summary = !source ? `${term} preference is not recorded.` : status === 'match' ? positive : negative;
         return { ...(id?{identity_id:id}:{}), status, [input.question ? 'reply' : 'summary']: summary,
+          ...(input.question ? { matching_evidence: source ? [{ source_id: source.source_id || source.id, quote: status === 'match' ? positive : negative }] : [] } : {}),
           evidence: source ? [{ source_id: source.source_id || source.id, quote: status === 'match' ? positive : negative }] : [], unknowns: source ? [] : [`${term} preference`] };
       };
-      answer = input.identities ? {assessments:input.identities.map(c=>assess(c.sources,c.identity_id))} : assess(input.sources);
+      answer = assess(input.sources);
     }
-    json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] });
+    json({ usage: { prompt_tokens: 123, completion_tokens: 45, total_tokens: 168 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] });
   } catch { json({ error: 'Synthetic provider rejected the request.' }, 500); }
 });
 await new Promise(r => provider.listen(0, '127.0.0.1', r));
@@ -95,6 +102,10 @@ async function snapshot(dir, entries = {}) {
   return entries;
 }
 try {
+  const legacyExpert = { version: 1, expert_id: randomUUID(), name: 'Legacy synthetic expert', purpose: 'Test migration', definition: 'Find hikers', revision: 3, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
+  const legacyJson = JSON.stringify(legacyExpert);
+  await mkdir(join(storageTemp, 'agents'));
+  await writeFile(join(storageTemp, 'agents', `${legacyExpert.expert_id}.json`), legacyJson);
   const repo = start('func', ['start', '--address', '127.0.0.1', '--port', String(ports.repo)], join(qff, 'IdentityRepository'), { QFF_IDENTITY_ROOT: temp, QFF_AI_MODE: 'disabled', QFF_INDEX_SYNC_ENABLED: '0' });
   const idt = start('func', ['start', '--address', '127.0.0.1', '--port', String(ports.idt)], join(qff, 'IDT/func'), {
     QFF_IDENTITY_API_URL: url('repo'), IDT_AI_MODE: 'live', IDT_LLM_BASE_URL: providerUrl, IDT_LLM_MODEL: 'synthetic', IDT_LLM_API_KEY: '', IDT_LLM_TIMEOUT_MS: '10000',
@@ -119,16 +130,17 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1050 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(20000);
-  const errors = [], requests = [];
+  const errors = [], requests = [], logs = [];
+  page.on('console', async message => { if (message.text().includes('[QFF Expert]')) logs.push(await Promise.all(message.args().map(arg => arg.jsonValue()))); });
   page.on('dialog', dialog => dialog.accept());
   page.on('pageerror', e => errors.push(e.message)); page.on('request', r => requests.push(r.url()));
   await page.goto(url('ui'));
   await page.locator('#research-mode').click();
-  await expect(page.locator('#results-title')).toHaveText('Research findings');
+  await expect(page.locator('#grid')).toHaveAttribute('aria-label', 'Research findings');
   await expect(page.locator('#run')).toHaveText('Search');
   await expect(page.locator('#expert-editor')).not.toBeVisible();
   async function run(action, criteria) {
-    await page.getByLabel('Search criteria').fill(criteria);
+    await page.getByLabel('What would you like to explore?').fill(criteria);
     await page.getByLabel('Research action').selectOption(action);
     const response = page.waitForResponse(r => r.url().includes('/api/v1/research/') && r.request().method() === 'POST');
     await page.locator('#run').click();
@@ -137,16 +149,17 @@ try {
     return result.json();
   }
   const first = await run('search', 'Enjoys hiking');
+  assert.equal(first.metrics.total_tokens, 168);
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'complete');
-  await page.getByLabel('Search criteria').fill('Edited research criteria');
+  await page.getByLabel('What would you like to explore?').fill('Edited research criteria');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'idle');
   await expect(page.locator('.search-progress .progress-value')).not.toBeVisible();
-  await page.getByLabel('Search criteria').fill('Enjoys hiking');
+  await page.getByLabel('What would you like to explore?').fill('Enjoys hiking');
   await expect(page.locator('#research-trail-title')).toHaveText('Research trail · 1 step');
   await page.locator('#research-trail-title').click();
   await expect(page.locator('#research-trail-steps')).toContainText('Enjoys hiking');
   await page.locator('#research-trail-title').click();
-  assert.equal(aiRequests.filter(r=>r.identities).length,1); assert.equal(embeddingCalls-embeddingsBeforeSearch,1);
+  assert.equal(aiRequests.filter(r=>r.candidate_identities).length,1); assert.equal(embeddingCalls-embeddingsBeforeSearch,1);
   assert.equal(first.total_identities, 3); assert.equal(first.findings.filter(f => f.status === 'match').length, 2);
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   const tableWidth = (await page.locator('#grid').boundingBox()).width;
@@ -158,12 +171,12 @@ try {
   await page.screenshot({ path: '/tmp/qff-expert-detail.png', fullPage: true });
   const gridTop = (await page.locator('#grid').boundingBox()).y;
   await page.locator('#question-tab').click();
-  await expect(page.locator('#question-target')).toHaveText('Synthetic AA');
+  await expect(page.locator('#inspector-title')).toHaveText('Synthetic AA');
   await expect(page.locator('#ask')).toBeEnabled();
   assert.equal((await page.locator('#grid').boundingBox()).y, gridTop, 'Selection actions must not push the table down');
-  await page.getByLabel('Follow-up question').fill('What recorded interest supports this search?');
+  await page.getByLabel('Message digital twin', { exact: true }).fill('What recorded interest supports this search?');
   let response = page.waitForResponse(r => r.url().endsWith('/research/query'));
-  await page.getByRole('button', { name: 'Send question', exact: true }).click();
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
   assert.equal((await response).status(), 200);
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   await expect(page.locator('#question-results')).toContainText('Enjoys hiking.');
@@ -174,12 +187,14 @@ try {
   let loseSaveResponse = true;
   await page.route('**/api/v1/research/saved', async route => {
     if (route.request().method() !== 'POST' || !loseSaveResponse) return route.continue();
-    const saved = await route.fetch(); assert.equal(saved.status(), 200); loseSaveResponse = false;
+    const saved = await route.fetch(); assert.equal(saved.status(), 200, await saved.text()); loseSaveResponse = false;
     await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic lost save response. Retry saving.' }) });
   });
   await page.locator('#save-research').click(); await page.getByLabel('Research name').fill('Hiking study');
   await page.locator('#save-research-form button[type=submit]').click();
-  await expect(page.locator('#library-error')).toContainText('Synthetic lost save response');
+  await expect(page.locator('#library-error')).toContainText('Please try again');
+  assert.doesNotMatch(await page.locator('body').innerText(), /Synthetic lost save response/);
+  await expect.poll(() => JSON.stringify(logs)).toContain('Synthetic lost save response');
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   await page.locator('#save-research-form button[type=submit]').click();
   await expect(page.locator('#research-library')).not.toBeVisible();
@@ -191,29 +206,32 @@ try {
 
   const narrowed = await run('narrow', 'Enjoys camping');
   assert.deepEqual(narrowed.findings.map(f => f.status), ['no_match', 'insufficient_info']);
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(1);
-  await page.getByLabel('Show', { exact: true }).selectOption('all');
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(3);
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(0);
+  await expect(page.locator('#toggle-diagnostics, #search-details')).toHaveCount(0);
+  await expect.poll(() => JSON.stringify(logs)).toContain('insufficient_info');
   const expanded = await run('expand', 'Enjoys cars');
   assert.equal(expanded.total_identities, 3);
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(1);
   await page.locator('.ag-row[row-id="CC"] input[type=checkbox]').check();
   await page.getByRole('button', { name: 'Ask selected twins', exact: true }).click();
+  await page.getByLabel('Message digital twin', { exact: true }).fill('What recorded interest supports this search?');
   failTwin = true;
   response = page.waitForResponse(r => r.url().endsWith('/research/query'));
-  await page.getByRole('button', { name: 'Send question', exact: true }).click();
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
   const failed = await (await response).json(); assert.equal(failed.complete, false);
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
-  await expect(page.locator('.ag-row[row-id="CC"] .status-badge')).toHaveText('Check failed');
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(1);
+  await expect(page.locator('.ag-row[row-id="CC"]')).toBeVisible();
   assert.doesNotMatch(await page.locator('body').innerText(), /SYNTHETIC_PRIVATE_PROVIDER_ERROR/);
-  await expect(page.locator('#drawer-error')).toBeVisible();
+  await expect(page.locator('.twin-chat-error')).toBeVisible();
   await page.getByRole('button', { name: 'Close details' }).click();
   failTwin = false;
   await page.route('**/api/v1/research/search', route => route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic search unavailable. Previous findings have been kept.' }) }));
   await page.getByLabel('Research action').selectOption('search');
-  await page.locator('#run').click(); await page.getByRole('alert').filter({ hasText: 'Synthetic search unavailable' }).waitFor();
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
+  await page.locator('#run').click(); await expect(page.locator('#error')).toContainText('Please try again');
+  assert.doesNotMatch(await page.locator('body').innerText(), /Synthetic search unavailable/);
+  await expect.poll(() => JSON.stringify(logs)).toContain('Synthetic search unavailable');
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(1);
   await page.unroute('**/api/v1/research/search');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: '/tmp/qff-expert-mobile.png', fullPage: true });
@@ -222,7 +240,7 @@ try {
   await expect(page.getByRole('dialog')).toBeVisible();
   assert((await page.getByRole('dialog').boundingBox()).width <= 390);
   await page.locator('#question-tab').click();
-  await expect(page.locator('#question-target')).toHaveText('Synthetic CC');
+  await expect(page.locator('#inspector-title')).toHaveText('Synthetic CC');
   await expect(page.locator('#ask')).toBeEnabled();
   await page.screenshot({ path: '/tmp/qff-expert-mobile-detail.png', fullPage: true });
   await page.keyboard.press('Escape');
@@ -238,21 +256,25 @@ try {
   await page.getByLabel('Version of Hiking study').selectOption({ label: 'Version 1 · 2 steps' });
   await page.getByRole('button', { name: 'Open Hiking study', exact: true }).click();
   await expect(page.locator('#research-library')).not.toBeVisible();
-  await expect(page.getByLabel('Search criteria')).toHaveValue('Enjoys hiking');
+  await expect(page.getByLabel('What would you like to explore?')).toHaveValue('Enjoys hiking');
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Synthetic AA', exact: true }).click();
   await expect(page.locator('#detail')).toContainText('Enjoys hiking.');
+  await page.locator('#question-tab').click();
+  await expect(page.locator('.twin-question')).toContainText('What recorded interest supports this search?');
+  await expect(page.locator('.twin-reply')).toContainText('Enjoys hiking.');
   await page.keyboard.press('Escape');
   await page.locator('#browse-research').click();
   await page.getByRole('button', { name: 'Open Hiking study', exact: true }).click();
   await expect(page.locator('#research-library')).not.toBeVisible();
-  await expect(page.getByLabel('Search criteria')).toHaveValue('Enjoys cars');
-  await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
-  await expect(page.locator('.ag-row[row-id="CC"] .status-badge')).toHaveText('Check failed');
+  await expect(page.getByLabel('What would you like to explore?')).toHaveValue('Enjoys cars');
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(1);
+  await expect(page.locator('.ag-row[row-id="CC"]')).toBeVisible();
   assert.equal(aiRequests.length, callsBeforeOpen, 'Opening saved versions must not rerun paid AI');
   const savedOnDisk = JSON.parse(await readFile(join(storageTemp, 'definitions', `${savedId}.json`), 'utf8'));
   assert.equal(savedOnDisk.revisions.length, 2);
   const stored = await (await fetch(`${url('storage')}/api/v1/expert/snapshots/${savedOnDisk.revisions[1].snapshot_id}`)).json();
+  assert.equal(stored.payload.steps[0].result.metrics.total_tokens, 168, 'Research retains reported usage after save and reopen');
   assert.equal(stored.definition_id, savedId); assert.equal(stored.payload.steps.length, 5);
   await page.screenshot({ path: '/tmp/qff-expert-saved.png', fullPage: true });
   assert.deepEqual(errors, []);
@@ -261,12 +283,12 @@ try {
   assert.deepEqual(await snapshot(temp), before, 'Search and questions must not mutate identity or Buddy files');
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.locator('#expert-mode').click();
-  await expect(page.locator('#results-title')).toHaveText('Expert matches');
-  await expect(page.locator('#run')).toHaveText('Run expert');
+  await expect(page.getByRole('heading', { name: 'Expert matches' })).toHaveCount(0);
+  await expect(page.locator('#run')).toHaveText('Search');
   await expect(page.locator('#research-trail')).not.toBeVisible();
-  await expect(page.getByLabel('Agent name', { exact: true })).not.toBeVisible();
-  assert.equal((await page.locator('#criteria').boundingBox()).height, (await page.locator('#run').boundingBox()).height, 'Expert search and button have the same height');
-  await page.getByLabel('Expert definition', { exact: true }).fill('Find people who enjoy hiking, preferably swimming. At least an 80% match.');
+  await expect(page.getByLabel('Expert name', { exact: true })).not.toBeVisible();
+  assert.equal(await page.locator('#criteria').evaluate(el => getComputedStyle(el).resize), 'vertical');
+  await page.getByLabel('Who are you looking for?', { exact: true }).fill('Find people who enjoy hiking, preferably swimming. At least an 80% match.');
   const expertCalls = aiRequests.length, expertEmbeddingCalls = embeddingCalls;
   response = page.waitForResponse(r => r.url().endsWith('/experts/search'));
   await page.locator('#run').click();
@@ -280,43 +302,43 @@ try {
     assert.equal(missing.total, 1); assert.equal(missing.rows[0].question, 'Do you enjoy swimming?');
   }
   assert.equal((await api('/profiles/CC/missing-info/questions')).total, 0);
-  await expect(page.locator('#expert-save-prompt')).toContainText('Do you want to save this agent?');
-  assert.equal((await (await fetch(`${url('expert')}/api/v1/experts`)).json()).agents.length, 0, 'Searching does not save an agent');
-  await page.getByRole('button', { name: 'Not now', exact: true }).click();
-  await expect(page.locator('#expert-save-prompt')).not.toBeVisible();
+  await expect(page.getByText('Do you want to save this expert?', { exact: true })).toHaveCount(0);
+  assert.equal((await (await fetch(`${url('expert')}/api/v1/experts`)).json()).agents.length, 1, 'Searching does not save another Expert; the legacy Expert was imported');
   await page.locator('#edit-expert').click();
-  await expect(page.getByLabel('Agent name', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Expert name', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#expert-save-dialog')).not.toBeVisible();
   await page.locator('#edit-expert').click();
-  await page.getByLabel('Agent name', { exact: true }).fill('Outdoor specialist');
+  await page.getByLabel('Expert name', { exact: true }).fill('Outdoor specialist');
   await expect(page.getByLabel('Type', { exact: true })).toHaveCount(0);
   await page.route('**/api/v1/experts', async route => {
     if (route.request().method() === 'POST') await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic save unavailable' }) });
     else await route.continue();
   });
   await page.locator('#save-expert').click();
-  await expect(page.locator('#expert-save-error')).toContainText('Synthetic save unavailable');
-  await expect(page.getByLabel('Agent name', { exact: true })).toHaveValue('Outdoor specialist');
+  await expect(page.locator('#expert-save-error')).toContainText('Couldn’t save this expert');
+  await expect(page.getByLabel('Expert name', { exact: true })).toHaveValue('Outdoor specialist');
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   await page.unroute('**/api/v1/experts');
   await page.locator('#save-expert').click();
   await expect(page.locator('#expert-save-dialog')).not.toBeVisible();
-  await expect(page.locator('#expert-note')).toHaveText('Agent saved');
+  await expect(page.locator('#expert-note')).toHaveText('Expert saved');
   await expect(page.locator('#expert-type-badge')).toHaveCount(0);
-  await expect(page.locator('#expert-save-prompt')).not.toBeVisible();
   response = page.waitForResponse(r => r.url().endsWith('/experts/search')); await page.locator('#run').click();
   const repeated = await (await response).json();
   assert.equal(repeated.metrics.plan_cache_hit, 1); assert.equal(repeated.metrics.ai_calls, 1);
   assert.deepEqual(repeated.plan, expertResult.plan);
   assert.ok(aiRequests.at(-1).supplied_plan);
-  await expect(page.locator('#expert-save-prompt')).not.toBeVisible();
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   assert.equal((await api('/profiles/AA/missing-info/questions')).total, 1, 'Repeat search deduplicates questions');
   await page.getByRole('button', { name: 'Synthetic AA', exact: true }).click();
-  await expect(page.locator('.condition-table')).toContainText('Enjoys swimming');
-  await expect(page.locator('.condition-table')).toContainText('Definition:');
-  await expect(page.locator('.evaluation-score')).toContainText('coverage 50%');
+  await expect(page.locator('#detail .condition-table')).toContainText('Enjoys swimming');
+  await expect(page.locator('#detail .source-details')).toContainText('Your request:');
+  await expect(page.locator('#detail .source-details')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#detail .revision')).toHaveCount(0);
+  await expect(page.locator('.ag-header-cell[col-id="status"]')).toHaveCount(0);
+  await expect(page.locator('#detail')).toContainText('Known information for this match: 50%.');
+  await page.screenshot({ path: '/tmp/qff-expert-customer-detail.png', fullPage: true });
   await page.keyboard.press('Escape');
   await page.screenshot({ path: '/tmp/qff-expert-agent-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -324,8 +346,8 @@ try {
   assert((await page.locator('#expert-choice').boundingBox()).width >= 140, 'Saved agent name remains readable on mobile');
   await page.screenshot({ path: '/tmp/qff-expert-agent-mobile.png', fullPage: true });
   await page.reload();
-  await page.getByLabel('Expert agent', { exact: true }).selectOption({ label: 'Outdoor specialist' });
-  await expect(page.getByLabel('Expert definition', { exact: true })).toHaveValue('Find people who enjoy hiking, preferably swimming. At least an 80% match.');
+  await page.getByLabel('Saved expert', { exact: true }).selectOption({ label: 'Outdoor specialist' });
+  await expect(page.getByLabel('Who are you looking for?', { exact: true })).toHaveValue('Find people who enjoy hiking, preferably swimming. At least an 80% match.');
   // The old index still says BB likes hiking; live source evidence must win immediately.
   const bb = await api('/profiles/BB');
   const preference = bb.profile.properties.preferences[0];
@@ -339,7 +361,7 @@ try {
   const refreshed = await refreshPending(repoCall, identityCall, embedder);
   assert.equal(refreshed.completed, 1); assert.equal(embeddingCalls - beforeRefresh, 1, 'Only the changed identity requires new embedding work');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'complete');
-  await page.getByLabel('Expert definition', { exact: true }).fill('no matching test');
+  await page.getByLabel('Who are you looking for?', { exact: true }).fill('no matching test');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'idle');
   await expect(page.locator('.search-progress .progress-label')).not.toBeVisible();
   response = page.waitForResponse(r => r.url().endsWith('/experts/search')); await page.locator('#run').click();
@@ -348,47 +370,47 @@ try {
   assert.equal(aiRequests.at(-1).supplied_plan, undefined);
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(0);
-  await expect(page.locator('#grid')).toContainText('No matching identities found.');
-  await expect(page.locator('#expert-save-prompt')).toContainText('Do you want to save these agent changes?');
+  await expect(page.locator('#grid')).toContainText('No confirmed matches yet');
+  await expect(page.getByText('Do you want to save these expert changes?', { exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.locator('#offer-save-expert').click();
-  await expect(page.getByLabel('Agent name', { exact: true })).toHaveValue('Outdoor specialist');
+  await page.locator('#edit-expert').click();
+  await expect(page.getByLabel('Expert name', { exact: true })).toHaveValue('Outdoor specialist');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert((await page.locator('#expert-save-dialog').boundingBox()).width <= 375);
   await page.screenshot({ path: '/tmp/qff-expert-save-mobile.png', fullPage: true });
-  await page.getByLabel('Matching criteria', { exact: true }).fill('A cancelled purpose edit');
+  await page.getByLabel('Matching criteria', { exact: true }).fill('A cancelled criteria edit');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByLabel('Expert definition', { exact: true })).toHaveValue('no matching test');
-  await page.getByRole('button', { name: 'Not now', exact: true }).click();
-  await expect(page.locator('#expert-save-prompt')).not.toBeVisible();
+  await expect(page.getByLabel('Who are you looking for?', { exact: true })).toHaveValue('no matching test');
   response = page.waitForResponse(r => r.url().endsWith('/experts/search')); await page.locator('#run').click(); await response;
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
-  await expect(page.locator('#expert-save-prompt')).not.toBeVisible();
   const savedAgent = (await (await fetch(`${url('expert')}/api/v1/experts`)).json()).agents[0];
   assert.equal(savedAgent.revision, 1); assert.match(savedAgent.definition, /hiking/);
   assert.equal(savedAgent.expert_type, undefined);
-  const beforePurposeSave = aiRequests.length;
+  const beforeCriteriaSave = aiRequests.length;
   await page.locator('#edit-expert').click();
-  await page.getByLabel('Purpose', { exact: true }).fill('Help people find outdoor companions.');
-  await page.getByLabel('Matching criteria', { exact: true }).fill('Find people who enjoy hiking, preferably swimming. Updated agent purpose.');
+  await expect(page.getByLabel('Purpose', { exact: true })).toHaveCount(0);
+  const revisedCriteria = 'Find people who enjoy hiking, preferably swimming on weekends.';
+  await page.getByLabel('Matching criteria', { exact: true }).fill(revisedCriteria);
+  const saveRequest = page.waitForRequest(r => r.url().endsWith('/experts') && r.method() === 'POST');
   await page.locator('#save-expert').click();
+  assert.equal('purpose' in (await saveRequest).postDataJSON(), false);
   await expect(page.locator('#expert-save-dialog')).not.toBeVisible();
-  await expect(page.getByLabel('Expert definition', { exact: true })).toHaveValue('Find people who enjoy hiking, preferably swimming. Updated agent purpose.');
-  assert.equal(aiRequests.length, beforePurposeSave, 'Editing an agent must not run AI');
+  await expect(page.getByLabel('Who are you looking for?', { exact: true })).toHaveValue(revisedCriteria);
+  assert.equal(aiRequests.length, beforeCriteriaSave, 'Editing an Expert must not run AI');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'idle');
   const updatedAgent = (await (await fetch(`${url('expert')}/api/v1/experts`)).json()).agents[0];
-  assert.equal(updatedAgent.revision, 2); assert.match(updatedAgent.definition, /Updated agent purpose/);
-  assert.equal(updatedAgent.purpose, 'Help people find outdoor companions.');
+  assert.equal(updatedAgent.revision, 2); assert.equal(updatedAgent.definition, revisedCriteria);
+  assert.equal('purpose' in updatedAgent, false);
   await page.reload();
-  await page.getByLabel('Expert agent', { exact: true }).selectOption({ label: 'Outdoor specialist' });
-  await expect(page.getByLabel('Expert definition', { exact: true })).toHaveValue(updatedAgent.definition);
+  await page.getByLabel('Saved expert', { exact: true }).selectOption({ label: 'Outdoor specialist' });
+  await expect(page.getByLabel('Who are you looking for?', { exact: true })).toHaveValue(updatedAgent.definition);
   await page.locator('#edit-expert').click();
-  await expect(page.getByLabel('Purpose', { exact: true })).toHaveValue(updatedAgent.purpose);
+  await expect(page.getByLabel('Matching criteria', { exact: true })).toHaveValue(revisedCriteria);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  // Verify saved purpose is included in the request without creating another search.
+  // Search must use exactly the visible criteria.
   await page.route('**/api/v1/experts/search', async route => {
-    assert.equal(route.request().postDataJSON().criteria, `Agent purpose: ${updatedAgent.purpose}\n\nMatching criteria: ${updatedAgent.definition}`);
-    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Purpose request verified' }) });
+    assert.equal(route.request().postDataJSON().criteria, updatedAgent.definition);
+    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Criteria request verified' }) });
   });
   response = page.waitForResponse(r => r.url().endsWith('/experts/search'));
   await page.locator('#run').click(); await response;
@@ -401,12 +423,12 @@ try {
   await run('search', 'Enjoys cars');
   await expect(page.locator('#research-trail-title')).toHaveText('Research trail · 1 step');
   await page.locator('#expert-mode').click();
-  await expect(page.getByLabel('Expert definition', { exact: true })).toHaveValue(updatedAgent.definition);
-  await expect(page.locator('#run')).toHaveText('Run expert');
-  await expect(page.locator('#grid')).toContainText('Run an expert to find matches');
+  await expect(page.getByLabel('Who are you looking for?', { exact: true })).toHaveValue(updatedAgent.definition);
+  await expect(page.locator('#run')).toHaveText('Search');
+  await expect(page.locator('#grid')).toContainText('Find the right people');
   await page.locator('#research-mode').click();
   await expect(page.locator('#research-trail-title')).toHaveText('Research trail · 1 step');
-  await expect(page.getByLabel('Search criteria')).toHaveValue('Enjoys cars');
+  await expect(page.getByLabel('What would you like to explore?')).toHaveValue('Enjoys cars');
   await page.locator('#research-trail-title').click();
   await page.screenshot({ path: '/tmp/qff-research-trail-mobile.png', fullPage: true });
 
@@ -430,14 +452,61 @@ try {
     assert.equal(matched.metrics.ai_calls, 1);
     await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   }
-  await threshold.fill('50'); await page.reload();
+  await threshold.fill('50');
+  await page.locator('#edit-expert').click(); await page.locator('#save-expert').click();
+  await expect(page.locator('#expert-save-dialog')).not.toBeVisible();
+  await page.reload();
+  await page.getByLabel('Saved expert', { exact: true }).selectOption({ label: 'Outdoor specialist' });
   await expect(page.getByRole('spinbutton', { name: 'Min. match', exact: true })).toHaveValue('50');
-  await page.getByLabel('Expert definition', { exact: true }).fill('Hiking');
+  await expect(page.locator('#criteria')).toHaveValue(updatedAgent.definition);
+  assert.equal(await page.evaluate(() => localStorage.getItem('qff-expert-match-percentage')), null);
+  // A separate browser context has no local storage and restores the same DB configuration.
+  const other = await browser.newPage(); await other.goto(url('ui'));
+  await other.getByLabel('Saved expert', { exact: true }).selectOption({ label: 'Outdoor specialist' });
+  await expect(other.locator('#match-percentage')).toHaveValue('50');
+  await expect(other.locator('#criteria')).toHaveValue(updatedAgent.definition);
+  await other.close();
+  await page.getByLabel('Who are you looking for?', { exact: true }).fill('Hiking');
   await page.getByRole('spinbutton', { name: 'Min. match', exact: true }).fill('101');
   assert.equal(await page.locator('#research-form').evaluate(form => form.checkValidity()), false);
   console.log('PASS: match percentage defaults to 80, persists across reload, rejects invalid input and changes real Matcher decisions at 50/80.');
 
-  const agentsOnDisk = await readdir(join(storageTemp, 'agents')); assert.equal(agentsOnDisk.length, 1);
+  const agentsOnDisk = await readdir(join(storageTemp, 'agents'));
+  assert.deepEqual(agentsOnDisk, [`${legacyExpert.expert_id}.json`]);
+  assert.equal(await readFile(join(storageTemp, 'agents', agentsOnDisk[0]), 'utf8'), legacyJson, 'Legacy backup is unchanged; new configurations are not JSON files');
+  const dataset = await openDataset(join(storageTemp, 'lance'));
+  const storedExperts = await (await dataset.openTable('expert_configurations')).query().where('deleted = false').toArray();
+  assert.equal(storedExperts.length, 2);
+  const dbExpert = storedExperts.find(r => r.expert_id === updatedAgent.expert_id);
+  assert.equal(dbExpert.match_threshold, 50); assert.ok(storedExperts.every(row => !('purpose' in row)));
+  assert.equal(dbExpert.definition, updatedAgent.definition);
+  await page.getByLabel('Saved expert', { exact: true }).selectOption({ label: 'Legacy synthetic expert' });
+  await expect(page.locator('#match-percentage')).toHaveValue('80');
+  await expect(page.locator('#criteria')).toHaveValue('Find hikers');
+  await page.locator('#edit-expert').click();
+  await page.locator('#delete-expert').click();
+  await expect(page.locator('#expert-save-dialog')).not.toBeVisible();
+  await expect(page.locator('#expert-note')).toHaveText('Expert deleted');
+  await page.reload();
+  await expect(page.locator('#expert-choice option')).toHaveCount(2);
+  // Reimporting a retained JSON backup must not resurrect a deletion.
+  const retryImport = await fetch(`${url('storage')}/api/v1/expert/configurations/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: legacyJson });
+  assert.deepEqual(await retryImport.json(), { imported: false });
+  const configs = await (await fetch(`${url('storage')}/api/v1/expert/configurations`)).json();
+  assert.equal(configs.agents.length, 1); assert.equal(configs.agents[0].expert_id, updatedAgent.expert_id);
+  console.log('PASS: real LanceDB migration, saved question/threshold, reload and separate browser context, deletion, and unchanged legacy backup.');
+  await page.locator('#new-expert').click();
+  await page.locator('#criteria').fill('Who lives in Brisbane?');
+  response = page.waitForResponse(r => r.url().endsWith('/experts/search'));
+  await page.locator('#run').click();
+  const attributeOnly = await (await response).json();
+  assert.equal(attributeOnly.complete, true); assert.deepEqual(attributeOnly.plan.conditions, []);
+  assert(attributeOnly.findings.every(f => f.status === 'insufficient_info' && f.evaluation.score === 0));
+  await expect(page.locator('#grid')).toContainText('Search by preferences');
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(0);
+  await expect(page.locator('#status-text')).toHaveText('Enter a preference to find matches.');
+  await page.screenshot({ path: '/tmp/qff-preference-only-guidance.png', fullPage: true });
+  console.log('PASS: attribute-only search gives preference guidance, zero results and no processing error.');
   assert.deepEqual(errors, []);
   console.log('PASS: Expert agent save/load, independent conditional search, one AI call, condition explanations, Missing Info registration/retry deduplication, desktop/mobile.');
   console.log('PASS: real UI → Expert → Matcher / IDT → disposable Identity Repository; search, grounded follow-up, narrowing, expansion, errors, desktop/mobile, versioned save/reload/reopen, retry deduplication, ownership and no identity writes.');
