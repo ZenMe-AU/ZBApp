@@ -65,6 +65,70 @@
           "condition": "interest or want in sport or fitness activities"
         }
       ]
+    },
+    {
+      "question_id": "25e8a437-dd1e-4a42-9f41-85318cbc4809",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "missing_information": "likes beautiful gardens at home",
+      "reason": "no explicit gardening preference",
+      "first_seen_at": "2026-12-15T12:02:21.271Z",
+      "updated_at": "2026-12-15T12:02:21.271Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "ee7179a92985587465e34008940fa6bb7d6e649a87448f8a089cc1b2e3acccb5",
+          "condition": "likes beautiful gardens at home"
+        }
+      ]
+    },
+    {
+      "question_id": "1991982e-d1dd-4ecc-abb0-33c207c4f7cf",
+      "question": "Do you like your home to be clean?",
+      "missing_information": "Preference for a clean home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:04:58.582Z",
+      "updated_at": "2026-12-15T12:04:58.582Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "df008f9bba0ba323c7d17581d668ec4b23e844febc183266f3b75bec32f7e483",
+          "condition": "Preference for a clean home"
+        }
+      ]
+    },
+    {
+      "question_id": "6f1aa745-4480-43a7-a1cb-e98e82863db9",
+      "question": "Do you want unlimited broadband data?",
+      "missing_information": "Prefers unlimited broadband data",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.721Z",
+      "updated_at": "2026-12-15T12:06:31.721Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers unlimited broadband data"
+        }
+      ]
+    },
+    {
+      "question_id": "2e094e56-3ab0-4e66-a939-64b6c40a7bf0",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "missing_information": "Prefers Australian-based phone support",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.721Z",
+      "updated_at": "2026-12-15T12:06:31.721Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers Australian-based phone support"
+        }
+      ]
     }
   ],
   "groups": [],
@@ -100,6 +164,38 @@
         "f81ed171-07af-4b8d-88d3-8ec3ed344307"
       ],
       "created_at": "2026-12-15T11:54:16.417Z"
+    },
+    {
+      "id": "28a315a2ad549ee8f2104733",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "source_ids": [
+        "25e8a437-dd1e-4a42-9f41-85318cbc4809"
+      ],
+      "created_at": "2026-12-15T12:02:21.271Z"
+    },
+    {
+      "id": "3b2d5bb1c33711e11e54e50b",
+      "question": "Do you like your home to be clean?",
+      "source_ids": [
+        "1991982e-d1dd-4ecc-abb0-33c207c4f7cf"
+      ],
+      "created_at": "2026-12-15T12:04:58.582Z"
+    },
+    {
+      "id": "2c8775f80e564ec0fa599996",
+      "question": "Do you want unlimited broadband data?",
+      "source_ids": [
+        "6f1aa745-4480-43a7-a1cb-e98e82863db9"
+      ],
+      "created_at": "2026-12-15T12:06:31.721Z"
+    },
+    {
+      "id": "c9b57e937b511507c5caa60a",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "source_ids": [
+        "2e094e56-3ab0-4e66-a939-64b6c40a7bf0"
+      ],
+      "created_at": "2026-12-15T12:06:31.721Z"
     }
   ]
 }

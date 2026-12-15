@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "identity_id": "MR",
+  "questions": [
+    {
+      "question_id": "389eb44e-4433-490b-b731-45a2da9ee559",
+      "question": "Do you like your home to be clean?",
+      "missing_information": "Preference for a clean home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:04:58.643Z",
+      "updated_at": "2026-12-15T12:04:58.643Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "df008f9bba0ba323c7d17581d668ec4b23e844febc183266f3b75bec32f7e483",
+          "condition": "Preference for a clean home"
+        }
+      ]
+    },
+    {
+      "question_id": "525ddc94-e831-4bb5-9273-591cc1ddd8b6",
+      "question": "Do you want unlimited broadband data?",
+      "missing_information": "Prefers unlimited broadband data",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.713Z",
+      "updated_at": "2026-12-15T12:06:31.713Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers unlimited broadband data"
+        }
+      ]
+    },
+    {
+      "question_id": "53c77d7b-b183-4fd4-96fd-b257dd7d4c68",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "missing_information": "Prefers Australian-based phone support",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.713Z",
+      "updated_at": "2026-12-15T12:06:31.713Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers Australian-based phone support"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "3b2d5bb1c33711e11e54e50b",
+      "question": "Do you like your home to be clean?",
+      "source_ids": [
+        "389eb44e-4433-490b-b731-45a2da9ee559"
+      ],
+      "created_at": "2026-12-15T12:04:58.643Z"
+    },
+    {
+      "id": "2c8775f80e564ec0fa599996",
+      "question": "Do you want unlimited broadband data?",
+      "source_ids": [
+        "525ddc94-e831-4bb5-9273-591cc1ddd8b6"
+      ],
+      "created_at": "2026-12-15T12:06:31.713Z"
+    },
+    {
+      "id": "c9b57e937b511507c5caa60a",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "source_ids": [
+        "53c77d7b-b183-4fd4-96fd-b257dd7d4c68"
+      ],
+      "created_at": "2026-12-15T12:06:31.713Z"
+    }
+  ]
+}

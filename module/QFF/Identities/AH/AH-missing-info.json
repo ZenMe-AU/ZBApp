@@ -49,6 +49,38 @@
           "condition": "interest or want in sport or fitness activities"
         }
       ]
+    },
+    {
+      "question_id": "86bbe925-702d-4819-a230-16882d750032",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "missing_information": "likes beautiful gardens at home",
+      "reason": "no explicit gardening preference",
+      "first_seen_at": "2026-12-15T12:02:21.255Z",
+      "updated_at": "2026-12-15T12:02:21.255Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "ee7179a92985587465e34008940fa6bb7d6e649a87448f8a089cc1b2e3acccb5",
+          "condition": "likes beautiful gardens at home"
+        }
+      ]
+    },
+    {
+      "question_id": "c36e584b-1f9d-4173-b4dd-aaab685b9aa2",
+      "question": "Do you like your home to be clean?",
+      "missing_information": "Preference for a clean home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:04:58.704Z",
+      "updated_at": "2026-12-15T12:04:58.704Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "df008f9bba0ba323c7d17581d668ec4b23e844febc183266f3b75bec32f7e483",
+          "condition": "Preference for a clean home"
+        }
+      ]
     }
   ],
   "groups": [],
@@ -76,6 +108,22 @@
         "bbc16e38-6c70-46f4-977d-f901418f0c86"
       ],
       "created_at": "2026-12-15T11:54:16.338Z"
+    },
+    {
+      "id": "28a315a2ad549ee8f2104733",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "source_ids": [
+        "86bbe925-702d-4819-a230-16882d750032"
+      ],
+      "created_at": "2026-12-15T12:02:21.255Z"
+    },
+    {
+      "id": "3b2d5bb1c33711e11e54e50b",
+      "question": "Do you like your home to be clean?",
+      "source_ids": [
+        "c36e584b-1f9d-4173-b4dd-aaab685b9aa2"
+      ],
+      "created_at": "2026-12-15T12:04:58.704Z"
     }
   ]
 }

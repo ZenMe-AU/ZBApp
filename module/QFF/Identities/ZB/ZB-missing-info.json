@@ -33,6 +33,38 @@
           "condition": "Interest or goal related to physical training or sport"
         }
       ]
+    },
+    {
+      "question_id": "62eaae5b-df59-4fa1-9630-656fa52343fd",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "missing_information": "likes beautiful gardens at home",
+      "reason": "no explicit gardening preference",
+      "first_seen_at": "2026-12-15T12:02:21.148Z",
+      "updated_at": "2026-12-15T12:02:21.148Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "ee7179a92985587465e34008940fa6bb7d6e649a87448f8a089cc1b2e3acccb5",
+          "condition": "likes beautiful gardens at home"
+        }
+      ]
+    },
+    {
+      "question_id": "ee17b2ac-ea8b-4844-b0af-b77a1ff24c05",
+      "question": "Do you like your home to be clean?",
+      "missing_information": "Preference for a clean home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:04:58.680Z",
+      "updated_at": "2026-12-15T12:04:58.680Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "df008f9bba0ba323c7d17581d668ec4b23e844febc183266f3b75bec32f7e483",
+          "condition": "Preference for a clean home"
+        }
+      ]
     }
   ],
   "groups": [],
@@ -52,6 +84,22 @@
         "7f495420-f25d-4def-8442-540b4152dab9"
       ],
       "created_at": "2026-12-15T11:53:09.715Z"
+    },
+    {
+      "id": "28a315a2ad549ee8f2104733",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "source_ids": [
+        "62eaae5b-df59-4fa1-9630-656fa52343fd"
+      ],
+      "created_at": "2026-12-15T12:02:21.148Z"
+    },
+    {
+      "id": "3b2d5bb1c33711e11e54e50b",
+      "question": "Do you like your home to be clean?",
+      "source_ids": [
+        "ee17b2ac-ea8b-4844-b0af-b77a1ff24c05"
+      ],
+      "created_at": "2026-12-15T12:04:58.680Z"
     }
   ]
 }

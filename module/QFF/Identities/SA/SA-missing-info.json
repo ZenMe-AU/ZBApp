@@ -17,6 +17,86 @@
           "condition": "interest or goal in fitness training assistance"
         }
       ]
+    },
+    {
+      "question_id": "ef4fdc76-a1c3-4e9a-8025-490ae91e99d5",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "missing_information": "likes beautiful gardens at home",
+      "reason": "no explicit gardening preference",
+      "first_seen_at": "2026-12-15T12:02:21.206Z",
+      "updated_at": "2026-12-15T12:02:21.206Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "ee7179a92985587465e34008940fa6bb7d6e649a87448f8a089cc1b2e3acccb5",
+          "condition": "likes beautiful gardens at home"
+        }
+      ]
+    },
+    {
+      "question_id": "93224145-0951-45b8-b47d-07add2ce903c",
+      "question": "Do you like your home to be clean?",
+      "missing_information": "Preference for a clean home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:04:58.736Z",
+      "updated_at": "2026-12-15T12:04:58.736Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "df008f9bba0ba323c7d17581d668ec4b23e844febc183266f3b75bec32f7e483",
+          "condition": "Preference for a clean home"
+        }
+      ]
+    },
+    {
+      "question_id": "0a624d43-b044-46bf-9ff1-59f74e93c73a",
+      "question": "Do you want fast broadband of at least 250 Mbps?",
+      "missing_information": "Wants fast broadband (at least 250 Mbps)",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.840Z",
+      "updated_at": "2026-12-15T12:06:31.840Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Wants fast broadband (at least 250 Mbps)"
+        }
+      ]
+    },
+    {
+      "question_id": "ab6721d8-9598-4c38-892a-10f3eae5874d",
+      "question": "Do you want unlimited broadband data?",
+      "missing_information": "Prefers unlimited broadband data",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.840Z",
+      "updated_at": "2026-12-15T12:06:31.840Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers unlimited broadband data"
+        }
+      ]
+    },
+    {
+      "question_id": "38d6d4b6-125d-4571-9137-3e48b7ad7d23",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "missing_information": "Prefers Australian-based phone support",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T12:06:31.840Z",
+      "updated_at": "2026-12-15T12:06:31.840Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "4f242f0c968de57d3cf8f7f2c45f24a6cafdeb262d9deb410df4027d2ed863c1",
+          "condition": "Prefers Australian-based phone support"
+        }
+      ]
     }
   ],
   "groups": [],
@@ -28,6 +108,46 @@
         "4c42b723-1631-4f4e-b973-ac2cb7bafd5b"
       ],
       "created_at": "2026-12-15T11:52:05.106Z"
+    },
+    {
+      "id": "28a315a2ad549ee8f2104733",
+      "question": "Do you like beautiful gardens in your own home or enjoy gardening at home?",
+      "source_ids": [
+        "ef4fdc76-a1c3-4e9a-8025-490ae91e99d5"
+      ],
+      "created_at": "2026-12-15T12:02:21.206Z"
+    },
+    {
+      "id": "3b2d5bb1c33711e11e54e50b",
+      "question": "Do you like your home to be clean?",
+      "source_ids": [
+        "93224145-0951-45b8-b47d-07add2ce903c"
+      ],
+      "created_at": "2026-12-15T12:04:58.736Z"
+    },
+    {
+      "id": "597933bc4ee57cfee75f34ff",
+      "question": "Do you want fast broadband of at least 250 Mbps?",
+      "source_ids": [
+        "0a624d43-b044-46bf-9ff1-59f74e93c73a"
+      ],
+      "created_at": "2026-12-15T12:06:31.840Z"
+    },
+    {
+      "id": "2c8775f80e564ec0fa599996",
+      "question": "Do you want unlimited broadband data?",
+      "source_ids": [
+        "ab6721d8-9598-4c38-892a-10f3eae5874d"
+      ],
+      "created_at": "2026-12-15T12:06:31.840Z"
+    },
+    {
+      "id": "c9b57e937b511507c5caa60a",
+      "question": "Do you prefer Australian-based phone support for your broadband?",
+      "source_ids": [
+        "38d6d4b6-125d-4571-9137-3e48b7ad7d23"
+      ],
+      "created_at": "2026-12-15T12:06:31.840Z"
     }
   ]
 }
