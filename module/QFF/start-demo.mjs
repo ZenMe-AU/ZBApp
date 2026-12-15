@@ -3,7 +3,7 @@
  * @license SPDX-License-Identifier: MIT
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -73,7 +73,7 @@ async function ensure(services, cwd, args) {
   const deadline = Date.now() + 120000;
   while (!stopping && Date.now() < deadline) {
     await delay(500);
-    if ((await Promise.all(services.map(ready))).every(Boolean)) return;
+    if ((await Promise.all(services.map(ready))).every(Boolean)) return true;
   }
   if (!stopping) throw new Error(`Timed out starting ${name}.`);
 }
@@ -90,12 +90,26 @@ const pages = [["QFFIdentity", 5181, "QFFIdentity", true], ["QFF Expert", 5191, 
 try {
   await ensure([["Azurite-Blob", 10000], ["Azurite-Queue", 10001], ["Azurite-Table", 10002]],
     join(root, "../.."), ["exec", "azurite", "--silent", "--location", join(tmpdir(), "qff-azurite"), "--skipApiVersionCheck"]);
+  let repositoryStarted = false;
   for (const service of [...apis, ...pages]) {
     if (stopping) break;
-    await ensure([service], join(root, service[2]), [service[3] ? "dev" : "start"]);
+    const started = await ensure([service], join(root, service[2]), [service[3] ? "dev" : "start"]);
+    if (!stopping && service[2] === "QFFRepository") repositoryStarted = started;
+    if (!stopping && service[2] === "IdentityRepository") {
+      const settings = join(root, service[2], "local.settings.json");
+      const sync = process.env.QFF_INDEX_SYNC_ENABLED ?? (existsSync(settings)
+        ? JSON.parse(readFileSync(settings, "utf8")).Values.QFF_INDEX_SYNC_ENABLED : "0");
+      if (sync === "1" && repositoryStarted) {
+        const worker = join(root, "SemanticDerivation");
+        if (!existsSync(join(worker, "local.settings.json")) && !process.env.EMBEDDING_BASE_URL)
+          throw new Error("Configure SemanticDerivation/local.settings.json for index refresh.");
+        launch("Semantic Derivation", worker, ["start"]);
+      } else if (sync === "1") console.log("Reusing repository. Check SemanticDerivation is running separately.");
+      else console.warn("Index refresh disabled. Check QFF_INDEX_SYNC_ENABLED.");
+    }
   }
   if (!stopping) {
-    console.log("\nQFF Demo ready\n");
+    console.log("\nQFF Demo HTTP services ready (AI access not tested)\n");
     for (const [name, port] of pages) console.log(name.padEnd(22), url(port));
     console.log("\nAPI health checks");
     for (const [name, port] of apis) console.log(name.padEnd(22), url(port) + "/api/v1/health");

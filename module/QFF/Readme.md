@@ -6,7 +6,28 @@ See the [business context](./business-context.md) for the ecosystem's users and 
 
 Open `ZbReact.code-workspace` in VS Code. In **Run and Debug**, select **Start QFF Demo (ROOT)** and press F5. The launcher starts Azurite and the five APIs, then opens [Identity](http://127.0.0.1:5181) and [Expert](http://127.0.0.1:5191). Stop the session with Shift+F5 or Ctrl+C in its terminal. Services already running stay open. The terminal equivalent from the repository root is `node module/QFF/start-demo.mjs`.
 
-For first-time setup, use Node 24, pnpm and Azure Functions Core Tools. Run `pnpm install --frozen-lockfile` at the repository root. Copy each backend's `local.settings.json.example` to `local.settings.json` in `QFFRepository`, `IdentityRepository`, `IDT/func`, `QFFMatcher/func` and `QFFExpert/func`. Configure your own AI and embedding credentials and enable live mode for the services you need. Startup checks local availability only.
+### Reproduce the shared demo
+
+Use a clean checkout of the same Git revision. The reference workstation uses Node 24.20.0, pnpm 11.22.0 and Azure Functions Core Tools 4.15.1. From the repository root, run
+
+```sh
+pnpm install --frozen-lockfile
+node module/QFF/check-demo.mjs --init
+```
+
+The check creates only missing local settings in the five API folders and `SemanticDerivation`. Missing keys on a first run are expected. For existing files, compare any reported differences with the adjacent `local.settings.json.example`. Keep local files private. Use your own DeepSeek credentials in these three files under `module/QFF/`.
+
+| File | Key in Values |
+| --- | --- |
+| `IdentityRepository/local.settings.json` | `LLM_API_KEY` |
+| `IDT/func/local.settings.json` | `IDT_LLM_API_KEY` |
+| `QFFMatcher/func/local.settings.json` | `MATCHER_LLM_API_KEY` |
+
+For embeddings, use `az login` with an account that can invoke the configured Azure deployment. Matcher and SemanticDerivation both use Azure credentials when `EMBEDDING_API_KEY` is empty. Run `node module/QFF/check-demo.mjs --live` to test provider access with three short chat calls and two embedding calls. These may incur charges. Omit `--live` for an offline settings check.
+
+Start the demo with F5 or `node module/QFF/start-demo.mjs`. Stop older services first to pick up changed settings. When starting the repository with index sync enabled, the launcher also starts SemanticDerivation. If reusing a running repository, ensure one worker is running. Start it separately with `pnpm --dir module/QFF/SemanticDerivation start` if needed.
+
+The shared demo includes 19 fixture profiles. On first startup the repository copies `QFFRepository/demo-lancedb` into an empty `QFFRepository/.data`. Open the latter folder in DBCode for the running database. Existing databases, private conversations and browser state stay local. Use a fresh checkout for the shared baseline without overwriting previous work.
 
 ## Scenario
 
