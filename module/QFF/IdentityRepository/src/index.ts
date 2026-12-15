@@ -8,6 +8,7 @@ import { resolveContactId, createContact, readContact, readContacts, updateConta
 import { BuddyService } from "./buddy.ts";
 import { organizeProfile } from "./profile-organizer.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
+import { appendTwinEvent } from "./twin-events.ts";
 import { readTwinSource } from "./twin-source.ts";
 
 import { registerExpertQuestions, listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
@@ -288,5 +289,13 @@ app.http("organizeProfile", {
   handler: fixtureOnly(async request => {
     const id = resolveFixtureIdentityId(request.params.externalId);
     return { jsonBody: await organizeProfile(await resolveProfileFolder(id), id, await readJsonBody(request), () => openAICompatibleBuddy()) };
+  }),
+});
+
+app.http("appendTwinEvent", {
+  route: "v1/profiles/{externalId}/twin-events", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    return { status: 201, jsonBody: await appendTwinEvent(await resolveProfileFolder(id), id, await readJsonBody(request)) };
   }),
 });
