@@ -7,7 +7,7 @@
     "QFF_IDENTITY_API_URL": "http://127.0.0.1:7181",
     "IDT_AI_MODE": "live",
     "IDT_LLM_BASE_URL": "https://qff-embed-dev-er04l.openai.azure.com/openai/v1",
-    "IDT_LLM_MODEL": "gpt-5.4-mini",
+    "IDT_LLM_MODEL": "gpt-4.1-mini",
     "IDT_LLM_API_KEY": "",
     "IDT_LLM_TIMEOUT_MS": "60000"
   }

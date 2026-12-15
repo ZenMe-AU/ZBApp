@@ -103,3 +103,23 @@ test("request validation and provider errors are bounded, sanitized, with no aut
   const okay = twinProvider(env, async () => Response.json({ choices: [{ message: { content: JSON.stringify(candidate) }, finish_reason: "stop" }] }));
   assert.deepEqual(await okay.complete("system", {}), candidate);
 });
+
+test("Azure endpoints use the signed-in account only when no API key is set", async () => {
+  const azure = { ...{ IDT_AI_MODE: "live", IDT_LLM_MODEL: "test-model" }, IDT_LLM_BASE_URL: "https://example.openai.azure.com/openai/v1", IDT_LLM_API_KEY: "" };
+  const send = async (config: NodeJS.ProcessEnv, token: () => Promise<string>) => {
+    let authorization: string | undefined;
+    await twinProvider(config, async (_url, init) => {
+      authorization = (init?.headers as Record<string, string>).Authorization;
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] });
+    }, token).complete("system", {});
+    return authorization;
+  };
+  const unused = async () => { throw new Error("token requested"); };
+  assert.equal(twinAvailability(azure).available, true);
+  assert.equal(twinAvailability({ ...azure, IDT_LLM_BASE_URL: "https://openai.azure.com.example.com/v1" }).available, false);
+  assert.equal(await send(azure, async () => "entra-token"), "Bearer entra-token");
+  assert.equal(await send({ ...azure, IDT_LLM_API_KEY: "configured-key" }, unused), "Bearer configured-key");
+  assert.equal(await send({ ...azure, IDT_LLM_BASE_URL: "http://127.0.0.1:1234/v1" }, unused), undefined);
+  await assert.rejects(send(azure, async () => { throw new Error("private-detail"); }), (error: Error & { status?: number }) =>
+    error.status === 503 && /az login/.test(error.message) && !error.message.includes("private-detail"));
+});
