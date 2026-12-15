@@ -3,6 +3,7 @@
  * @license SPDX-License-Identifier: MIT
  */
 import assert from "node:assert/strict";
+import { openChat } from "./buddy-browser-check.mjs";
 
 export async function checkContacts(page, backend, provider) {
   const owner = "CONTACT_OWNER", other = "CONTACT_OTHER";
@@ -94,7 +95,7 @@ export async function checkContacts(page, backend, provider) {
   assert.equal(ownerProfile.profile.properties.preferences.length, 0);
   assert.deepEqual((await (await fetch(profile(other))).json()).profile, privateBefore.profile);
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="chat"]').click();
+  await openChat(page);
   provider.replies.push(input => {
     assert.equal(input.context_version, 2); assert.equal(input.coverage.truncated, false);
     return { reply: "Review Alex's new location.", suggestions: [], contact_updates: [{ target_contact_id: other, field: "location", value: "Melbourne", evidence: "Alex moved to Melbourne.", reason: "You stated a new location." }] };
@@ -121,7 +122,7 @@ export async function checkContacts(page, backend, provider) {
   assert.equal((await contact()).identity.occupation, "Designer");
   assert.deepEqual((await (await fetch(profile(other))).json()).profile, privateBefore.profile);
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="chat"]').click();
+  await openChat(page);
   provider.replies.push(input => {
     assert.equal(input.contacts.find(c => c.contact_id === other).location, "Melbourne CBD");
     assert(input.messages.some(m => m.content === "Alex moved to Melbourne."));
@@ -184,7 +185,7 @@ export async function checkContacts(page, backend, provider) {
   assert.equal(await page.getByLabel("Location", { exact: true }).inputValue(), "Brisbane CBD");
   await page.locator('nav button[data-view="buddy"]').click();
   await page.locator('nav button[data-view="buddy"]').click();
-  await page.locator('[data-buddy-view="chat"]').click();
+  await openChat(page);
   provider.replies.push(input => {
     assert.equal(input.contacts.find(c => c.contact_id === josh.contact_id).location, "Brisbane CBD");
     return { reply: "Joshua's contact says Brisbane CBD.", suggestions: [], contact_creates: [] };

@@ -206,7 +206,8 @@ try {
   await page.getByRole("button", { name: "Send", exact: true }).click();
   for (let i = 0; !release && i < 100; i++) await page.waitForTimeout(50);
   assert(release);
-  await page.locator('[data-action="open-profiles"]').click();
+  await page.locator(".sidebar-bottom").click();
+  await page.locator('#account-menu [data-action="open-profiles"]').click();
   await page.getByLabel("Saved profile", { exact: true }).selectOption("OT");
   await page.getByRole("button", { name: "Open profile", exact: true }).click();
   await page.getByRole("heading", { name: "Synthetic Morgan’s digital twin", exact: true }).waitFor();

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { chromium } from "@playwright/test";
-import { startBuddyProvider, checkBuddy, checkReplyFeedback, checkRecommendationFeedback } from "./buddy-browser-check.mjs";
+import { startBuddyProvider, checkBuddy, checkReplyFeedback, checkRecommendationFeedback, openList } from "./buddy-browser-check.mjs";
 import { checkMissingInfo } from "./missing-info-browser-check.mjs";
 import { checkContacts } from "./contacts-browser-check.mjs";
 import { checkEditorRegressions } from "./editor-browser-check.mjs";
@@ -25,6 +25,12 @@ const frontend = "http://127.0.0.1:15181";
 const processes = [];
 let browser;
 let buddyProvider;
+/** Opens My profile from the account menu at the bottom of the sidebar. */
+async function openMyProfile(page) {
+  await page.locator(".sidebar-bottom").click();
+  await page.locator('#account-menu [data-view="profile"]').click();
+}
+
 function start(command, args, cwd, env) {
   const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let logs = "";
@@ -75,7 +81,7 @@ try {
   await page.getByRole("button", { name: "Create my profile" }).click();
   await page.getByText("Your profile is ready.", { exact: false }).waitFor();
   assert.equal(await page.locator(".statusbar #notice").count(), 1, "Feedback belongs in the status bar");
-  assert.equal(await page.locator("nav button svg").count(), 8, "Every navigation item has a consistent vector icon");
+  assert.equal(await page.locator("nav button svg").count(), 10, "Every navigation item has a consistent vector icon");
   await page.route("**/api/v1/**", route => route.abort());
   await page.reload();
   await page.locator("#notice").getByText("Cannot connect to the Identity Repository backend.", { exact: false }).waitFor();
@@ -90,7 +96,7 @@ try {
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
   await page.locator("#notice").getByText("Identity Repository connected.", { exact: false }).waitFor();
   for (const [menu, heading] of [["My profile", "My profile"], ["Contexts", "My contexts"], ["Preferences", "My preferences"]]) {
-    await (menu === "My profile" ? page.locator(".sidebar-bottom") : page.getByRole("button", { name: menu, exact: true })).click();
+    await (menu === "My profile" ? openMyProfile(page) : page.getByRole("button", { name: menu, exact: true }).click());
     assert.equal(await page.locator(".topbar h1").innerText(), heading, "The top bar follows the selected page");
     assert.equal(await page.locator("#content h1").count(), 0, "The content does not repeat the page heading");
   }
@@ -156,25 +162,161 @@ try {
   assert.equal(await page.locator(".preference-row").count(), 1);
   await page.getByRole("searchbox", { name: "Search preferences" }).fill("");
 
-  await page.locator(".sidebar-bottom").click();
+  await openMyProfile(page);
   await page.getByLabel("About me", { exact: true }).fill("My own introduction <script>not executable</script>");
   await page.getByLabel("Occupation", { exact: true }).fill("My own information");
-  await page.getByRole("button", { name: "Add personal detail" }).click();
-  await page.getByRole("textbox", { name: "Label", exact: true }).fill("A custom field");
-  await page.getByRole("textbox", { name: "Your information", exact: true }).fill("Anything I want to record");
-  await page.getByRole("button", { name: "Save profile", exact: true }).click();
+  const saveProfile = page.getByRole("button", { name: "Save profile", exact: true });
+  await saveProfile.click();
   await page.getByText("Profile saved.", { exact: true }).waitFor();
+  assert.deepEqual(await page.locator("nav [data-view]").evaluateAll(nodes => nodes.map(n => n.dataset.view)),
+    ["buddy", "preferences", "attributes", "goals", "contacts", "recommendations", "missing", "contexts", "archive", "twin"]);
+  const attributes = page.locator('nav [data-view="attributes"]');
+  await attributes.click();
+  const add = page.getByRole("button", { name: "Add attribute" });
+  await add.click();
+  const editor = page.locator("#content dialog");
+  const label = editor.getByRole("textbox", { name: "Label", exact: true });
+  const attributeValue = editor.getByRole("textbox", { name: "Value", exact: true });
+  const saveAttribute = editor.getByRole("button", { name: "Save", exact: true });
+  await label.fill("A custom field");
+  await attributeValue.fill("Anything I want to record");
+  await saveAttribute.click();
+  const editAttribute = page.getByRole("button", { name: "Edit A custom field" });
+  await editAttribute.waitFor();
   assert.equal(JSON.parse(await readFile(file("identity"), "utf8")).details[0].value, "Anything I want to record");
+  await add.click();
+  await label.fill("a CUSTOM field");
+  await attributeValue.fill("Duplicate");
+  await saveAttribute.click();
+  await page.getByText("This label is already in use.").waitFor();
+  await editor.getByText("Cancel").click();
+  await editAttribute.click();
+  await attributeValue.fill("Unsaved draft");
+  const otherWriter = await fetch(`${backend}/api/v1/profiles/${id}/identity`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "If-Match": (await saved()).identity_revision },
+    body: JSON.stringify({ details: [{ label: "A custom field", value: "Changed elsewhere" }] }),
+  });
+  assert.equal(otherWriter.ok, true);
+  await saveAttribute.click();
+  await editor.getByText(/This profile changed elsewhere/).waitFor();
+  assert.equal(await attributeValue.inputValue(), "Unsaved draft");
+  assert.equal((await saved()).profile.identity.details[0].value, "Changed elsewhere");
+  await editor.getByText("Cancel").click();
   await page.reload();
-  await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
-  await page.locator(".sidebar-bottom").click();
+  await page.getByRole("heading", { name: "Attributes", exact: true }).waitFor();
+  await attributes.click();
+  await editAttribute.click();
+  assert.equal(await attributeValue.inputValue(), "Changed elsewhere");
+  await attributeValue.fill("Edited value");
+  await saveAttribute.click();
+  await page.locator(".attribute-grid").getByText("Edited value").waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Attributes", exact: true }).waitFor();
+  await openMyProfile(page);
   assert.equal(await page.getByLabel("About me", { exact: true }).inputValue(), "My own introduction <script>not executable</script>");
   await page.getByLabel("Occupation", { exact: true }).fill("");
-  await page.getByRole("button", { name: "Remove personal detail" }).click();
   await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await page.getByText("Profile saved.", { exact: true }).waitFor();
   assert(!Object.hasOwn((await saved()).profile.identity, "occupation"));
+  assert.deepEqual((await saved()).profile.identity.details, [{ label: "A custom field", value: "Edited value" }]);
+  await attributes.click();
+  await editAttribute.click();
+  await editor.getByText("Delete").click();
+  await page.locator("#confirm-dialog").getByText("Delete", { exact: true }).click();
+  await page.getByText("No attributes yet").waitFor();
   assert.deepEqual((await saved()).profile.identity.details, []);
+  const editCell = async (selector, text) => {
+    const cell = page.locator(".attribute-grid " + selector);
+    await cell.click();
+    const input = cell.locator("input");
+    await input.fill(text);
+    await input.press("Enter");
+  };
+  const emptyRow = page.locator(".attribute-grid .ag-row-pinned");
+  assert.equal((await emptyRow.innerText()).trim(), "");
+  const rowTop = (await emptyRow.boundingBox()).y;
+  for (const field of ["label", "value"]) {
+    const cell = emptyRow.locator(`[col-id="${field}"]`);
+    assert.equal(await cell.evaluate(el => getComputedStyle(el, "::before").content), `"Add ${field}"`);
+  }
+  await emptyRow.locator('[col-id="label"]').click();
+  await page.keyboard.type("City");
+  await page.keyboard.press("Tab");
+  await emptyRow.locator('[col-id="value"] input:focus').waitFor({ timeout: 3000 });
+  assert.equal(await page.locator(".inline-feedback [role=alert]").innerText(), "");
+  assert.equal((await emptyRow.boundingBox()).y, rowTop);
+  await page.keyboard.type("Perth");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", {name:"Edit City"}).waitFor();
+  await emptyRow.locator('[col-id="label"]:focus').waitFor({ timeout: 3000 });
+  await page.keyboard.type("Draft");
+  await page.keyboard.press("Enter");
+  await emptyRow.locator('[col-id="value"] input:focus').waitFor({ timeout: 3000 });
+  await page.keyboard.press("Escape");
+  await emptyRow.locator(".attribute-empty[col-id=label]").waitFor({timeout: 3000});
+  assert.equal((await emptyRow.innerText()).trim(), "");
+  assert.deepEqual((await saved()).profile.identity.details, [{ label: "City", value: "Perth" }]);
+  await emptyRow.locator('[col-id="label"]').click();
+  await page.keyboard.type("City");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Duplicate");
+  await page.keyboard.press("Enter");
+  await page.locator(".inline-feedback [role=alert]").waitFor();
+  assert.equal((await emptyRow.boundingBox()).y, rowTop);
+  await page.getByRole("button", {name:"Discard edits", exact:true}).click();
+  const attributeSaved = page.waitForResponse(response =>
+    response.request().method() === "PATCH" && response.url().endsWith(`/profiles/${id}/identity`));
+  await editCell('[row-index="0"] [col-id="value"]', "Brisbane");
+  assert.equal((await attributeSaved).ok(), true);
+  assert.deepEqual((await saved()).profile.identity.details, [{ label: "City", value: "Brisbane" }]);
+  await page.locator(".attribute-grid").getByText("Brisbane").waitFor();
+  await page.waitForFunction(() => document.querySelector("#add-attribute")?.disabled === false);
+  await page.reload();
+  await page.locator(".attribute-grid").getByText("Brisbane").waitFor();
+  const divider = page.getByRole("separator", { name: "Resize filters" });
+  const filterTab = page.locator(".attribute-filter-tab");
+  assert.equal(await filterTab.getAttribute("aria-expanded"), "false");
+  await filterTab.click();
+  await page.getByPlaceholder("Search filters…").fill("value");
+  assert.equal(await page.locator(".attribute-filters details:visible").count(), 1);
+  await page.getByPlaceholder("Search filters…").fill("");
+  await page.locator(".attribute-filters summary").last().click();
+  const choice = page.getByRole("checkbox", { name: "Brisbane" });
+  await choice.uncheck();
+  await page.locator(".attribute-grid [row-index='0']").waitFor({state:"detached"});
+  await choice.check();
+  const panelWidth = () => page.locator(".attribute-filters").evaluate(el => el.offsetWidth);
+  const initialWidth = await panelWidth();
+  const grip = await divider.boundingBox();
+  const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await panelWidth(), initialWidth + 100);
+  await divider.press("ArrowRight");
+  assert.equal(await panelWidth(), initialWidth + 84);
+  await page.getByPlaceholder("Filter values").fill("Perth");
+  await filterTab.click();
+  assert.equal(await panelWidth(), 0);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  assert.equal(await panelWidth(), initialWidth + 84);
+  assert.equal(await page.getByPlaceholder("Filter values").inputValue(), "Perth");
+  await divider.dblclick();
+  assert.equal(await panelWidth(), initialWidth);
+  await page.locator(".attribute-grid [row-index='0']").waitFor({state:"detached"});
+  await page.getByText("Clear filters", { exact:true }).click();
+  await page.locator('nav [data-view="goals"]').click();
+  await page.getByRole("heading",{name:"Goals",exact:true}).waitFor();
+  await page.goBack();
+  await page.locator(".attribute-grid").getByText("Brisbane").waitFor();
+  await page.goForward();
+  await page.getByRole("heading",{name:"Goals",exact:true}).waitFor();
+  await attributes.click();
+  await page.getByRole("button", {name:"Edit City"}).click();
+  await editor.getByText("Delete").click();
+  await page.locator("#confirm-dialog").getByText("Delete", { exact: true }).click();
+  await page.getByText("No attributes yet").waitFor();
 
   // A second writer changes the repository while the browser has an unsaved draft.
   await page.getByRole("button", { name: "Preferences", exact: true }).click();
@@ -341,16 +483,73 @@ try {
   assert.equal(await page.locator(".page-navigation").count(), 0);
   await page.getByRole("searchbox", { name: "Search preferences" }).fill("");
   await checkEditorRegressions(page, backend);
-  await page.getByRole("button", { name: "Browser test", exact: true }).click();
+  await page.locator(".sidebar-bottom").click();
+  await page.locator('#account-menu [data-action="open-profiles"]').click();
   assert.equal(await page.locator(`#profile-select option[value="${id}"]`).textContent(), "Browser test");
   await page.locator("#profile-select").selectOption(id);
   await page.getByRole("button", { name: "Open profile", exact: true }).click();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
-  await page.locator(".sidebar-bottom").click();
+  await openMyProfile(page);
   assert.equal(await page.evaluate(() => {
     const save = document.querySelector('[form="identity-form"]').getBoundingClientRect();
     return save.top >= 0 && save.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight + 1;
   }), true, "Profile save is visible without scrolling");
+  const mixed = "I rent a flat. I want to buy a bike for AUD 500. I prefer a folding frame.";
+  const before = await saved();
+  const patched = await fetch(`${backend}/api/v1/profiles/${id}/identity`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", "If-Match": before.identity_revision },
+    body: JSON.stringify({ details: [{ label: "My plans", value: mixed }] })
+  });
+  assert(patched.ok);
+  await page.reload();
+  await page.locator('[data-view="buddy"]').first().click();
+  await openList(page);
+  await page.locator('.buddy-tabs [data-buddy-view="prompt"]').click();
+  await page.locator(".prompt-editor .cm-content").waitFor();
+  assert.equal(await page.locator(".prompt-editor aside").isVisible(), false);
+  assert.equal(await page.locator(".prompt-editor [data-file]").count(), 0);
+  await page.locator('#page-actions .prompt-bar [aria-label=Reload]:enabled').waitFor();
+  assert.equal(await page.locator("qff-prompt-pane").evaluate(el => el.view.state.doc.toString()), await readFile(join(here,"prompts","buddy.md"),"utf8"));
+  await page.locator('#header-account [data-view="settings"]').click();
+  await page.locator('#page-actions .prompt-bar').waitFor();
+  await page.locator(".prompt-editor [data-file=buddy]:enabled").waitFor();
+  for (const name of ["buddy", "classification", "profile-organizer"]) {
+    await page.locator(`[data-file="${name}"]`).click();
+    await page.locator(`[data-prompt-file="${name}"]`).waitFor();
+    await page.locator("[data-file=buddy]:enabled").waitFor();
+    assert.equal(await page.locator("qff-prompt-pane").evaluate(el => el.view.state.doc.toString()), await readFile(join(here, "prompts", name + ".md"), "utf8"));
+  }
+  await page.goBack();
+  await openList(page);
+  await page.locator('[data-buddy-view="prompt"][aria-pressed=true]').waitFor();
+  await page.locator('.buddy-tabs [data-buddy-view="chat"]').click();
+  buddyProvider.replies.push(() => ({ changes: [] }));
+  await page.getByRole("button", { name: "Profile Organizer" }).click();
+  await page.locator(".organizer").getByText("Buddy found no changes to suggest.").waitFor();
+  assert.equal(await page.locator(".organizer select").count(), 0);
+  await page.locator(".organizer").getByText("Close").click();
+  assert.equal((await saved()).profile.identity.details[0].value, mixed);
+  buddyProvider.requests.length = 0;
+  buddyProvider.replies.push(input => {
+    assert.equal(input.attributes[0].sentences.length, 3);
+    return { changes: [{ type: "split", attribute: 1, items: [
+      { kind: "attribute", label: "Housing", value: "I rent a flat.", sources: [1] },
+      { kind: "goal", label: "Bike purchase", value: "I want to buy a bike for AUD 500.", sources: [2] },
+      { kind: "like", label: "Bike frame", value: "I prefer a folding frame.", sources: [3] }
+    ] }] };
+  });
+  await page.getByRole("button", { name: "Profile Organizer" }).click();
+  await page.locator(".organizer").getByText("Goal · Bike purchase").waitFor();
+  assert.equal((await saved()).profile.identity.details[0].value, mixed);
+  await page.locator(".organizer").getByText("Apply changes").click();
+  await page.locator(".organizer").waitFor({ state: "detached" });
+  const organized = await saved();
+  assert.equal(buddyProvider.requests.length, 1);
+  buddyProvider.requests.length = 0; // Chat has its own request-count assertions.
+  assert.deepEqual(organized.profile.identity.details, [{ label: "Housing", value: "I rent a flat." }]);
+  assert.equal(organized.profile.properties.preferences.length, before.profile.properties.preferences.length + 2);
+  await page.reload();
+  await openMyProfile(page);
   await page.getByRole("button", { name: "Delete profile", exact: true }).click();
   await page.getByRole("button", { name: "Delete permanently", exact: true }).click();
   await page.getByText("Your profile has been deleted.", { exact: true }).waitFor();

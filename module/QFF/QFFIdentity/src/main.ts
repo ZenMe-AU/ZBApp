@@ -1,19 +1,23 @@
+import { icon } from "./icons.ts";
+import { route, navigate } from "./routes.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
 
 import "./style.css";
+import { openOrganizer } from "./profile-organizer.ts";
 import { api, ApiError, connectionError, monitorConnection, retryConnection } from "./api.ts";
 import { renderContacts } from "./contacts.ts";
+import { renderAttributes } from "./attributes.ts";
 import { renderMissingInfo } from "./missing-info.ts";
 import { clearTwinProfile, renderDigitalTwin } from "./digital-twin.ts";
-import { clearBuddyProfile, renderBuddy, startMissingInfoConversation } from "./buddy.ts";
-import { confirmAction, keepDialogFocus } from "./dialogs.ts";
+import { clearBuddyProfile, invalidateBuddyMemory, renderBuddy, startMissingInfoConversation } from "./buddy.ts";
+import { confirmAction, keepDialogFocus, placeMenus } from "./dialogs.ts";
 import { clearFieldError, showFieldErrors, validateForm } from "./forms.ts";
 import { preferenceErrors } from "../../IdentityRepository/src/preference-validation.ts";
 import { newPreferenceDuplicate } from "../../IdentityRepository/src/buddy-preferences.ts";
-import type { BuddyMemorySnapshot, Affinity, PersonalDetail, Preference, PreferenceInput, ProfileSnapshot } from "../../IdentityRepository/src/contracts.ts";
+import type { BuddyMemorySnapshot, Affinity, Preference, PreferenceInput, ProfileSnapshot } from "../../IdentityRepository/src/contracts.ts";
 
 const root = document.querySelector<HTMLDivElement>("#app")!;
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -21,25 +25,6 @@ const labels = { interest: "Interest", want: "Wants & goals", value: "Value", bo
 const unassignedContext = "__qff_unassigned__";
 const filterOptions = [["all", "All"], ["likes", "Likes"], ["dislikes", "Dislikes"], ["want", "Wants & goals"], ["value", "Values"], ["boundary", "Boundaries"]];
 const storageKey = "qff.identity.selectedProfile";
-const iconPaths = {
-  twin: '<circle cx="8" cy="7" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 3l5 3v5c0 4-3 6-5 7M16 8h4"/>',
-  preferences: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
-  recommendations: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
-  missing: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/>',
-  contexts: '<path d="m12 3 10 5-10 5L2 8 12 3Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
-  contacts: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6M21 21v-3a6 6 0 0 0-4-5"/>',
-  archive: '<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/>',
-  buddy: '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9H13a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  close: '<path d="m6 6 12 12M6 18 18 6"/>',
-  edit: '<path d="m16 3 5 5L8 21H3v-5L16 3Zm-2 2 5 5"/>',
-  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>',
-  left: '<path d="m14 6-6 6 6 6"/>',
-  right: '<path d="m10 6 6 6-6 6"/>',
-};
-const icon = (name: keyof typeof iconPaths) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${iconPaths[name]}</svg>`;
 const state = {
   id: "", snapshot: null as ProfileSnapshot | null,
   view: "preferences", filter: "all", search: "", context: "all", dirty: false, saving: false,
@@ -57,9 +42,8 @@ const contexts = () => [...new Map([
 ].filter(name => name.trim()).map(name => [contextKey(name), name.trim()])).values()].sort();
 function remember(id: string) {
   try { if (id) localStorage.setItem(storageKey, id); else localStorage.removeItem(storageKey); } catch { /* URL still supports returning to this profile. */ }
-  const url = new URL(location.href);
-  if (id) url.searchParams.set("profile", id); else url.searchParams.delete("profile");
-  history.replaceState(null, "", url);
+  const current = route();
+  navigate(id, state.view, current.tab, !current.id || current.id === id || !id);
 }
 let connectionStatus: "checking" | "retry" | "connected" = "connected";
 let restoreRetryFocus = false;
@@ -113,14 +97,17 @@ function shell() {
     <div class="app-layout"><aside class="sidebar"><span class="nav-caption">YOUR SPACE</span>
       <nav aria-label="Main navigation">
         <button data-view="buddy">${icon("buddy")}<span class="nav-label">AI Buddy</span></button>
-        <button data-view="twin">${icon("twin")}<span class="nav-label">View my digital twin</span></button>
         <button data-view="preferences">${icon("preferences")}<span class="nav-label">Preferences</span></button>
-        <button data-view="contexts">${icon("contexts")}<span class="nav-label">Contexts</span></button>
+        <button data-view="attributes">${icon("attributes")}<span class="nav-label">Attributes</span></button>
+        <button data-view="goals"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="nav-label">Goals</span></button>
         <button data-view="contacts">${icon("contacts")}<span class="nav-label">Contacts</span></button>
         <button data-view="recommendations">${icon("recommendations")}<span class="nav-label">Recommendations</span><span class="recommendation-count" hidden aria-hidden="true"></span></button>
         <button data-view="missing">${icon("missing")}<span class="nav-label">Missing Info</span></button>
+        <button data-view="contexts">${icon("contexts")}<span class="nav-label">Contexts</span></button>
         <button data-view="archive">${icon("archive")}<span class="nav-label">Archive</span></button>
-      </nav><button type="button" class="sidebar-bottom" data-view="profile" title="My profile"><span class="avatar" id="avatar" aria-hidden="true">Q</span><span class="account-copy"><strong id="account-name">Your space</strong><small>In your own words</small></span></button>
+        <button data-view="twin">${icon("twin")}<span class="nav-label">View my digital twin</span></button>
+      </nav><button type="button" class="sidebar-bottom" popovertarget="account-menu" aria-haspopup="true" title="Account"><span class="avatar" id="avatar" aria-hidden="true">Q</span><span class="account-copy"><strong id="account-name">Your space</strong><small>In your own words</small></span>${icon("down")}</button>
+      <div id="account-menu" class="menu" popover><button type="button" data-view="profile">${icon("attributes")}My profile</button><button type="button" data-action="open-profiles">${icon("contacts")}Switch profile</button></div>
     </aside><main id="workspace" tabindex="-1"><div id="content"></div></main></div>
     <footer class="statusbar" aria-label="Profile status"><div id="notice" class="notice notice-success" role="status" aria-live="polite">${icon("check")}<span>Ready.</span></div><span class="saved-indicator" aria-live="polite"></span></footer>
     <dialog id="profile-dialog" aria-labelledby="profile-dialog-title"><div class="dialog-header"><h2 id="profile-dialog-title">Open a profile</h2><button data-action="close-dialog" class="icon-button" aria-label="Close profile picker">×</button></div><p>Continue with information you've already saved.</p><form novalidate id="switch-form"><label>Saved profile<select name="profile" required id="profile-select"></select></label><button class="primary" type="submit">Open profile</button></form><button class="text-button" data-action="new-profile">Create a new profile</button></dialog>
@@ -149,23 +136,27 @@ function updateRecommendationCount(id: string, count: number) {
 async function refreshRecommendationCount(id: string) {
   const request = ++recommendationCountRequest;
   try {
-    const [data, questions] = await Promise.all([api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`), api<{ total: number }>(`/profiles/${encodeURIComponent(id)}/missing-info/questions?status=open&limit=1`)]);
-    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length + questions.total);
+    const data = await api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`);
+    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length);
   } catch { /* A failed badge refresh must not interrupt profile editing or imply zero recommendations. */ }
 }
 function account() {
   const name = displayName();
   $("#account-name").textContent = state.snapshot ? name : "Your space";
-  $(".sidebar-bottom").setAttribute("aria-label", state.snapshot ? `${name} — My profile` : "My profile");
-  $("#avatar").textContent = state.snapshot ? name.split(/\s+/).slice(0, 2).map(n => n[0]).join("").toUpperCase() : "Q";
+  $(".sidebar-bottom").setAttribute("aria-label", state.snapshot ? `${name} — Account menu` : "Account menu");
+  $(".sidebar-bottom").classList.toggle("active", state.view === "profile" && !!state.snapshot);
+  const initials = name.split(/\s+/).slice(0, 2).map(n => n[0]).join("").toUpperCase();
+  $("#avatar").textContent = state.snapshot ? initials : "Q";
   $("#header-account").innerHTML = state.snapshot
-    ? `<button class="account-button" data-action="open-profiles">${escape(name)}<span aria-hidden="true">⌄</span></button>`
+    ? (import.meta.env.DEV ? `<button class="icon-button settings-button" data-view="settings" title="Settings" aria-label="Settings">${icon("settings")}</button>` : "")
     : '<button data-action="open-profiles">Open saved profile</button>';
   $("#header-page").hidden = !state.snapshot;
-  $("#page-title").textContent = state.view === "twin" ? "View my digital twin" : state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "recommendations" ? "Recommendations" : state.view === "missing" ? "Missing Info" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
-  $("#page-actions").innerHTML = !state.snapshot || ["twin", "buddy", "recommendations", "archive", "contacts", "missing"].includes(state.view) ? "" : state.view === "profile"
+  $("#page-title").textContent = state.view === "settings" ? "Prompt" : state.view === "goals" ? "Goals" : state.view === "attributes" ? "Attributes" : state.view === "twin" ? "View my digital twin" : state.view === "profile" ? "My profile" : state.view === "contexts" ? "My contexts" : state.view === "buddy" ? "AI Buddy" : state.view === "recommendations" ? "Recommendations" : state.view === "missing" ? "Missing Info" : state.view === "archive" ? "Archive" : state.view === "contacts" ? "Contacts" : "My preferences";
+  $("#page-actions").innerHTML = !state.snapshot || ["buddy", "settings", "twin", "recommendations", "archive", "contacts", "missing"].includes(state.view) ? "" : state.view === "attributes"
+    ? `<button class="primary" id="add-attribute">${icon("plus")}Add attribute</button>`
+    : state.view === "profile"
     ? `<button class="danger-outline" data-action="delete-profile">${icon("trash")}Delete profile</button><button class="primary" type="submit" form="identity-form">${icon("check")}Save profile</button>`
-    : `<button class="primary" data-action="add-preference">${icon("plus")}Add preference</button>`;
+    : `<button class="primary" data-action="add-preference">${icon("plus")}${state.view === "goals" ? "Add goal" : "Add preference"}</button>`;
   root.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
     button.classList.toggle("active", button.dataset.view === state.view && !!state.snapshot);
     if (button.dataset.view === state.view && state.snapshot) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
@@ -174,11 +165,11 @@ function account() {
   savedStatus();
 }
 
-let disposeMissingInfo: (() => void) | undefined;
+let disposeGrid: (() => void) | undefined;
 let disposeTwin: (() => void) | undefined;
 function welcome() {
   recommendationCount = undefined; recommendationCountRequest++;
-  disposeMissingInfo?.(); disposeMissingInfo = undefined;
+  disposeGrid?.(); disposeGrid = undefined;
   disposeTwin?.(); disposeTwin = undefined;
   state.request++; state.snapshot = null; state.id = ""; state.editing = null; state.dirty = false; account();
   $("#content").dataset.view = "welcome";
@@ -198,12 +189,25 @@ async function load(id: string, onlyIfPristine = false) {
 }
 
 function render() {
-  disposeMissingInfo?.(); disposeMissingInfo = undefined;
+  currentUrl = location.href;
+  disposeGrid?.(); disposeGrid = undefined;
   disposeTwin?.(); disposeTwin = undefined;
   account();
   $("#content").dataset.view = state.view;
   if (!state.snapshot) { welcome(); return; }
-  if (state.view === "profile") renderProfile();
+  if (state.view === "settings" && import.meta.env.DEV) {
+    const panel = document.createElement("section");
+    $("#content").replaceChildren(panel);
+    void import("./prompt-editor.ts").then(m => { if (panel.isConnected) m.mountPromptEditor(panel, "settings", $("#page-actions")); });
+  }
+  else if (state.view === "profile") renderProfile();
+  else if (state.view === "attributes") {
+    const id = state.id;
+    disposeGrid = renderAttributes($("#content"), $("#add-attribute"), state.snapshot, icon("edit"), async () => {
+      await load(id);
+      message("Attributes saved.");
+    }, dirty => { state.dirty = dirty; savedStatus(); });
+  }
   else if (state.view === "twin") disposeTwin = renderDigitalTwin($("#content"), state.id);
   else if (state.view === "contexts") renderContexts();
   else if (state.view === "contacts") {
@@ -211,8 +215,8 @@ function render() {
     renderContacts($("#content"), id, dirty => { if (state.id === id && state.view === "contacts") { state.dirty = dirty; savedStatus(); } });
   }
   else if (state.view === "missing") {
-    disposeMissingInfo = renderMissingInfo($("#content"), state.id, question => {
-      startMissingInfoConversation(state.id, question); state.view = "buddy"; render();
+    disposeGrid = renderMissingInfo($("#content"), state.id, question => {
+      startMissingInfoConversation(state.id, question); state.view = "buddy"; navigate(state.id, state.view); render();
     });
   }
   else if (state.view === "buddy" || state.view === "archive" || state.view === "recommendations") {
@@ -222,10 +226,7 @@ function render() {
       if (state.id !== id) return;
       state.snapshot = snapshot;
       if (!state.dirty && state.view !== "contacts") render();
-    }, state.view, () => { void refreshRecommendationCount(id); }, {
-      discuss: question => { startMissingInfoConversation(id, question); state.view = "buddy"; render(); },
-      openMissing: () => { state.view = "missing"; render(); },
-    });
+    }, state.view, count => updateRecommendationCount(id, count));
   }
   else renderPreferences();
 }
@@ -237,6 +238,7 @@ function renderPreferences() {
       <div class="search-row"><label class="search-label"><span class="sr-only">Search preferences</span><input id="search" type="search" value="${escape(state.search)}" placeholder="Search preferences" /></label><label class="context-filter"><span class="sr-only">Filter by context</span><select id="context-filter"><option value="all">All contexts</option><option value="">Identity-wide</option><option value="${unassignedContext}">Not set</option>${contexts().map(c => `<option value="${escape(c)}">${escape(c)}</option>`).join("")}</select></label></div>
       <div id="preference-list"></div>
     </section><aside id="preference-editor" class="editor-panel" aria-label="Preference editor" ${state.editing ? "" : "hidden"}></aside></div>`;
+  if (state.view === "goals") $(".filter-tabs").remove();
   $<HTMLSelectElement>("#context-filter").value = state.context;
   renderList();
   const scrollArea = root.querySelector(".preference-scroll");
@@ -247,6 +249,7 @@ function renderPreferences() {
 function matchesType(p: Preference, filter: string) {
   const affinities = state.context === "all" ? p.personas : p.personas.filter(a => contextKey(a.persona) === contextKey(state.context));
   if (state.context === unassignedContext ? p.personas.length > 0 : state.context !== "all" && !affinities.length) return false;
+  if (state.view === "goals") return p.kind === "want" && p.want_type === "goal";
   if (filter === "all") return true;
   if (filter === "likes") return p.kind === "interest" && affinities.some(a => a.affinity > 0);
   if (filter === "dislikes") return p.kind === "interest" && affinities.some(a => a.affinity < 0);
@@ -318,19 +321,7 @@ function updateContextRows() {
 
 function renderProfile() {
   const identity = state.snapshot!.profile.identity;
-  $("#content").innerHTML = `<form novalidate id="identity-form" class="profile-form"><section class="form-section"><div class="section-heading"><h2>About you</h2></div><div class="form-fields"><label>Name<input name="name" autocomplete="name" maxlength="200" value="${escape(identity.name)}" /></label><label>About me<textarea name="summary" aria-label="About me" maxlength="4000" rows="3" placeholder="Describe yourself in your own words.">${escape(identity.summary)}</textarea></label><div class="field-pair"><label>Location<input name="location" maxlength="200" value="${escape(identity.location)}" /></label><label>Occupation<input name="occupation" maxlength="200" value="${escape(identity.occupation)}" /></label></div><div class="field-pair"><label>Age<input name="age" type="number" min="0" max="150" step="1" value="${escape(identity.age)}" /></label><label>Gender<input name="gender" maxlength="200" value="${escape(identity.gender)}" /></label></div><p class="field-help">All fields are optional. Clear a field to remove it.</p></div></section>
-      <section class="form-section"><div class="section-heading"><h2>More about me</h2><button type="button" class="text-button" data-action="add-detail">${icon("plus")}Add personal detail</button></div><p class="field-help">Your own fields, in your own words.</p><div id="personal-details">${(identity.details ?? []).map(detailRow).join("")}</div></section></form>`;
-}
-function detailRow(detail: PersonalDetail, index: number) {
-  return `<div class="detail-row"><label>Label<input name="detail-label" data-error-key="details.${index}.label" maxlength="120" required placeholder="What is this about?" value="${escape(detail.label)}" /></label><label>Your information<textarea name="detail-value" data-error-key="details.${index}.value" aria-label="Your information" rows="2" maxlength="4000" required>${escape(detail.value)}</textarea></label><button type="button" class="icon-button" data-action="remove-detail" aria-label="Remove personal detail">×</button></div>`;
-}
-function updateDetailRows() {
-  root.querySelectorAll(".detail-row").forEach((row, index) => {
-    row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea").forEach(control => {
-      clearFieldError(control);
-      control.dataset.errorKey = `details.${index}.${control.name === "detail-label" ? "label" : "value"}`;
-    });
-  });
+  $("#content").innerHTML = `<form novalidate id="identity-form" class="profile-form"><section class="form-section"><div class="section-heading"><h2>About you</h2></div><div class="form-fields"><label>Name<input name="name" autocomplete="name" maxlength="200" value="${escape(identity.name)}" /></label><label>About me<textarea name="summary" aria-label="About me" maxlength="4000" rows="3" placeholder="Describe yourself in your own words.">${escape(identity.summary)}</textarea></label><div class="field-pair"><label>Location<input name="location" maxlength="200" value="${escape(identity.location)}" /></label><label>Occupation<input name="occupation" maxlength="200" value="${escape(identity.occupation)}" /></label></div><div class="field-pair"><label>Age<input name="age" type="number" min="0" max="150" step="1" value="${escape(identity.age)}" /></label><label>Gender<input name="gender" maxlength="200" value="${escape(identity.gender)}" /></label></div><p class="field-help">All fields are optional. Clear a field to remove it.</p></div></section></form>`;
 }
 function renderContexts() {
   const names = ["", unassignedContext, ...contexts()];
@@ -352,9 +343,9 @@ async function openProfiles() {
 }
 async function openEditor(preference?: Preference) {
   if (!(await discard())) return;
-  state.view = "preferences"; state.dirty = false;
-  const kind = ["want", "value", "boundary"].includes(state.filter) ? state.filter as PreferenceInput["kind"] : "interest";
-  state.editing = preference ? structuredClone(preference) : { keyword: "", definition: "", kind, personas: state.context === unassignedContext ? [] : [{ persona: state.context === "all" ? "" : state.context, affinity: state.filter === "dislikes" ? -1 : 1 }] };
+  state.dirty = false;
+  const kind = state.view === "goals" ? "want" : ["want", "value", "boundary"].includes(state.filter) ? state.filter as PreferenceInput["kind"] : "interest";
+  state.editing = preference ? structuredClone(preference) : { keyword: "", definition: "", kind, ...(state.view === "goals" ? { want_type: "goal" as const } : {}), personas: state.context === unassignedContext ? [] : [{ persona: state.context === "all" ? "" : state.context, affinity: state.filter === "dislikes" ? -1 : 1 }] };
   message();
   render(); $<HTMLInputElement>('#preference-form [name="keyword"]').focus();
 }
@@ -368,10 +359,15 @@ function removeDialog(profile: boolean) {
 root.addEventListener("click", async event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
   if (!button || state.saving) return;
+  const popover = button.closest<HTMLElement>(".menu, .buddy-list");
+  if (popover?.matches(":popover-open")) popover.hidePopover();
   try {
     if (button.dataset.view) {
       if (!state.snapshot || !(await discard())) return;
-      state.view = button.dataset.view; state.editing = null; state.dirty = false; message(); render(); return;
+      state.view = button.dataset.view;
+      navigate(state.id, state.view);
+      state.filter = "all"; state.search = ""; state.context = "all"; state.page = 0;
+      state.editing = null; state.dirty = false; message(); render(); return;
     }
     if (button.dataset.edit) { await openEditor(preferences().find(p => p.preference_id === button.dataset.edit)); return; }
     if (button.dataset.filter) {
@@ -379,7 +375,7 @@ root.addEventListener("click", async event => {
       root.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach(b => { b.classList.toggle("selected", b === button); b.setAttribute("aria-pressed", String(b === button)); });
       renderList(); return;
     }
-    if (button.dataset.context !== undefined) { state.context = button.dataset.context; state.view = "preferences"; state.filter = "all"; state.search = ""; state.page = 0; render(); return; }
+    if (button.dataset.context !== undefined) { state.context = button.dataset.context; state.view = "preferences"; navigate(state.id, state.view); state.filter = "all"; state.search = ""; state.page = 0; render(); return; }
     switch (button.dataset.action) {
       case "add-preference": await openEditor(); break;
       case "previous-page": state.page = Math.max(0, state.page - 1); renderList(); break;
@@ -388,8 +384,7 @@ root.addEventListener("click", async event => {
       case "clear-filters": state.filter = "all"; state.search = ""; state.context = "all"; state.page = 0; if (!state.editing) render(); else { $<HTMLInputElement>("#search").value = ""; $<HTMLSelectElement>("#context-filter").value = "all"; root.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach(b => { b.classList.toggle("selected", b.dataset.filter === "all"); b.setAttribute("aria-pressed", String(b.dataset.filter === "all")); }); renderList(); } break;
       case "add-context": $("#affinities").insertAdjacentHTML("beforeend", affinityRow({ persona: "", affinity: 1 }, $("#affinities").children.length)); updateContextRows(); markDirty(); break;
       case "remove-context": button.closest(".affinity-row")?.remove(); updateContextRows(); markDirty(); break;
-      case "add-detail": $("#personal-details").insertAdjacentHTML("beforeend", detailRow({ label: "", value: "" }, $("#personal-details").children.length)); updateDetailRows(); markDirty(); break;
-      case "remove-detail": button.closest(".detail-row")?.remove(); updateDetailRows(); markDirty(); break;
+      case "organize-profile": if (state.snapshot) openOrganizer(state.id, state.snapshot, () => { invalidateBuddyMemory(state.id); return load(state.id); }); break;
       case "open-profiles": await openProfiles(); break;
       case "retry-connection": restoreRetryFocus = true; retryConnection(); break;
       case "close-dialog": $<HTMLDialogElement>("#profile-dialog").close(); break;
@@ -473,7 +468,6 @@ root.addEventListener("submit", async event => {
   } else if (form.id === "identity-form") {
     const input: Record<string, unknown> = Object.fromEntries(["name", "summary", "location", "occupation", "gender"].map(key => [key, value(key) || null]));
     input.age = value("age") ? Number(value("age")) : null;
-    input.details = [...form.querySelectorAll(".detail-row")].map(row => ({ label: row.querySelector<HTMLInputElement>('[name="detail-label"]')!.value.trim(), value: row.querySelector<HTMLTextAreaElement>('[name="detail-value"]')!.value.trim() }));
     await save(() => api(`${path()}/identity`, "PATCH", input, state.snapshot!.identity_revision), "Profile saved.", undefined, form);
   }
 });
@@ -481,10 +475,26 @@ window.addEventListener("beforeunload", event => { if (state.dirty) { event.prev
 
 shell();
 root.querySelectorAll("dialog").forEach(keepDialogFocus);
+placeMenus();
 welcome();
 let saved = "";
 try { saved = localStorage.getItem(storageKey) ?? ""; } catch { /* Storage can be disabled. */ }
-const selected = new URL(location.href).searchParams.get("profile") ?? saved;
+const selected = route().id ?? saved;
+state.view = route().view;
+let currentUrl = location.href;
+window.addEventListener("popstate", async () => {
+  const target = route();
+  if (state.saving || !(await discard())) {
+    history.pushState(null, "", currentUrl);
+    return;
+  }
+  state.dirty = false; state.editing = null; state.search = ""; state.context = "all"; state.filter = "all"; state.page = 0;
+  state.view = target.view;
+  currentUrl = location.href;
+  if (!target.id) { welcome(); return; }
+  if (target.id === state.id && state.snapshot) render();
+  else try { await load(target.id); } catch { welcome(); message("Couldn’t open this profile.", true); }
+});
 let retrySelected = false;
 monitorConnection(status => {
   connectionStatus = status;

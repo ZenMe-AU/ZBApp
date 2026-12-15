@@ -1,8 +1,10 @@
-import { AllCommunityModule, ModuleRegistry, createGrid, themeQuartz, type GridApi } from "ag-grid-community";
+import { refreshButton } from "./icons.ts";
+import { createGrid, type GridApi } from "ag-grid-community";
 import { api } from "./api.ts";
 import type { MissingInfoRow } from "../../IdentityRepository/src/missing-info.ts";
 
-ModuleRegistry.registerModules([AllCommunityModule]);
+import { identityGridTheme } from "./grid.ts";
+
 type Page = { rows: MissingInfoRow[]; total: number; offset: number; limit: number; preparation: { pending: number; failed: number; processing: number } };
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const date = (value: string | null) => value ? new Date(value).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -12,8 +14,10 @@ export function renderMissingInfo(container: HTMLElement, id: string, openBuddy:
   let status = "open", search = "", selected: MissingInfoRow | undefined, pending = 0;
   let activePanel: "details" | "filters" | undefined;
   const path = `/profiles/${encodeURIComponent(id)}/missing-info/questions`;
+  const actions = document.querySelector<HTMLElement>("#page-actions")!;
+  actions.innerHTML = refreshButton("missing") + '<button class="primary" data-missing="talk">Discuss with Buddy</button>';
   container.innerHTML = `<section class="missing-info" aria-label="Missing Info">
-    <div class="missing-toolbar"><button data-missing="refresh" class="text-button">Refresh</button><button class="primary" data-missing="talk">Discuss with Buddy</button><span class="missing-preparation" role="status" hidden></span></div>
+    <span class="missing-preparation" role="status" hidden></span>
     <p class="missing-error" role="alert" hidden></p>
     <div class="missing-grid-layout">
       <div class="missing-grid" aria-label="Questions to discuss with Buddy"></div>
@@ -59,10 +63,10 @@ export function renderMissingInfo(container: HTMLElement, id: string, openBuddy:
   });
   const alert = container.querySelector<HTMLElement>(".missing-error")!;
   const searchInput = container.querySelector<HTMLInputElement>('input[type="search"]')!;
-  const talk = container.querySelector<HTMLButtonElement>('[data-missing="talk"]')!;
+  const talk = actions.querySelector<HTMLButtonElement>('[data-missing="talk"]')!;
   const reset = () => { generation++; selected = undefined; grid?.deselectAll(); showDetails(); grid?.paginationGoToFirstPage(); grid?.purgeInfiniteCache(); };
   panel.onkeydown = event => { if (event.key === "Escape") { const previous = activePanel; showPanel(); container.querySelector<HTMLButtonElement>(`[data-panel="${previous}"]`)?.focus(); } };
-  container.querySelector<HTMLButtonElement>('[data-missing="refresh"]')!.onclick = reset;
+  actions.querySelector<HTMLButtonElement>('[data-missing="refresh"]')!.onclick = reset;
   container.querySelector<HTMLButtonElement>('[data-missing="clear"]')!.onclick = () => {
     clearTimeout(searchTimer); search = ""; searchInput.value = ""; status = "open";
     container.querySelector<HTMLInputElement>('input[value="open"]')!.checked = true; reset();
@@ -84,7 +88,7 @@ export function renderMissingInfo(container: HTMLElement, id: string, openBuddy:
     finally { if (!disposed) { talk.disabled = false; talk.textContent = "Discuss with Buddy"; } }
   };
   grid = createGrid<MissingInfoRow>(container.querySelector<HTMLElement>(".missing-grid")!, {
-    theme: themeQuartz.withParams({ accentColor: "#116e63", fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif", fontSize: 13, spacing: 6, borderColor: "#dbe4e1" }),
+    theme: identityGridTheme,
     defaultColDef: { sortable: true, resizable: true, suppressHeaderMenuButton: true },
     columnDefs: [
       { field: "question", headerName: "Question", flex: 1, minWidth: 260, wrapText: true, tooltipField: "question" },

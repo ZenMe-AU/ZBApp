@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openList } from "./buddy-browser-check.mjs";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -67,8 +68,12 @@ export async function checkMissingInfo(page, backend, provider, root) {
     return { reply: "Which animals do you enjoy spending time with?", suggestions: [], missing_info_question_ids: [q1] };
   });
   await nav("recommendations").click();
-  const recommendation = page.locator(".question-recommendation").filter({ hasText: "Which animals" });
-  await recommendation.getByRole("button", { name: "Discuss with Buddy", exact: true }).click();
+  await page.locator("#page-actions [data-buddy=refresh]").waitFor();
+  assert.equal(await page.locator(".question-recommendation").count(), 0);
+  assert.equal(await page.locator(".recommendation-count").isVisible(), false);
+  await nav("missing").click();
+  await animal.click();
+  await page.getByRole("button", { name: "Discuss with Buddy", exact: true }).click();
   await page.locator(".buddy-reply").getByText("Which animals do you enjoy spending time with?", { exact: true }).waitFor();
   const memory = await api(`${path}/buddy/memory`);
   assert.equal(memory.memory.conversations.length, 1); assert.equal(memory.memory.conversations[0].purpose, "missing_info");
@@ -106,9 +111,11 @@ export async function checkMissingInfo(page, backend, provider, root) {
   await animal.dblclick();
   await page.getByText("What would you like to correct about your animal preferences?", { exact: true }).waitFor();
   assert.equal((await api(`${path}/buddy/memory`)).memory.conversations.length, 2);
-  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  await openList(page);
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   provider.replies.push(input => {
-    assert.deepEqual(input.missing_info, { groups: [], may_ask: false });
+    assert.equal(input.missing_info.may_ask, false);
+    assert(input.missing_info.groups.every(g => g.status === "open" && !g.selected));
     return { reply: "Hello!", suggestions: [] };
   });
   await page.getByRole("textbox", { name: "Message Buddy", exact: true }).fill("Hello");

@@ -15,6 +15,21 @@ export function keepDialogFocus(dialog: HTMLDialogElement) {
   });
 }
 
+/** Opens `.menu` popovers beside the button that names them in `popovertarget`, upward or end-aligned near the viewport edge. */
+export function placeMenus() {
+  document.addEventListener("beforetoggle", event => {
+    const menu = event.target as HTMLElement;
+    if ((event as ToggleEvent).newState !== "open" || !menu.classList?.contains("menu")) return;
+    const r = document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`)?.getBoundingClientRect();
+    if (!r) return;
+    const up = r.bottom > innerHeight * .6, end = r.left > innerWidth * .6;
+    Object.assign(menu.style, {
+      top: up ? "auto" : `${r.bottom + 4}px`, bottom: up ? `${innerHeight - r.top + 4}px` : "auto",
+      left: end ? "auto" : `${r.left}px`, right: end ? `${innerWidth - r.right}px` : "auto",
+    });
+  }, true);
+}
+
 export function confirmAction(options: Confirmation): Promise<boolean> {
   let dialog = document.querySelector<HTMLDialogElement>("#confirm-dialog");
   if (!dialog) {

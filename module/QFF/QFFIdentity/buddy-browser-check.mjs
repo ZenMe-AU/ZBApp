@@ -6,6 +6,23 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 
+/** Shows the Buddy History panel: a column on wide screens, a drawer on narrow ones. */
+export async function openList(page) {
+  const newChat = page.locator('.buddy-list [data-buddy="new"]').first();
+  if (!(await newChat.isVisible())) await page.locator('[data-buddy="panel"]').click();
+  await page.locator('.buddy-list [data-buddy="new"]:enabled').first().waitFor();
+}
+/** Opens the most recent saved chat, or a new one when none exists. */
+export async function openChat(page) {
+  await openList(page);
+  const saved = page.locator('.buddy-list [data-open-conversation][data-mode="chat"]').first();
+  await (await saved.count() ? saved : page.locator('.buddy-list [data-buddy="new"][data-mode="chat"]')).click();
+}
+/** Opens the feedback menu of the latest Buddy reply. */
+async function improve(page) {
+  await page.getByRole("button", { name: "Improve this reply", exact: true }).last().click();
+}
+
 export async function startBuddyProvider() {
   const replies = [], requests = [];
   const server = createServer(async (req, res) => {
@@ -43,7 +60,10 @@ export async function checkBuddy(page, backend, provider) {
   };
   const tab = view => ({ click: async () => {
     await page.locator(`nav button[data-view="${view === "archive" ? "archive" : view === "review" ? "recommendations" : "buddy"}"]`).click();
-    if (!["archive", "review"].includes(view)) await page.locator(`[data-buddy-view="${view}"]`).click();
+    if (!["archive", "review"].includes(view)) {
+      await openList(page);
+      await page.locator(`.buddy-tabs [data-buddy-view="${view}"]`).click();
+    }
   } });
   const proposal = title => page.locator(".buddy-proposal").filter({ has: page.getByRole("textbox", { name: "Title", exact: true }).and(page.locator(`input[value="${title}"]`)) });
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
@@ -56,11 +76,13 @@ export async function checkBuddy(page, backend, provider) {
     await page.getByRole("textbox", { name: "Message Buddy", exact: true }).fill(message);
     await page.locator('#buddy-compose [type="submit"]').click();
   };
-  const goal = { category: "value", keyword: "Financial independence", definition: "I want to build wealth and become financially independent.", evidence: "I want to become wealthy", reason: "This is an outcome you want to achieve.", affinity: 0.6, context: "", source_preference_id: null };
+  const goal = { category: "goal", keyword: "Financial independence", definition: "I want to build wealth and become financially independent.", evidence: "I want to become wealthy", reason: "This is an outcome you want to achieve.", affinity: 0.6, context: "", source_preference_id: null };
   await send("I want to become wealthy", () => ({ reply: "What would wealth let you do?", suggestions: [goal] }));
   await page.getByText("What would wealth let you do?", { exact: true }).waitFor();
   await checkBadge();
   assert.equal((await snapshot()).profile.properties.preferences.length, 0);
+  // Screen readers receive the reply before the animated text and its extra button finish.
+  await page.locator("[data-buddy-reveal]").waitFor({ state: "detached" });
   const usagePanel = page.getByRole("dialog", { name: "AI usage", exact: true });
   const usageButton = page.getByRole("button", { name: "AI usage", exact: true });
   const chatLayout = () => page.evaluate(() => {
@@ -87,12 +109,13 @@ export async function checkBuddy(page, backend, provider) {
     assert.equal(await page.getByRole("button", { name: "Close AI usage" }).evaluate(el => el === document.activeElement), true);
     if (viewport.width === 1440 && process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, "-buddy-usage.png") });
     await page.keyboard.press("Escape");
-    assert.equal(await usageButton.evaluate(el => el === document.activeElement), true, "Closing restores focus to Usage");
+    assert.equal(await usageButton.evaluate(el => el === document.activeElement), true, "Closing restores focus to the usage button");
     assert.deepEqual(await chatLayout(), before, "Closing usage preserves the chat layout");
   }
   assert.equal((await memory()).memory.conversations[0].turns[0].usage[0].tokens.total_tokens, 1100);
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.reload();
+  await page.locator('nav [data-view="preferences"]').click();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
   await checkBadge();
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
@@ -133,11 +156,10 @@ export async function checkBuddy(page, backend, provider) {
   });
   await page.getByText("That sounds like a peaceful moment. What did you enjoy most?", { exact: true }).waitFor();
   await page.reload();
-  await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
-  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
-  await page.getByText(diaryText, { exact: true }).waitFor();
+  await page.locator(".buddy-messages").getByText(diaryText, { exact: true }).waitFor();
   assert.equal(await page.getByLabel("Entry date", { exact: true }).inputValue(), "2026-11-23");
   assert.equal((await snapshot()).profile.properties.preferences.length, 1, "Diary recommendations wait for later approval");
+  await openList(page);
   await page.getByRole("button", { name: "New diary entry", exact: true }).click();
   await page.getByLabel("Entry date", { exact: true }).fill("2026-11-24");
   await page.getByLabel("Writing about", { exact: true }).selectOption("future");
@@ -149,7 +171,7 @@ export async function checkBuddy(page, backend, provider) {
   await page.getByText("What would speaking Spanish make possible for you?", { exact: true }).waitFor();
   for (const width of [1366, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const view of ["diary", "review", "archive", "history"]) {
+    for (const view of ["diary", "review", "archive"]) {
       await tab(view).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight + 1), false, `${view} fits at ${width}px`);
       if ((width === 1366 || width === 390) && process.env.QFF_EDITOR_SCREENSHOT) {
@@ -194,6 +216,7 @@ export async function checkBuddy(page, backend, provider) {
   await page.getByRole("button", { name: "Clear filters", exact: true }).click();
   await page.locator(".buddy-archive-table tbody tr").filter({ hasText: "Financial independence plan" }).waitFor();
   await page.reload();
+  await page.locator('nav [data-view="preferences"]').click();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await tab("archive").click();
@@ -219,9 +242,9 @@ export async function checkBuddy(page, backend, provider) {
   await checkBadge();
   saved = (await snapshot()).profile.properties.preferences;
   assert.equal(saved.length, 4); assert.equal(saved[0].superseded_by, saved[3].preference_id);
-  await tab("history").click();
-  const diaryRow = page.locator(".buddy-history-row").filter({ hasText: diaryText });
-  await diaryRow.getByRole("button", { name: /^Delete / }).click();
+  await page.locator('nav button[data-view="buddy"]').click();
+  await openList(page);
+  await page.locator(".buddy-list-items li").filter({ hasText: "Diary · " }).locator("[data-delete-conversation]").click();
   await page.getByText("Saved conversation deleted.", { exact: false }).waitFor();
   assert.equal((await snapshot()).profile.properties.preferences.length, 4, "Deleting a diary keeps its approved preference");
   assert.equal((await memory()).memory.conversations.some(c => c.turns.some(t => t.content === diaryText)), false);
@@ -234,13 +257,28 @@ export async function checkBuddy(page, backend, provider) {
   await page.getByText("Sure. What would you like to explore?", { exact: true }).waitFor();
   assert.equal((await memory()).memory.conversations.flatMap(c => c.turns).filter(t => t.content === "Let's continue").length, 1);
 
+  await send("I rent my home. I like tea except at night.", () => ({
+    reply: "Is there a particular tea you prefer?", suggestions: [], profile_updates: [
+      { source: 1, kind: "attribute", label: "Housing" }, { source: 2, kind: "like", label: "Tea" }
+    ], clarification: "Is there a particular tea you prefer?"
+  }));
+  await page.getByText("Profile updated.", { exact: false }).waitFor();
+  const updated = await snapshot();
+  assert.equal(updated.profile.identity.details[0].value, "I rent my home.");
+  assert.equal(updated.profile.properties.preferences.at(-1).definition, "I like tea except at night.");
+  await page.getByRole("button", { name: "Attributes", exact: true }).click();
+  await page.locator(".attribute-grid").getByText("I rent my home.").waitFor();
+  await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
+  await tab("chat").click();
+
   const create = await fetch(`${backend}/api/v1/profiles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ external_id: "BUDDY_OTHER", identity: { name: "Other buddy check" }, properties: { preferences: [] }, relations: { relations: [] } }) });
   assert.equal(create.status, 201);
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   await send("A delayed reply", async () => { await gate; return { reply: "This belongs only to the first profile.", suggestions: [] }; });
   await page.locator(".buddy-thinking").waitFor();
-  await page.locator('[data-action="open-profiles"]').click();
+  await page.locator(".sidebar-bottom").click();
+  await page.locator('#account-menu [data-action="open-profiles"]').click();
   await page.locator("#profile-select").selectOption("BUDDY_OTHER");
   await page.getByRole("button", { name: "Open profile", exact: true }).click();
   await page.locator('.buddy-workspace .buddy-empty').waitFor();
@@ -249,6 +287,7 @@ export async function checkBuddy(page, backend, provider) {
   assert.equal(await page.locator(".buddy-message").count(), 0);
   await page.route("**/api/v1/ai-assistance", route => route.fulfill({ json: { available: false, reason: "Buddy is not connected yet." } }));
   await page.reload();
+  await page.locator('nav [data-view="preferences"]').click();
   await page.getByRole("heading", { name: "My preferences", exact: true }).waitFor();
   await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
   await page.getByText("Buddy is not connected yet.", { exact: false }).waitFor();
@@ -269,7 +308,7 @@ async function checkChatExperience(page, backend, provider) {
   const open = async () => {
     await page.reload();
     await page.getByRole("button", { name: "AI Buddy", exact: true }).click();
-    await page.locator('[data-buddy-view="chat"]').click();
+    await openChat(page);
     await page.waitForFunction(() => !document.querySelector('#buddy-compose textarea')?.readOnly);
   };
   const screenshot = async name => {
@@ -432,11 +471,12 @@ export async function checkRecommendationFeedback(page, backend, provider) {
   await composer.fill("Keep this draft");
   for (const viewport of [{ width: 1366, height: 844 }, { width: 375, height: 812 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
+    await improve(page);
     const button = page.getByRole("button", { name: "Not for now", exact: true });
-    await button.scrollIntoViewIfNeeded();
     const bounds = await button.boundingBox();
-    assert(bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
+    assert(bounds.height >= 44 && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y >= 0 && bounds.y + bounds.height <= viewport.height);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.keyboard.press("Escape");
   }
   await page.setViewportSize({ width: 1366, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -447,6 +487,7 @@ export async function checkRecommendationFeedback(page, backend, provider) {
     assert.equal(input.rewrite_request.previous_reply, firstReply);
     return { reply: revised, recommendation: true, suggestions: [{ invalid: true }] };
   });
+  await improve(page);
   await page.getByRole("button", { name: "Another suggestion", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByText(revised, { exact: true }).waitFor();
@@ -457,7 +498,8 @@ export async function checkRecommendationFeedback(page, backend, provider) {
     assert.equal(input.rewrite_request.previous_reply, revised);
     return { reply: acknowledgment, recommendation: false, suggestions: [] };
   });
-  await page.getByRole("button", { name: "Not for now", exact: true }).last().click();
+  await improve(page);
+  await page.getByRole("button", { name: "Not for now", exact: true }).click();
   await page.getByText(acknowledgment, { exact: true }).waitFor();
   const calls = provider.requests.length;
   await page.reload();
@@ -465,13 +507,14 @@ export async function checkRecommendationFeedback(page, backend, provider) {
   await page.getByText(acknowledgment, { exact: true }).waitFor();
   assert.equal(provider.requests.length, calls, "Reload does not regenerate recommendations");
   assert.equal(await page.locator(".buddy-message.assistant").last().locator('[data-feedback="not_now"]').count(), 0);
-  assert.equal(await page.getByRole("button", { name: "Another suggestion", exact: true }).count(), 2);
+  assert.equal(await page.locator('[data-feedback="another_suggestion"]').count(), 2);
   const saved = await memory();
   assert.deepEqual(saved.conversations[0].turns.map(t => t.feedback?.kind ?? null), [null, "another_suggestion", "not_now"]);
   assert.equal(saved.proposals.length, 0);
   assert.deepEqual(await profile(), before, "Recommendation feedback never changes official identity data");
   if (process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, "-recommendation-feedback.png") });
-  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  await openList(page);
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   provider.replies.push(input => {
     assert.deepEqual(input.conversation_feedback, []);
     return { reply: "Hello again.", recommendation: false, suggestions: [] };
@@ -479,7 +522,7 @@ export async function checkRecommendationFeedback(page, backend, provider) {
   await composer.fill("Hello");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Hello again.", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Another suggestion", exact: true }).count(), 0);
+  assert.equal(await page.locator('[data-feedback="another_suggestion"]').count(), 0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 }
 
@@ -505,6 +548,7 @@ export async function checkReplyFeedback(page, backend, provider) {
     assert.equal(input.rewrite_request.kind, "more_specific");
     return { reply: "Walk to a quiet park and bring a book for a 30-minute break.", suggestions: [{ invalid: true }] };
   });
+  await improve(page);
   await page.getByRole("button", { name: "Be more specific", exact: true }).click();
   await page.getByText("Walk to a quiet park and bring a book for a 30-minute break.", { exact: true }).waitFor();
   assert.equal(await composer.inputValue(), "Keep my unsent draft");
@@ -515,15 +559,17 @@ export async function checkReplyFeedback(page, backend, provider) {
   assert.equal(saved.proposals.length, 0, "Rewriting never extracts recommendations");
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    const button = page.getByRole("button", { name: "You misunderstood", exact: true }).last();
-    await button.scrollIntoViewIfNeeded();
+    await improve(page);
+    const button = page.getByRole("button", { name: "You misunderstood", exact: true });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-    const size = await button.boundingBox(); assert(size.height >= 44);
+    const size = await button.boundingBox(); assert(size.height >= 44 && size.x >= 0 && size.x + size.width <= width);
     if (process.env.QFF_EDITOR_SCREENSHOT) await page.screenshot({ path: process.env.QFF_EDITOR_SCREENSHOT.replace(/\.png$/, `-reply-feedback-${width}.png`) });
+    await page.keyboard.press("Escape");
   }
   await page.setViewportSize({ width: 1366, height: 844 });
   provider.replies.push(() => ({ error: true }));
-  await page.getByRole("button", { name: "You misunderstood", exact: true }).last().click();
+  await improve(page);
+  await page.getByRole("button", { name: "You misunderstood", exact: true }).click();
   await page.getByRole("button", { name: "Try Buddy again", exact: true }).waitFor();
   assert.equal(await composer.inputValue(), "Keep my unsent draft");
   await page.reload();
@@ -542,7 +588,8 @@ export async function checkReplyFeedback(page, backend, provider) {
     assert.equal(input.rewrite_request.kind, "too_generic");
     return { reply: "Pack water and a book, walk to a nearby quiet spot, and spend half an hour reading.", suggestions: [] };
   });
-  await page.getByRole("button", { name: "Too generic", exact: true }).last().click();
+  await improve(page);
+  await page.getByRole("button", { name: "Too generic", exact: true }).click();
   await page.getByText("Pack water and a book, walk to a nearby quiet spot, and spend half an hour reading.", { exact: true }).waitFor();
   provider.replies.push(input => {
     assert.equal(input.conversation_feedback.length, 3); assert.equal(input.rewrite_request, undefined);
@@ -551,7 +598,8 @@ export async function checkReplyFeedback(page, backend, provider) {
   await composer.fill("What should I bring?");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Bring water and a light snack.", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  await openList(page);
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   provider.replies.push(input => {
     assert.deepEqual(input.conversation_feedback, []);
     return { reply: "A fresh conversation.", suggestions: [] };

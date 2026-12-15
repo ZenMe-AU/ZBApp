@@ -1,8 +1,9 @@
+import { icon, refreshButton } from "./icons.ts";
+import { route, navigate } from "./routes.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
-import { renderQuestionRecommendations } from "./question-recommendations.ts";
 import { buddyFeedbackLabels, isRecommendationFeedback, type BuddyFeedback } from "../../IdentityRepository/src/contracts.ts";
 import { api, ApiError } from "./api.ts";
 import { confirmAction, keepDialogFocus } from "./dialogs.ts";
@@ -16,13 +17,21 @@ const proposalUpdate = (p: SavedBuddyProposal) => p.proposal_type === "identity_
 const proposalTitle = (p: SavedBuddyProposal) => p.proposal_type === "contact_create" ? `Add ${p.contact_create.name} to Contacts` : p.proposal_type === "identity_update" ? `${p.identity_update.field} for your profile` : p.proposal_type === "contact_update" ? `${p.contact_update.field} for ${p.target_name}` : p.preference.keyword;
 const proposalDescription = (p: SavedBuddyProposal) => p.proposal_type === "contact_create" ? Object.entries(p.contact_create).map(([key, value]) => `${key}: ${value}`).join(" · ") : (p.proposal_type === "contact_update" || p.proposal_type === "identity_update") ? `${proposalUpdate(p)!.previous ?? "Not recorded"} → ${proposalUpdate(p)!.value ?? "Remove this information"}` : p.preference.definition;
 const proposalScopes = (p: SavedBuddyProposal) => p.category === "identity" ? "My profile" : p.category === "contact" ? "Contact information" : p.preference.personas.map(a => a.persona || "Identity-wide").join(", ") || "Identity-wide";
-type View = "chat" | "diary" | "history";
+type View = "chat" | "diary" | "prompt";
 type Review = SavedBuddyProposal & { error?: string; stale?: boolean; acknowledged?: boolean };
 type Reveal = { request_id: string; parts: string[]; shown: number; started: number; duration: number };
 type Session = { afterComposition?: () => void; reveal?: Reveal; frame?: number; resize?: ResizeObserver; follow: boolean; scrollTop: number; sentAt?: string; data?: BuddyMemorySnapshot; reviews: Review[]; view: View; selected?: string; draft: string; archiveSearch: string; archiveCategory: "all" | BuddyCategory | "contact" | "identity"; request?: { request_id: string; message: string; conversation_id?: string; feedback?: BuddyFeedback; purpose?: "missing_info"; missing_question_id?: string }; date: string; focus: DiaryFocus; busy: boolean; loading: boolean; error: string; notice: string; availability?: BuddyAvailability };
 const sessions = new Map<string, Session>();
+// The History panel stays open or closed across visits on wide screens; narrow screens open it as a drawer.
+const historyKey = "qff-buddy-history", wide = matchMedia("(min-width: 1100px)");
+let historyOpen = false;
+try { historyOpen = localStorage.getItem(historyKey) === "open"; } catch { /* Storage can be disabled. */ }
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-AU", { year: "numeric", month: "short", day: "numeric" });
+export function invalidateBuddyMemory(id: string) {
+  const session = sessions.get(id);
+  if (session) session.data = undefined;
+}
 export function clearBuddyProfile(id: string) { sessions.delete(id); missingStarts.delete(id); }
 
 const missingStarts = new Map<string, { questionId?: string }>();
@@ -32,13 +41,15 @@ export function startMissingInfoConversation(id: string, questionId?: string) {
   missingStarts.set(id, { questionId });
 }
 
-export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>, page: "buddy" | "archive" | "recommendations" = "buddy", onRecommendationCount?: (count: number) => void, missingActions?: { discuss: (question: string) => void; openMissing: () => void }) {
+export function renderBuddy(container: HTMLElement, id: string, onSaved: () => Promise<void>, page: "buddy" | "archive" | "recommendations" = "buddy", onRecommendationCount?: (count: number) => void) {
   let session = sessions.get(id);
   if (!session) {
     session = { follow: true, scrollTop: 0, reviews: [], view: "chat", draft: "", archiveSearch: "", archiveCategory: "all", date: today(), focus: "today", busy: false, loading: false, error: "", notice: "" };
     sessions.set(id, session);
   }
   const chat = session;
+  const target = route().tab as View;
+  if (page === "buddy") chat.view = target;
   container.dataset.buddyProfile = id;
   const path = `/profiles/${encodeURIComponent(id)}/buddy`;
   const visible = () => container.isConnected && container.dataset.view === page && container.dataset.buddyProfile === id;
@@ -47,7 +58,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
 
   function selectConversation(c?: BuddyConversation) {
     chat.selected = c?.conversation_id; chat.request = undefined; chat.draft = "";
-    chat.reveal = undefined; chat.follow = true; chat.scrollTop = 0;
+    chat.reveal = undefined; chat.follow = true; chat.scrollTop = 0; chat.notice = "";
     if (c) { chat.view = c.mode; chat.date = c.diary_date || today(); chat.focus = c.diary_focus || "today"; }
   }
 
@@ -65,7 +76,8 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       if (p.proposal_type === "contact_update") return { ...p, contact_update: old.proposal_type === "contact_update" ? { ...p.contact_update, value: old.contact_update.value } : p.contact_update, error: old.error, stale: old.stale };
       return old.category !== "contact" && old.category !== "identity" ? { ...p, preference: old.preference, category: old.category, acknowledged: old.acknowledged, error: old.error, stale: old.stale } : { ...p };
     });
-    if (selectLatest && !chat.selected) selectConversation(conversations()[0]);
+    if (selectLatest && !chat.selected && !chat.draft && !chat.request && (chat.view === "chat" || chat.view === "diary"))
+      selectConversation(conversations().find(c => c.mode === chat.view));
   }
 
   function submitDisabled() {
@@ -77,8 +89,8 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const waiting = chat.busy && chat.request?.request_id === t.request_id;
     const reveal = chat.reveal?.request_id === t.request_id ? chat.reveal : undefined;
     return `<article class="buddy-message user ${pending ? "is-new" : ""}" aria-label="${t.feedback ? "Your feedback" : "Your message"}">${t.feedback ? '<small>Feedback for this conversation</small>' : ""}<p>${escape(t.content)}</p></article>
-      <article class="buddy-message assistant"><span class="buddy-avatar" aria-hidden="true">B</span><div class="buddy-response"><strong>${t.feedback && t.feedback.kind !== "not_now" ? "Buddy · Revised answer" : "Buddy"}</strong>
-      ${waiting ? '<div class="buddy-thinking" role="status"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Buddy is replying…</span></div>' : t.reply ? `<p class="buddy-reply">${reveal ? `<span data-buddy-reveal="${t.request_id}" aria-hidden="true">${escape(reveal.parts.slice(0, reveal.shown).join(""))}</span><span class="sr-only">${escape(t.reply)}</span>` : escape(t.reply)}</p>${reveal ? '<button type="button" class="text-button buddy-show-reply" data-buddy="show-reply">Show full reply</button>' : ""}<div class="buddy-reply-feedback" role="group" aria-label="Improve this reply">${Object.entries(buddyFeedbackLabels).filter(([kind]) => !isRecommendationFeedback(kind) || t.recommendation).map(([kind, label]) => `<button type="button" data-feedback="${kind}" data-feedback-target="${t.request_id}" title="${kind === "not_now" ? "Set this recommendation aside for this conversation" : kind === "another_suggestion" ? "Suggest a different option for the same request" : "Rewrite this answer and apply feedback in this conversation"}" ${chat.busy || chat.loading || chat.request || !chat.availability?.available ? "disabled" : ""}>${label}</button>`).join("")}</div>` : `<div class="buddy-turn-status"><p>${escape(pending ? "Delivery not confirmed. Your message is kept here for retry." : t.error || "This entry is saved. Buddy may still be responding.")}</p><button type="button" data-retry="${t.request_id}" ${chat.busy || chat.loading || (!chat.availability?.available && chat.view !== "diary") ? "disabled" : ""}>Try Buddy again</button></div>`}</div></article>`;
+      <article class="buddy-message assistant" aria-label="Buddy's reply"><div class="buddy-response">${t.feedback && t.feedback.kind !== "not_now" ? '<small class="buddy-revised">Revised answer</small>' : ""}
+      ${waiting ? '<div class="buddy-thinking" role="status"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Buddy is replying…</span></div>' : t.reply ? `<p class="buddy-reply">${reveal ? `<span data-buddy-reveal="${t.request_id}" aria-hidden="true">${escape(reveal.parts.slice(0, reveal.shown).join(""))}</span><span class="sr-only">${escape(t.reply)}</span>` : escape(t.reply)}</p>${reveal ? '<button type="button" class="text-button buddy-show-reply" data-buddy="show-reply">Show full reply</button>' : ""}<div class="buddy-reply-actions"><button type="button" class="icon-button" data-buddy="copy" data-copy-target="${t.request_id}" aria-label="Copy reply" title="Copy reply">${icon("copy")}</button><button type="button" class="icon-button" popovertarget="buddy-feedback-${t.request_id}" aria-haspopup="true" aria-label="Improve this reply" title="Improve this reply" ${chat.busy || chat.loading || chat.request || !chat.availability?.available ? "disabled" : ""}>${icon("dislike")}</button></div><div id="buddy-feedback-${t.request_id}" class="menu buddy-reply-feedback" popover role="group" aria-label="Improve this reply">${Object.entries(buddyFeedbackLabels).filter(([kind]) => !isRecommendationFeedback(kind) || t.recommendation).map(([kind, label]) => `<button type="button" data-feedback="${kind}" data-feedback-target="${t.request_id}" title="${kind === "not_now" ? "Set this recommendation aside for this conversation" : kind === "another_suggestion" ? "Suggest a different option for the same request" : "Rewrite this answer and apply feedback in this conversation"}" ${chat.busy || chat.loading || chat.request || !chat.availability?.available ? "disabled" : ""}>${label}</button>`).join("")}</div>` : `<div class="buddy-turn-status"><p>${escape(pending ? "Delivery not confirmed. Your message is kept here for retry." : t.error || "This entry is saved. Buddy may still be responding.")}</p><button type="button" data-retry="${t.request_id}" ${chat.busy || chat.loading || (!chat.availability?.available && chat.view !== "diary") ? "disabled" : ""}>Try Buddy again</button></div>`}</div></article>`;
   }
 
   function usageView(c?: BuddyConversation) {
@@ -111,20 +123,44 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const empty = !c?.turns.length && !pending;
     const locked = chat.busy || chat.loading || !chat.data;
     return `<div class="buddy-conversation ${empty ? "is-empty" : ""}">
-      ${diary ? `<div class="buddy-diary-options"><label>Entry date<input name="diary-date" type="date" value="${escape(chat.date)}" ${locked || c ? "disabled" : ""} /></label><label>Writing about<select name="diary-focus" aria-label="Writing about" ${locked || c ? "disabled" : ""}><option value="today" ${chat.focus === "today" ? "selected" : ""}>What happened today</option><option value="future" ${chat.focus === "future" ? "selected" : ""}>Hopes for the future</option></select></label></div>` : ""}
       <div class="buddy-message-area"><div class="buddy-messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions" tabindex="0"><div class="buddy-thread">
-        ${empty ? `<div class="buddy-empty"><span class="buddy-welcome-mark" aria-hidden="true">B</span><h2>${diary ? "A moment for yourself." : "What’s on your mind?"}</h2><p>${diary ? "Tell me about your day, or something you’re looking forward to." : "Talk about your day, an interest, or something you want to work toward."}</p></div>` : (c?.turns.map(t => turnView(t)).join("") || "") + (pending ? turnView(pending, true) : "")}
+        ${empty ? `<div class="buddy-empty"><span class="buddy-welcome-mark" aria-hidden="true">${icon(diary ? "diary" : "buddy")}</span><h2>${diary ? "A moment for yourself." : "What’s on your mind?"}</h2><p>${diary ? "Tell me about your day, or something you’re looking forward to." : "Talk about your day, an interest, or something you want to work toward."}</p></div>` : (c?.turns.map(t => turnView(t)).join("") || "") + (pending ? turnView(pending, true) : "")}
+        ${chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}
         ${chat.loading || !chat.availability ? `<p class="buddy-feedback" role="status">${chat.loading ? "Loading saved memory…" : "Checking connection…"}</p>` : !chat.availability.available ? `<div class="buddy-feedback" role="status"><span>${escape(chat.availability.reason || "Buddy is not connected yet.")}${diary ? " You can still save your diary." : ""}</span> <button class="text-button" type="button" data-buddy="reconnect">Check connection</button></div>` : ""}
         ${chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}
       </div></div><button type="button" class="buddy-jump" data-buddy="latest-message" aria-label="Jump to latest message" ${chat.follow ? "hidden" : ""}>↓ Latest message</button></div>
       <div class="buddy-composer-shell">
-        <form novalidate id="buddy-compose" class="buddy-compose"><label><span class="sr-only">Message Buddy</span><textarea name="message" rows="1" maxlength="${diary ? 6000 : 2000}" required placeholder="${diary ? "Write about your day or your hopes…" : "Message Buddy…"}" ${chat.loading || !chat.data ? "readonly" : ""}>${escape(chat.draft)}</textarea></label><button class="primary buddy-send ${diary ? "is-diary" : ""}" type="submit" aria-busy="${chat.busy}" ${submitDisabled() ? "disabled" : ""}>${diary ? "Save entry" : "Send"}</button></form>
+        <form novalidate id="buddy-compose" class="buddy-compose ${diary ? "is-diary" : ""}"><label class="buddy-compose-text"><span class="sr-only">Message Buddy</span><textarea name="message" rows="1" maxlength="${diary ? 6000 : 2000}" required placeholder="${diary ? "Write about your day or your hopes…" : "Message Buddy…"}" ${chat.loading || !chat.data ? "readonly" : ""}>${escape(chat.draft)}</textarea></label>
+          ${diary ? `<div class="buddy-compose-tools"><label><span class="sr-only">Entry date</span><input name="diary-date" type="date" value="${escape(chat.date)}" ${locked || c ? "disabled" : ""} /></label><label><span class="sr-only">Writing about</span><select name="diary-focus" aria-label="Writing about" ${locked || c ? "disabled" : ""}><option value="today" ${chat.focus === "today" ? "selected" : ""}>What happened today</option><option value="future" ${chat.focus === "future" ? "selected" : ""}>Hopes for the future</option></select></label><button class="primary buddy-send is-diary" type="submit" aria-busy="${chat.busy}" ${submitDisabled() ? "disabled" : ""}>Save entry</button></div>`
+            : `<button class="primary buddy-send" type="submit" aria-busy="${chat.busy}" ${submitDisabled() ? "disabled" : ""}>${icon("send")}<span class="sr-only">Send</span></button>`}</form>
+        <p class="buddy-disclaimer">Buddy can make mistakes. Please double-check important details.</p>
       </div>
     </div>`;
   }
 
+  function tabsView() {
+    return `<div class="buddy-tabs" role="group" aria-label="Buddy view">${([["chat", "Chat", "buddy"], ["diary", "Diary", "diary"], ["prompt", "Prompt", "prompt"]] as const)
+      .filter(([view]) => view !== "prompt" || import.meta.env.DEV)
+      .map(([view, label, glyph]) => `<button type="button" data-buddy-view="${view}" aria-pressed="${chat.view === view}">${icon(glyph)}${label}</button>`).join("")}</div>`;
+  }
+
+  function listView() {
+    const locked = chat.busy || chat.loading;
+    return `<aside id="buddy-list" class="buddy-list" popover aria-labelledby="buddy-list-title">
+      <div class="buddy-list-head"><h2 id="buddy-list-title">History</h2><button type="button" class="icon-button" data-buddy="panel-close" aria-label="Close history" title="Close history">${icon("close")}</button></div>
+      ${tabsView()}
+      <button type="button" data-buddy="new" data-mode="chat" ${locked || !chat.data ? "disabled" : ""}>${icon("plus")}New chat</button>
+      <button type="button" data-buddy="new" data-mode="diary" ${locked || !chat.data ? "disabled" : ""}>${icon("diary")}New diary entry</button>
+      <h3 class="buddy-list-caption">Recents</h3>
+      <ul class="buddy-list-items">${conversations().map(c => `<li><button type="button" data-open-conversation="${c.conversation_id}" data-mode="${c.mode}" ${chat.view !== "prompt" && c.conversation_id === chat.selected ? 'aria-current="true"' : ""} ${locked ? "disabled" : ""}><span>${escape(c.title)}</span><small>${c.mode === "diary" ? `${c.diary_focus === "future" ? "Future hopes" : "Diary"} · ${escape(dateLabel(c.diary_date!))}` : `Chat · ${escape(dateLabel(c.created_at.slice(0,10)))}`}</small></button><button type="button" class="icon-button" data-delete-conversation="${c.conversation_id}" aria-label="Delete ${escape(c.title)}" title="Delete conversation" ${locked ? "disabled" : ""}>${icon("trash")}</button></li>`).join("") || '<li class="buddy-list-empty">Your saved chats and diary entries will appear here.</li>'}</ul>
+    </aside>`;
+  }
+
+  if (page === "buddy" && (target === "chat" || target === "diary") && current() && current()?.mode !== target)
+    selectConversation(conversations().find(c => c.mode === target));
   function draw(focusComposer = false) {
     if (!visible()) return;
+    if (page === "buddy" && visible()) navigate(id, "buddy", chat.view);
     const previous = container.querySelector<HTMLTextAreaElement>("#buddy-compose textarea");
     if (previous?.dataset.composing === "true") { chat.afterComposition = () => draw(focusComposer); return; }
     if (chat.frame) cancelAnimationFrame(chat.frame);
@@ -132,18 +168,38 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     const keepFocus = previous === document.activeElement;
     const selection = keepFocus && previous ? [previous.selectionStart, previous.selectionEnd] : undefined;
     const conversation = page === "buddy" && (chat.view === "chat" || chat.view === "diary");
-    container.innerHTML = `<section class="buddy-workspace" aria-label="${page === "archive" ? "Recommendation archive" : page === "recommendations" ? "Recommendations" : "AI Buddy chat"}">
-      ${page === "recommendations" ? '<div class="buddy-review-heading"><button data-buddy="refresh">Refresh</button></div>' : page === "archive" ? '<div class="buddy-review-heading"><p>Archived recommendations are kept here. Restore one to review it again.</p><button data-buddy="refresh">Refresh</button></div>' : `<div class="buddy-toolbar"><div class="buddy-tabs" role="group" aria-label="Buddy views">${([["chat", "Chat"], ["diary", "Diary"], ["history", "History"]] as const).map(([view,label]) => `<button data-buddy-view="${view}" aria-pressed="${chat.view === view}" ${chat.busy || chat.loading ? "disabled" : ""}>${label}</button>`).join("")}</div>${conversation ? `<div class="buddy-toolbar-actions"><button type="button" class="buddy-usage-button" data-buddy="usage" aria-label="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" title="AI usage" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 19V13M12 19V5M19 19V9" /></svg><span>Usage</span></button><button type="button" class="buddy-new" data-buddy="new" aria-label="${chat.view === "diary" ? "New diary entry" : "New conversation"}" title="${chat.view === "diary" ? "New diary entry" : "New conversation"}" ${chat.busy || chat.loading || !chat.data ? "disabled" : ""}><span aria-hidden="true">+</span><span class="buddy-new-label">${chat.view === "diary" ? "New entry" : "New chat"}</span></button></div>` : ""}</div>`}
-      ${page === "archive" ? archiveView() : page === "recommendations" ? `<section data-question-recommendations></section>${reviewView()}` : chat.view === "history" ? historyView() : conversationView()}
-      ${!conversation && chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}${!conversation && chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}
+    const notices = `${!conversation && chat.notice ? `<p class="buddy-notice" role="status">${escape(chat.notice)}</p>` : ""}${!conversation && chat.error ? `<div class="buddy-error" role="alert">${escape(chat.error)} <button class="text-button" data-buddy="reload">Reload memory</button></div>` : ""}`;
+    container.innerHTML = `<section class="buddy-workspace ${page === "buddy" ? `has-list ${historyOpen ? "history-open" : ""}` : ""}" aria-label="${page === "archive" ? "Recommendation archive" : page === "recommendations" ? "Recommendations" : "AI Buddy chat"}">
+      ${page === "buddy" ? `<div class="buddy-main">${chat.view === "prompt" ? '<section data-prompt></section>' : conversationView()}${notices}</div>${listView()}`
+        : `${page === "archive" ? archiveView() : reviewView()}${notices}`}
       ${conversation ? usageView(current()) : ""}
     </section>`;
     const host = container.querySelector<HTMLElement>(".buddy-workspace")!;
-    if (page === "recommendations" && missingActions) renderQuestionRecommendations(host.querySelector<HTMLElement>("[data-question-recommendations]")!, id, missingActions.discuss, missingActions.openMissing);
+    const actions = document.querySelector<HTMLElement>("#page-actions")!;
+    // Wide screens show History as a column beside the chat; narrow screens open the same list as a popover drawer.
+    const setHistory = (open: boolean) => {
+      historyOpen = open; host.classList.toggle("history-open", open);
+      try { localStorage.setItem(historyKey, open ? "open" : "closed"); } catch { /* Storage can be disabled. */ }
+      actions.querySelector('[data-buddy="panel"]')?.setAttribute("aria-expanded", String(open));
+    };
+    if (page === "buddy") {
+      const locked = chat.busy || chat.loading;
+      actions.innerHTML = `${chat.view === "prompt" ? "" : `<button type="button" class="icon-button" data-action="organize-profile" aria-label="Profile Organizer" title="Profile Organizer">${icon("organize")}</button>`}
+        ${conversation ? `<button type="button" class="icon-button" data-buddy="usage" aria-label="AI usage" title="AI usage" aria-haspopup="dialog" aria-controls="buddy-usage-dialog" ${locked || !chat.data ? "disabled" : ""}>${icon("usage")}</button>` : ""}
+        <button type="button" class="icon-button" data-buddy="panel" popovertarget="buddy-list" aria-controls="buddy-list" aria-label="History" title="History">${icon("history")}</button>`;
+      const toggle = actions.querySelector<HTMLButtonElement>('[data-buddy="panel"]')!, list = host.querySelector<HTMLElement>("#buddy-list")!;
+      const expanded = () => toggle.setAttribute("aria-expanded", String(wide.matches ? historyOpen : list.matches(":popover-open")));
+      expanded();
+      list.addEventListener("toggle", expanded);
+      // Cancelling the click stops popovertarget opening the drawer when the column is available.
+      toggle.onclick = event => { if (wide.matches) { event.preventDefault(); setHistory(!historyOpen); } };
+      const editor = host.querySelector<HTMLElement>("[data-prompt]");
+      if (editor) void import("./prompt-editor.ts").then(m => { if (editor.isConnected) m.mountPromptEditor(editor, "buddy", actions); });
+    }
     const usageDialog = host.querySelector<HTMLDialogElement>(".buddy-usage");
     if (usageDialog) {
       keepDialogFocus(usageDialog);
-      usageDialog.addEventListener("close", () => host.querySelector<HTMLButtonElement>('[data-buddy="usage"]')?.focus({ preventScroll: true }));
+      usageDialog.addEventListener("close", () => actions.querySelector<HTMLButtonElement>('[data-buddy="usage"]')?.focus({ preventScroll: true }));
       usageDialog.addEventListener("click", event => {
         const bounds = usageDialog.getBoundingClientRect();
         if (event.target === usageDialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) usageDialog.close();
@@ -209,21 +265,36 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
         form!.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled = !p.acknowledged || !!p.stale;
       }
     });
-    host.addEventListener("click", async event => {
+    const handleAction = async (event: MouseEvent) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
-      if (!button || (chat.busy && !["latest-message", "show-reply"].includes(button.dataset.buddy || ""))) return;
+      if (!button || (chat.busy && !["latest-message", "show-reply", "copy", "panel-close"].includes(button.dataset.buddy || ""))) return;
       try {
+        // On narrow screens the drawer is a popover that main.ts closes on any button inside it.
+        if (button.dataset.buddy === "panel-close") { if (wide.matches) setHistory(false); return; }
         if (button.dataset.buddy === "usage") { usageDialog?.showModal(); return; }
         if (button.dataset.buddy === "close-usage") { usageDialog?.close(); return; }
         if (button.dataset.buddyView) {
           const next = button.dataset.buddyView as View;
+          if (next === chat.view) return;
           if ((next === "chat" || next === "diary") && current()?.mode !== next) {
             if ((chat.draft || chat.request) && !(await confirmAction({ title: "Leave this unfinished message?", message: "Saved entries will stay. Your unsent draft will be discarded.", danger: true }))) return;
             selectConversation(conversations().find(c => c.mode === next));
           }
           chat.view = next; chat.error = ""; chat.notice = ""; draw(); return;
         }
-        if (button.dataset.openConversation) { selectConversation(conversations().find(c => c.conversation_id === button.dataset.openConversation)); draw(); return; }
+        if (button.dataset.openConversation) {
+          if (button.dataset.openConversation === chat.selected && chat.view !== "prompt") return;
+          if ((chat.draft || chat.request) && !(await confirmAction({ title: "Leave this unfinished message?", message: "Saved entries will stay. Your unsent draft will be discarded.", danger: true }))) return;
+          selectConversation(conversations().find(c => c.conversation_id === button.dataset.openConversation)); draw(); return;
+        }
+        if (button.dataset.buddy === "copy") {
+          const reply = current()?.turns.find(t => t.request_id === button.dataset.copyTarget)?.reply;
+          if (!reply) return;
+          await navigator.clipboard.writeText(reply);
+          button.innerHTML = icon("check"); button.setAttribute("aria-label", "Copied");
+          setTimeout(() => { button.innerHTML = icon("copy"); button.setAttribute("aria-label", "Copy reply"); }, 1500);
+          return;
+        }
         if (button.dataset.buddy === "show-reply") { chat.reveal = undefined; draw(); return; }
         if (button.dataset.buddy === "latest-message") {
           chat.follow = true;
@@ -256,7 +327,7 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
         }
         if (button.dataset.buddy === "new") {
           if ((chat.draft || chat.request) && !(await confirmAction({ title: "Leave this unfinished message?", message: "Saved entries will stay. Your unsent draft will be discarded.", danger: true }))) return;
-          selectConversation(); chat.error = ""; chat.notice = ""; chat.date = today(); draw(true); return;
+          selectConversation(); chat.view = button.dataset.mode === "diary" ? "diary" : "chat"; chat.error = ""; chat.notice = ""; chat.date = today(); draw(true); return;
         }
         if (button.dataset.buddy === "reload" || button.dataset.buddy === "refresh") { await reload(); chat.error = ""; draw(); return; }
         if (button.dataset.buddy === "reconnect") { await connect(); return; }
@@ -301,7 +372,10 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
           finally { chat.busy = false; draw(); }
         }
       } catch (error) { chat.error = (error as Error).message; draw(); }
-    });
+    };
+    host.addEventListener("click", handleAction);
+    if (page !== "buddy") actions.innerHTML = refreshButton("buddy");
+    actions.querySelectorAll<HTMLButtonElement>('[data-buddy]:not([data-buddy="panel"])').forEach(button => button.onclick = handleAction);
     host.addEventListener("submit", async event => {
       event.preventDefault();
       if (chat.busy) return;
@@ -326,6 +400,8 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
       messages.scrollTop = chat.follow ? messages.scrollHeight : chat.scrollTop;
       let width = messages.clientWidth, height = messages.clientHeight;
       messages.addEventListener("scroll", () => {
+        // A queued scroll from the replaced transcript must not reset the new view.
+        if (!messages.isConnected || !visible()) return;
         // Browser scroll anchoring can fire before ResizeObserver on rotation.
         if (chat.follow && (width !== messages.clientWidth || height !== messages.clientHeight)) messages.scrollTop = messages.scrollHeight;
         width = messages.clientWidth; height = messages.clientHeight;
@@ -398,14 +474,10 @@ export function renderBuddy(container: HTMLElement, id: string, onSaved: () => P
     finally { chat.busy = false; draw(); }
   }
 
-  function historyView() {
-    return `<div class="buddy-history"><div class="buddy-review-heading"><h2>Saved conversations & diary</h2><button data-buddy="refresh">Refresh</button></div>${!conversations().length ? '<p class="buddy-empty">Your saved chats and diary entries will appear here.</p>' : conversations().map(c => `<article class="buddy-history-row"><button data-open-conversation="${c.conversation_id}"><span>${c.mode === "diary" ? `${c.diary_focus === "future" ? "Future hopes" : "Diary"} · ${escape(dateLabel(c.diary_date!))}` : `Chat · ${escape(dateLabel(c.created_at.slice(0,10)))}`}</span><strong>${escape(c.title)}</strong></button><button class="danger-outline" aria-label="Delete ${escape(c.title)}" data-delete-conversation="${c.conversation_id}">Delete</button></article>`).join("")}</div>`;
-  }
-
   function reviewView() {
     if (chat.loading || !chat.data) return '<div class="buddy-review buddy-empty" role="status" aria-busy="true">Loading recommendations…</div>';
-    const proposals = [...chat.reviews].filter(p => p.status === "pending").reverse();
-    return `<div class="buddy-review"><div class="buddy-review-heading"><h2>Recommendations</h2></div><div class="buddy-recommendation-grid">${proposals.length ? proposals.map(proposalCard).join("") : '<p class="buddy-empty">No recommendations to review.</p>'}</div></div>`;
+    const proposals = [...chat.reviews].filter(p => p.status === "pending").reverse().sort((a, b) => (b.priority ?? 1) - (a.priority ?? 1));
+    return `<div class="buddy-review"><div class="buddy-recommendation-grid">${proposals.length ? proposals.map(proposalCard).join("") : '<p class="buddy-empty">No recommendations to review.</p>'}</div></div>`;
   }
 
   function proposalCard(p: Review) {
