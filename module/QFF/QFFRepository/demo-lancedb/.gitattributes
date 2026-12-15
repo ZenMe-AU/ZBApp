@@ -1,0 +1,4 @@
+*.lance binary
+*.txn binary
+*.manifest binary
+*.json text eol=lf
