@@ -2,6 +2,12 @@
 
 See the [business context](./business-context.md) for the ecosystem's users and information flows, and the [system architecture](./ARCHITECTURE_DIAGRAM.md) for component dependencies.
 
+## Run the QFF demo
+
+Open `ZbReact.code-workspace` in VS Code. In **Run and Debug**, select **Start QFF Demo (ROOT)** and press F5. The launcher starts Azurite and the five APIs, then opens [Identity](http://127.0.0.1:5181) and [Expert](http://127.0.0.1:5191). Stop the session with Shift+F5 or Ctrl+C in its terminal. Services already running stay open. The terminal equivalent from the repository root is `node module/QFF/start-demo.mjs`.
+
+For first-time setup, use Node 24, pnpm and Azure Functions Core Tools. Run `pnpm install --frozen-lockfile` at the repository root. Copy each backend's `local.settings.json.example` to `local.settings.json` in `QFFRepository`, `IdentityRepository`, `IDT/func`, `QFFMatcher/func` and `QFFExpert/func`. Configure your own AI and embedding credentials and enable live mode for the services you need. Startup checks local availability only.
+
 ## Scenario
 
 You are on a two-hour flight with about 100 passengers. Among them are likely to be people you would enjoy meeting, people who share your interests or goals, and people who may also want to meet you.

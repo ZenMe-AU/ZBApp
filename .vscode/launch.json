@@ -2,6 +2,16 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Start QFF Demo",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/module/QFF/start-demo.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": false,
+      "killBehavior": "polite"
+    },
+    {
       "type": "node",
       "request": "launch",
       "name": "Debug Current JS File",
