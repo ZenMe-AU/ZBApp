@@ -419,6 +419,44 @@
         }
       ],
       "preference_id": "d6903bbb-69da-4af8-ad49-f58d3d602c19"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Add records to preferences",
+      "definition": "can you add records to my preferences",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "510cec9d-5d34-4c58-a758-fb4f675b4cab"
+    },
+    {
+      "kind": "interest",
+      "keyword": "boxing",
+      "definition": "ok, please suggest to me that I like boxing",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "27940e55-0526-4237-a9d6-84c9dc39274b"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Starting boxing for fitness",
+      "definition": "I want to start doing boxing for fitness.\nyes",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "b5c74b7f-a912-448e-80c3-82d94dc9722f"
     }
   ]
 }

@@ -4,15 +4,20 @@
     {
       "label": "Start",
       "type": "shell",
-      "command": "pnpm run start --port 7181",
+      "command": "pnpm start",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "languageWorkers__node__arguments": "--inspect=127.0.0.1:7180" }
+      },
       "isBackground": true,
       "problemMatcher": "$func-node-watch",
-      "dependsOn": ["Start Azurite"]
+      "dependsOn": ["Install Dependencies", "Start Azurite"],
+      "dependsOrder": "sequence"
     },
     {
       "label": "Install Dependencies",
       "type": "shell",
-      "command": "pnpm install --frozen-lockfile"
+      "command": "pnpm --filter qff-identity-repository install --frozen-lockfile"
     },
      {
       "label": "Start Azurite",

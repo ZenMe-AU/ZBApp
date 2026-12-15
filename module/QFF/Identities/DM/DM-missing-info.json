@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "identity_id": "DM",
+  "questions": [
+    {
+      "question_id": "863a0d93-1025-48f4-8211-e07dfae49a93",
+      "question": "Do you intend to buy a home within the next six months?",
+      "missing_information": "intends to buy within six months",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T11:42:05.818Z",
+      "updated_at": "2026-12-15T11:42:05.818Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "a2563983f8231e0013ec932ad994032766b585dcb4474730f6fdfb17a134ef1c",
+          "condition": "intends to buy within six months"
+        }
+      ]
+    },
+    {
+      "question_id": "7250488c-09f3-4aa8-90fb-3aabd3ebcd1f",
+      "question": "Do you want your home to be within walking distance of everyday shops?",
+      "missing_information": "wants a home within walking distance of everyday shops",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T11:42:05.818Z",
+      "updated_at": "2026-12-15T11:42:05.818Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "a2563983f8231e0013ec932ad994032766b585dcb4474730f6fdfb17a134ef1c",
+          "condition": "wants a home within walking distance of everyday shops"
+        }
+      ]
+    },
+    {
+      "question_id": "8ded8b63-1d9c-40e2-9fbd-856a538abef9",
+      "question": "Do you want a pet-friendly home where pets are allowed?",
+      "missing_information": "wants a pet-friendly home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T11:42:05.818Z",
+      "updated_at": "2026-12-15T11:42:05.818Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "a2563983f8231e0013ec932ad994032766b585dcb4474730f6fdfb17a134ef1c",
+          "condition": "wants a pet-friendly home"
+        }
+      ]
+    },
+    {
+      "question_id": "48256b3e-7889-4e0b-9a5a-50ad642cb47f",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "missing_information": "interest or goal in fitness training assistance",
+      "reason": "Interest in playing golf and learning horse riding, but no explicit training assistance need.",
+      "first_seen_at": "2026-12-15T11:52:05.155Z",
+      "updated_at": "2026-12-15T11:52:05.155Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "1d9195b0110568d87d581885f72df467ad2cd89a343f4f0eacdf3874c0e5ee2a",
+          "condition": "interest or goal in fitness training assistance"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "b61414cc6bc1634db721d4a6",
+      "question": "Do you intend to buy a home within the next six months?",
+      "source_ids": [
+        "863a0d93-1025-48f4-8211-e07dfae49a93"
+      ],
+      "created_at": "2026-12-15T11:42:05.818Z"
+    },
+    {
+      "id": "829ad03ec11e57bc9cd56745",
+      "question": "Do you want your home to be within walking distance of everyday shops?",
+      "source_ids": [
+        "7250488c-09f3-4aa8-90fb-3aabd3ebcd1f"
+      ],
+      "created_at": "2026-12-15T11:42:05.818Z"
+    },
+    {
+      "id": "22456dabcc7ad0e41a0221ad",
+      "question": "Do you want a pet-friendly home where pets are allowed?",
+      "source_ids": [
+        "8ded8b63-1d9c-40e2-9fbd-856a538abef9"
+      ],
+      "created_at": "2026-12-15T11:42:05.818Z"
+    },
+    {
+      "id": "b85f27ad92e24d4ca28e6d30",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "source_ids": [
+        "48256b3e-7889-4e0b-9a5a-50ad642cb47f"
+      ],
+      "created_at": "2026-12-15T11:52:05.155Z"
+    }
+  ]
+}

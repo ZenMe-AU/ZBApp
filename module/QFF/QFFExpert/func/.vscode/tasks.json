@@ -5,13 +5,18 @@
       "label": "Start",
       "type": "shell",
       "command": "pnpm start",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "languageWorkers__node__arguments": "--inspect=127.0.0.1:7190" }
+      },
+      "dependsOn": ["Install Dependencies"],
       "isBackground": true,
       "problemMatcher": "$func-node-watch"
     },
     {
       "label": "Install Dependencies",
       "type": "shell",
-      "command": "pnpm install --frozen-lockfile"
+      "command": "pnpm --filter qff-expert-service install --frozen-lockfile"
     }
   ]
 }

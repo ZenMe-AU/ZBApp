@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "identity_id": "AP",
+  "questions": [
+    {
+      "question_id": "684d6cfd-c20b-4de2-a9ab-8a0752d91efb",
+      "question": "Do you want your home to be within walking distance of everyday shops?",
+      "missing_information": "wants a home within walking distance of everyday shops",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T11:42:05.798Z",
+      "updated_at": "2026-12-15T11:42:05.798Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "a2563983f8231e0013ec932ad994032766b585dcb4474730f6fdfb17a134ef1c",
+          "condition": "wants a home within walking distance of everyday shops"
+        }
+      ]
+    },
+    {
+      "question_id": "7c911d4c-181a-424c-a8b3-f16251bbca93",
+      "question": "Do you want a pet-friendly home where pets are allowed?",
+      "missing_information": "wants a pet-friendly home",
+      "reason": "Not yet confirmed from the supplied saved information.",
+      "first_seen_at": "2026-12-15T11:42:05.798Z",
+      "updated_at": "2026-12-15T11:42:05.798Z",
+      "status": "open",
+      "priority": 1,
+      "expert_requests": [
+        {
+          "definition_hash": "a2563983f8231e0013ec932ad994032766b585dcb4474730f6fdfb17a134ef1c",
+          "condition": "wants a pet-friendly home"
+        }
+      ]
+    },
+    {
+      "question_id": "d53254b9-7f97-4a42-9a68-c393397de6ae",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "missing_information": "interest or goal in fitness training assistance",
+      "reason": "No evidence of wanting fitness training assistance.",
+      "first_seen_at": "2026-12-15T11:52:05.227Z",
+      "updated_at": "2026-12-15T11:52:05.227Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "1d9195b0110568d87d581885f72df467ad2cd89a343f4f0eacdf3874c0e5ee2a",
+          "condition": "interest or goal in fitness training assistance"
+        }
+      ]
+    },
+    {
+      "question_id": "f81ed171-07af-4b8d-88d3-8ec3ed344307",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "missing_information": "interest or want in sport or fitness activities",
+      "reason": "no direct sport or fitness preferences recorded",
+      "first_seen_at": "2026-12-15T11:54:16.417Z",
+      "updated_at": "2026-12-15T11:54:16.417Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "21e54f5a6e62ccdb5849b28479a6660cd13af4c4193bcf2cb7f2f3a878a9408b",
+          "condition": "interest or want in sport or fitness activities"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "829ad03ec11e57bc9cd56745",
+      "question": "Do you want your home to be within walking distance of everyday shops?",
+      "source_ids": [
+        "684d6cfd-c20b-4de2-a9ab-8a0752d91efb"
+      ],
+      "created_at": "2026-12-15T11:42:05.798Z"
+    },
+    {
+      "id": "22456dabcc7ad0e41a0221ad",
+      "question": "Do you want a pet-friendly home where pets are allowed?",
+      "source_ids": [
+        "7c911d4c-181a-424c-a8b3-f16251bbca93"
+      ],
+      "created_at": "2026-12-15T11:42:05.798Z"
+    },
+    {
+      "id": "b85f27ad92e24d4ca28e6d30",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "source_ids": [
+        "d53254b9-7f97-4a42-9a68-c393397de6ae"
+      ],
+      "created_at": "2026-12-15T11:52:05.227Z"
+    },
+    {
+      "id": "9d6f2ca6c43a334eaa69e0dd",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "source_ids": [
+        "f81ed171-07af-4b8d-88d3-8ec3ed344307"
+      ],
+      "created_at": "2026-12-15T11:54:16.417Z"
+    }
+  ]
+}

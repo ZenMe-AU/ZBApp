@@ -5,6 +5,7 @@
       "label": "Start",
       "type": "shell",
       "command": "pnpm run dev",
+      "dependsOn": ["Install Dependencies"],
       "isBackground": true,
       "problemMatcher": {
         "owner": "agent-viewer",
@@ -25,7 +26,7 @@
     {
       "label": "Install Dependencies",
       "type": "shell",
-      "command": "pnpm install"
+      "command": "pnpm --filter qff-expert-ui install --frozen-lockfile"
     }
   ]
 }

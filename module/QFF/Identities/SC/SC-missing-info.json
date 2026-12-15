@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "identity_id": "SC",
+  "questions": [
+    {
+      "question_id": "62ced0ad-5f6b-4755-a334-0782f5a52806",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "missing_information": "interest or goal in fitness training assistance",
+      "reason": "No explicit preference about requiring fitness training assistance.",
+      "first_seen_at": "2026-12-15T11:52:05.131Z",
+      "updated_at": "2026-12-15T11:52:05.131Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "1d9195b0110568d87d581885f72df467ad2cd89a343f4f0eacdf3874c0e5ee2a",
+          "condition": "interest or goal in fitness training assistance"
+        }
+      ]
+    },
+    {
+      "question_id": "27a8f1b9-f3af-488f-b934-69f20599a0d0",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "missing_information": "interest or want in sport or fitness activities",
+      "reason": "no direct sport or fitness interest or goals visible",
+      "first_seen_at": "2026-12-15T11:54:16.386Z",
+      "updated_at": "2026-12-15T11:54:16.386Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "21e54f5a6e62ccdb5849b28479a6660cd13af4c4193bcf2cb7f2f3a878a9408b",
+          "condition": "interest or want in sport or fitness activities"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "b85f27ad92e24d4ca28e6d30",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "source_ids": [
+        "62ced0ad-5f6b-4755-a334-0782f5a52806"
+      ],
+      "created_at": "2026-12-15T11:52:05.131Z"
+    },
+    {
+      "id": "9d6f2ca6c43a334eaa69e0dd",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "source_ids": [
+        "27a8f1b9-f3af-488f-b934-69f20599a0d0"
+      ],
+      "created_at": "2026-12-15T11:54:16.386Z"
+    }
+  ]
+}

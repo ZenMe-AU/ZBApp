@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start",
+      "type": "shell",
+      "command": "pnpm start",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "languageWorkers__node__arguments": "--inspect=127.0.0.1:7185" }
+      },
+      "dependsOn": ["Install Dependencies"],
+      "isBackground": true,
+      "problemMatcher": "$func-node-watch"
+    },
+    {
+      "label": "Install Dependencies",
+      "type": "shell",
+      "command": "pnpm --filter qff-repository install --frozen-lockfile"
+    }
+  ]
+}

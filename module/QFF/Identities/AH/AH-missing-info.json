@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "identity_id": "AH",
+  "questions": [
+    {
+      "question_id": "e89cecf9-7386-466c-a176-815f556003cd",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "missing_information": "interest or goal in fitness training assistance",
+      "reason": "No preference about needing fitness training assistance shown.",
+      "first_seen_at": "2026-12-15T11:52:05.114Z",
+      "updated_at": "2026-12-15T11:52:05.114Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "1d9195b0110568d87d581885f72df467ad2cd89a343f4f0eacdf3874c0e5ee2a",
+          "condition": "interest or goal in fitness training assistance"
+        }
+      ]
+    },
+    {
+      "question_id": "537e9149-b34b-451a-a091-0bc2082ceedf",
+      "question": "Do you have any interest or goals related to physical training or engaging in sports activities where coaching might be helpful?",
+      "missing_information": "Interest or goal related to physical training or sport",
+      "reason": "No direct sporting or training interest or goals stated",
+      "first_seen_at": "2026-12-15T11:53:09.730Z",
+      "updated_at": "2026-12-15T11:53:09.730Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "b18d66df7b4fb47a6731947de6f44454c8fc1238c50a131f409a1104c75acae9",
+          "condition": "Interest or goal related to physical training or sport"
+        }
+      ]
+    },
+    {
+      "question_id": "bbc16e38-6c70-46f4-977d-f901418f0c86",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "missing_information": "interest or want in sport or fitness activities",
+      "reason": "no explicit sport or fitness interest or goals present",
+      "first_seen_at": "2026-12-15T11:54:16.338Z",
+      "updated_at": "2026-12-15T11:54:16.338Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "21e54f5a6e62ccdb5849b28479a6660cd13af4c4193bcf2cb7f2f3a878a9408b",
+          "condition": "interest or want in sport or fitness activities"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "b85f27ad92e24d4ca28e6d30",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "source_ids": [
+        "e89cecf9-7386-466c-a176-815f556003cd"
+      ],
+      "created_at": "2026-12-15T11:52:05.114Z"
+    },
+    {
+      "id": "832ebd0c9f445c7fbaaf4bc2",
+      "question": "Do you have any interest or goals related to physical training or engaging in sports activities where coaching might be helpful?",
+      "source_ids": [
+        "537e9149-b34b-451a-a091-0bc2082ceedf"
+      ],
+      "created_at": "2026-12-15T11:53:09.730Z"
+    },
+    {
+      "id": "9d6f2ca6c43a334eaa69e0dd",
+      "question": "Do you have any interests or goals related to sport, fitness, or physical training activities?",
+      "source_ids": [
+        "bbc16e38-6c70-46f4-977d-f901418f0c86"
+      ],
+      "created_at": "2026-12-15T11:54:16.338Z"
+    }
+  ]
+}

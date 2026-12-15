@@ -96,5 +96,5 @@ function identitiesApi(): Plugin {
 
 export default defineConfig({
   plugins: [identitiesApi()],
-  server: { port: 5180 },
+  server: { port: 5180, strictPort: true },
 });

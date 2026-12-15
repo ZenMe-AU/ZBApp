@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "identity_id": "LO",
+  "questions": [
+    {
+      "question_id": "9580c067-6341-468a-88b1-94245b0e7d35",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "missing_information": "interest or goal in fitness training assistance",
+      "reason": "No preference related to training assistance expressed.",
+      "first_seen_at": "2026-12-15T11:52:05.211Z",
+      "updated_at": "2026-12-15T11:52:05.211Z",
+      "status": "open",
+      "priority": 2,
+      "expert_requests": [
+        {
+          "definition_hash": "1d9195b0110568d87d581885f72df467ad2cd89a343f4f0eacdf3874c0e5ee2a",
+          "condition": "interest or goal in fitness training assistance"
+        }
+      ]
+    }
+  ],
+  "groups": [],
+  "buddy_questions": [
+    {
+      "id": "b85f27ad92e24d4ca28e6d30",
+      "question": "Do you currently want assistance or support in your fitness training or exercise regimen, such as beginning boxing, improving your fitness, or similar?",
+      "source_ids": [
+        "9580c067-6341-468a-88b1-94245b0e7d35"
+      ],
+      "created_at": "2026-12-15T11:52:05.211Z"
+    }
+  ]
+}

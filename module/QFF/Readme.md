@@ -6,6 +6,21 @@ See the [business context](./business-context.md) for the ecosystem's users and 
 
 Open `ZbReact.code-workspace` in VS Code. In **Run and Debug**, select **Start QFF Demo (ROOT)** and press F5. The launcher starts Azurite and the five APIs, then opens [Identity](http://127.0.0.1:5181) and [Expert](http://127.0.0.1:5191). Stop the session with Shift+F5 or Ctrl+C in its terminal. Services already running stay open. The terminal equivalent from the repository root is `node module/QFF/start-demo.mjs`.
 
+### Individual workspace launchers
+
+Select **Start** for the application's own workspace folder. Each Start task first restores that package's dependencies with `pnpm --filter <package> install --frozen-lockfile`. Node, pnpm and Azure Functions Core Tools must already be installed. Configure the APIs' ignored local settings from their adjacent examples; these tasks do not copy credentials or start dependent APIs.
+
+| Functions workspace | HTTP port | Node debugger port |
+| --- | --- | --- |
+| IdentityRepository | 7181 | 7180 |
+| QFFRepository | 7182 | 7185 |
+| IDT Func | 7183 | 7184 |
+| QFF Expert Func | 7191 | 7190 |
+
+The Functions Start tasks enable inspection on loopback without changing normal `pnpm start` behavior. IdentityRepository also starts Azurite through the VS Code Azurite extension. Stop an existing instance before launching another on the same port.
+
+UI launchers open Viz on 5180, Identity on 5181, Modeler on 5182, Matcher on 5183, Lineage on 5188 and Expert on 5191. Their servers keep these fixed ports rather than silently selecting another when a port is occupied.
+
 ### Reproduce the shared demo
 
 Use a clean checkout of the same Git revision. The reference workstation uses Node 24.20.0, pnpm 11.22.0 and Azure Functions Core Tools 4.15.1. From the repository root, run
