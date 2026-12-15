@@ -1,10 +1,16 @@
 # QFF Repository
 
+## Shared LanceDB demo
+
+On first start, `pnpm start` copies [demo-lancedb](demo-lancedb) into the local `.data` directory. The snapshot includes the four saved Experts and 439 indexed sources from the 19 [synthetic identities](../Identities). Open the working copy in DBCode with LanceDB → Local Directory → `module/QFF/QFFRepository/.data`. The profile JSON lives in `module/QFF/Identities`. The Identity Repository API reads that directory.
+
+Existing databases stay intact. To inspect this snapshot alongside an existing database, copy `demo-lancedb` to a separate local directory and open that copy in DBCode. The snapshot is static. New searches still need a compatible embedding deployment and configured AI providers. Never commit a working database or a developer's sync checkpoint.
+
 ## Shared demo Experts
 
 The first local Expert configuration request after startup imports [the shared demo configurations](demo-experts.json) into the default LanceDB dataset. Restart QFF Repository after pulling changes and refresh Expert. Existing IDs, including deleted records, are skipped. Custom `QFF_DATASET_PATH` datasets stay isolated.
 
-Only the checked-in snapshot is shared. Subsequent edits, research results and embedding indexes stay local. See [Semantic Derivation](../SemanticDerivation/README.md) for rebuilding the index.
+Only the checked-in snapshot is shared. Subsequent edits, research results and index updates stay local. See [Semantic Derivation](../SemanticDerivation/README.md) for rebuilding the index.
 
 
 ## Overview

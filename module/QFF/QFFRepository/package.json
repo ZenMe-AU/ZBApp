@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "start": "pnpm run build && func start --address 127.0.0.1 --port 7182",
+    "start": "pnpm run build && node prepare-demo.mjs && func start --address 127.0.0.1 --port 7182",
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {
