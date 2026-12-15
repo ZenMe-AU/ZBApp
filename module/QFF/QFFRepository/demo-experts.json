@@ -1,0 +1,43 @@
+[
+  {
+    "expert_id": "8d7b5e8d-584e-4cd6-90da-80a1818eaaf9",
+    "revision": 1,
+    "version": 1,
+    "name": "Property Experts",
+    "definition": "Find people who want to buy a home in Brisbane CBD (required). Optional preferences: wants an apartment; intends to buy within six months; wants a home within walking distance of everyday shops; wants a pet-friendly home. Current residence is not a requirement.",
+    "created_at": "2026-12-13T09:50:25.922Z",
+    "updated_at": "2026-12-13T09:50:25.922Z",
+    "match_threshold": 80
+  },
+  {
+    "expert_id": "060ae0e4-6bb6-4841-bf2b-93f6e526cea5",
+    "revision": 1,
+    "version": 1,
+    "name": "test",
+    "definition": "test",
+    "created_at": "2026-12-12T13:55:54.399Z",
+    "updated_at": "2026-12-12T13:55:54.399Z",
+    "match_threshold": 80
+  },
+  {
+    "expert_id": "1f0adce1-0ca5-45b3-904b-1623c4f2e610",
+    "revision": 1,
+    "version": 1,
+    "name": "saving",
+    "definition": "Find parents who regularly buy or plan to buy disposable diapers for their own baby. This is required. Preferably, they want fragrance-free products, plant-based materials, a monthly subscription, and have a monthly diaper budget of at least AUD 100.",
+    "created_at": "2026-12-10T11:12:50.046Z",
+    "updated_at": "2026-12-10T11:12:50.046Z",
+    "match_threshold": 80
+  },
+  {
+    "expert_id": "01ca0c38-d7fe-4a82-95a3-9cc6ae5afe13",
+    "revision": 1,
+    "version": 1,
+    "name": "brisbane friend",
+    "definition": "i want to find friend in brisbane",
+    "expert_type": "General",
+    "created_at": "2026-12-08T11:54:39.161Z",
+    "updated_at": "2026-12-08T11:54:39.161Z",
+    "match_threshold": 80
+  }
+]

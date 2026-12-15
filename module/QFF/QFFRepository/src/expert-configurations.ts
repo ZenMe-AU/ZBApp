@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Bool, Field, Int32, Schema, Utf8 } from 'apache-arrow';
 import { openDataset, datasetPath } from './repository.ts';
@@ -131,4 +132,10 @@ export async function importExpert(input: unknown, path = defaultPath()) {
     if (await row(config.expert_id, path)) return { imported: false };
     await put(config, path); return { imported: true };
   });
+}
+
+// Reuse the import path so local edits and deletion tombstones always win.
+export async function seedDemoExperts(path = defaultPath()) {
+  const records: unknown[] = JSON.parse(await readFile(new URL('../demo-experts.json', import.meta.url), 'utf8'));
+  for (const record of records) await importExpert(record, path);
 }

@@ -78,7 +78,8 @@ for (const [name, route, methods, action] of [
   } });
 }
 
-import { listExperts, readExpert, saveExpert, deleteExpert, importExpert } from './expert-configurations.ts';
+import { listExperts, readExpert, saveExpert, deleteExpert, importExpert, seedDemoExperts } from './expert-configurations.ts';
+let demoReady: Promise<void> | undefined;
 for (const [name, route, methods, action] of [
   ['expertConfigurations', 'v1/expert/configurations', ['GET', 'POST'], async (r: import('@azure/functions').HttpRequest) => r.method === 'GET' ? { agents: await listExperts() } : saveExpert(await jsonBody(r.body, 64 * 1024, 400))],
   ['importExpertConfiguration', 'v1/expert/configurations/import', ['POST'], async (r: import('@azure/functions').HttpRequest) => importExpert(await jsonBody(r.body, 64 * 1024, 400))],
@@ -92,7 +93,14 @@ for (const [name, route, methods, action] of [
   app.http(name, { route, methods: [...methods], authLevel: 'anonymous', handler: async (request, context) => {
     const headers = { 'Cache-Control': 'no-store' };
     if (process.env.QFF_FIXTURE_MODE !== '1' || process.env.WEBSITE_SITE_NAME) return { status: 503, headers, jsonBody: { error: 'Local fixture mode is required.' } };
-    try { return { headers, jsonBody: await action(request) }; }
+    try {
+      // Leave explicitly isolated datasets (including integration tests) under their owner's control.
+      if (!process.env.QFF_DATASET_PATH) {
+        demoReady ??= seedDemoExperts().catch(error => { demoReady = undefined; throw error; });
+        await demoReady;
+      }
+      return { headers, jsonBody: await action(request) };
+    }
     catch (error) {
       context.error(error);
       return { status: error instanceof ResearchStorageError ? error.status : 500, headers, jsonBody: { error: error instanceof ResearchStorageError ? error.message : 'Expert storage is unavailable. Please retry.' } };
