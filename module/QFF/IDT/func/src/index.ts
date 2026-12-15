@@ -1,3 +1,4 @@
+import { withHistory } from "./events.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
@@ -35,9 +36,8 @@ app.http("twinQuery", {
     if (pending.has(id)) throw new TwinError(409, "This digital twin is already responding. Wait before retrying.");
     pending.add(id);
     try {
-      const provider = twinProvider();
-      const context = await loadTwin(id, query.include_profile);
-      return { jsonBody: await answerTwin(context, query, provider) };
+      return { jsonBody: await withHistory(id, "preview", query.message, async notes =>
+        answerTwin(await loadTwin(id, query.include_profile), query, twinProvider(), process.env, notes)) };
     } finally { pending.delete(id); }
   }),
 });
@@ -48,7 +48,7 @@ app.http("twinResearch", {
     const query = parseResearchQuery(await jsonBody(request.body, 64 * 1024, 400));
     if (pending.has(id)) throw new TwinError(409, "This digital twin is already responding. Wait before retrying.");
     pending.add(id);
-    try { return { jsonBody: await researchTwin(await loadTwin(id, true), query, twinProvider()) }; }
+    try { return { jsonBody: await withHistory(id, "research", query.question, async notes => researchTwin(await loadTwin(id, "research"), query, twinProvider(), notes)) }; }
     finally { pending.delete(id); }
   }),
 });

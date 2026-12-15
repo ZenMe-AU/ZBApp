@@ -6,6 +6,7 @@ export interface TwinSource {
   id: string;
   kind: "identity" | "preference" | "observation";
   text: string;
+  research_kind?: "interest" | "goal";
   source_identity_id?: string;
   source_type?: string;
   created_at?: string;

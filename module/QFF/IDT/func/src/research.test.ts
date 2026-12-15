@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseResearchQuery, researchTwin } from './research.ts';
 import type { TwinContext } from './contracts.ts';
 const context: TwinContext = { identity_id: 'AA', display_name: 'Synthetic Alex', identity_revision: 'r2', input_revision: 'i3', include_profile: true, private_topics: [], sources: [
-  { id: 'preference:hiking', kind: 'preference', text: 'Enjoys hiking.' },
+  { id: 'preference:hiking', kind: 'preference', research_kind: 'interest', text: 'Enjoys hiking.' },
   { id: 'observation:shop', kind: 'observation', text: 'Asked about boots.', source_identity_id: 'SHOP', created_at: '2026-12-07T00:00:00Z' },
 ] };
 const query = { criteria: 'Enjoys hiking', question: 'What interests support this search?' };
@@ -11,7 +11,7 @@ const candidate = { matching_evidence: [{ source_id: 'preference:hiking', quote:
 test('research keeps server identity, current revisions, citations and independent review without owner-preview policy', async () => {
   const before = JSON.stringify(context); let calls = 0;
   const result = await researchTwin(context, query, { async complete(system, input) {
-    assert.match(system, /NOT Buddy/); assert.match(system, /no security filtering/); assert.doesNotMatch(system, /owner.s private preview/);
+    assert.match(system, /NOT Buddy/); assert.match(system, /likes, dislikes and goals/); assert.doesNotMatch(system, /owner.s private preview/);
     assert.equal((input as typeof query).criteria, query.criteria);
     return ++calls === 1 ? { ...candidate, identity_id: 'OTHER' } : { approved: true };
   } });
@@ -68,25 +68,25 @@ test('matching evidence may quote a nonempty substring of the same verified pref
     } else { await assert.rejects(promise, { status: 502 }); assert.equal(calls, 1); }
   }
 });
-test('research preserves observation attribution and validates requests', async () => {
+test('external answers and verifier receive only eligible evidence, including goals', async () => {
+  const full: TwinContext = { ...context, sources: [...context.sources,
+    { id: 'preference:goal', kind: 'preference', research_kind: 'goal', text: 'Learn French' },
+    { id: 'identity:location', kind: 'identity', text: 'Private location' },
+    { id: 'preference:value', kind: 'preference', text: 'Private value' }] };
   let calls = 0;
-  const answer = await researchTwin(context, query, { async complete() { return ++calls === 1 ? { status: 'insufficient_info', reply: 'SHOP reported an enquiry about boots; this is unverified.', evidence: [{ source_id: 'observation:shop', quote: 'Asked about boots.' }], unknowns: ['Confirmed hiking preference'] } : { approved: true }; } });
-  assert.equal(answer.evidence[0].source_identity_id, 'SHOP');
+  const answer = await researchTwin(full, query, { async complete(_, input) {
+    assert.deepEqual((input as TwinContext).sources.map(s => s.id), ['preference:hiking', 'preference:goal']);
+    assert.doesNotMatch(JSON.stringify(input), /Private location|Private value|SHOP|boots/);
+    return ++calls === 1 ? candidate : { approved: true };
+  } });
+  assert.equal(answer.coverage.identity, 0);
+  assert.equal(answer.coverage.observation, 0);
+  for (const source of full.sources.filter(s => !s.research_kind)) {
+    await assert.rejects(researchTwin(full, query, { async complete() {
+      return { ...candidate, status: 'insufficient_info', matching_evidence: [], unknowns: ['Missing interest'],
+        evidence: [{ source_id: source.id, quote: source.text }] };
+    } }), { status: 502 });
+  }
   assert.throws(() => parseResearchQuery({ criteria: '', question: 'Hello' }), { status: 400 });
   assert.throws(() => parseResearchQuery({ criteria: 'hiking', question: 'x'.repeat(6001) }), { status: 400 });
-});
-
-test('attributes remain available for answers but cannot establish a research match', async () => {
-  const full = { ...context, sources: [...context.sources, { id: 'identity:location', kind: 'identity' as const, text: 'Lives in Brisbane.' }] };
-  const attribute = { source_id: 'identity:location', quote: 'Lives in Brisbane.' };
-  for (const matching_evidence of [undefined, [], [attribute]]) {
-    let calls = 0;
-    await assert.rejects(researchTwin(full, query, { async complete() { calls++; return { ...candidate, evidence: [attribute], matching_evidence }; } }), { status: 502 });
-    assert.equal(calls, 1);
-  }
-  let calls = 0;
-  const answer = await researchTwin(full, { criteria: 'Who lives in Brisbane?', question: 'Where do they live?' }, { async complete() {
-    return ++calls === 1 ? { status: 'insufficient_info', reply: 'They live in Brisbane. Residence does not establish a preference match.', evidence: [attribute], matching_evidence: [], unknowns: ['Specify a preference to match.'] } : { approved: true };
-  } });
-  assert.equal(answer.status, 'insufficient_info'); assert.equal(answer.evidence[0].kind, 'identity');
 });
