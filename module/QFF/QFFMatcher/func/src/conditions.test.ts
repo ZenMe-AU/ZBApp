@@ -154,7 +154,7 @@ test('redundant explicit unknown placeholders are merged without accepting confl
   assert.throws(() => evaluate({ identity_id: 'ST', known_conditions: [raw.known_conditions[0]], unknown_conditions: ['c2', 'c3'] }), /omitted/);
 });
 
-test('a validated plan survives candidate failure and percentage changes without caching candidate answers', async () => {
+test('failed assessments retry, threshold changes reuse validated evidence and source changes invalidate it', async () => {
   const cache = new Map<string, ConditionPlan>();
   let calls = 0;
   const snapshot = { candidates: [candidate], total_identities: 1, errors: [] };
@@ -171,7 +171,18 @@ test('a validated plan survives candidate failure and percentage changes without
     assert.equal(result.complete, true); assert.equal(result.metrics!.plan_cache_hit, 1);
     assert.equal(result.matches[0].evaluation!.score, 100); assert.equal(result.matches[0].evaluation!.threshold, threshold);
   }
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
+  const changed = structuredClone(snapshot);
+  changed.candidates[0].sources[0].text += ' Updated preference.';
+  for (const threshold of [50, 50]) {
+    const result = await matchConditions(changed, definition, { async complete() {
+      calls++;
+      return { assessments: [answer(['matched','matched','matched','matched'])] };
+    } }, scorePolicy('', {}, threshold), cache);
+    assert.equal(result.complete, true);
+    assert.equal(result.metrics!.assessment_cache_hit, 0);
+  }
+  assert.equal(calls, 4);
 });
 
 test('assessment diagnostics distinguish missing evidence and foreign sources without exposing source content', () => {
@@ -241,7 +252,7 @@ test('Emma attributes do not establish friendship: zero score, unknown interest 
   const criteria = 'I am a university student in Brisbane looking for friends';
   const result = await matchConditions({ candidates: [emma], total_identities: 1, errors: [] }, criteria, { async complete(system, input) {
     assert.match(system, /ONLY explicitly recorded preferences/);
-    assert.ok(record(input)); assert.deepEqual(input.candidate_identities, [{ identity_id: 'ET', sources: [], existing_questions: [] }]);
+    assert.ok(record(input)); assert.deepEqual(input.candidate_identities, [{ identity_id: 'ET', sources: [] }]);
     return { plan: { target: 'People interested in making friends', interpretation: 'Student status and residence are excluded.', shared_required_ids: [], required_alternatives: [['friends']],
       conditions: [{ id: 'friends', label: 'Wants to make friends', requirement: 'required', definition_quote: 'looking for friends', reason: 'The requested preference', question: 'Would you like to make new friends?' }] },
       assessments: [{ identity_id: 'ET', known_conditions: [], unknown_conditions: ['friends'] }] };
@@ -268,4 +279,12 @@ test('attribute citations cannot score and zero supported preferences cannot mat
   const optional = { ...plan, conditions: plan.conditions.map(c => ({ ...c, requirement: 'optional' as const })), required: null };
   const result = assessConditions(candidate, optional, answer(['not_matched','not_matched','not_matched','not_matched']), scorePolicy('', {}, 0));
   assert.equal(result.evaluation!.score, 0); assert.equal(result.status, 'no_match');
+});
+
+test("ignored attributes are grounded in the original request and excluded from scoring", () => {
+  const mixed = "Find a billionaire who likes Chinese culture";
+  const result = parsePlan({ target: "People", interpretation: "Culture", ignored_attributes: ["billionaire", "invented", "likes Chinese culture"],
+    conditions: [{ ...plan.conditions[0], definition_quote: "likes Chinese culture", label: "Likes Chinese culture" }], required: "c1" }, mixed);
+  assert.deepEqual(result.ignored_attributes, ["billionaire"]);
+  assert.equal(result.conditions.length, 1);
 });

@@ -25,7 +25,9 @@ for (const scenario of selected) {
       }
       previousPlan = result.plan;
       assert.equal(result.complete, true, JSON.stringify(result.errors));
-      assert.equal(result.metrics.ai_calls, 1);
+      assert.equal(result.metrics.assessment_cache_hit, previousEvaluations ? 1 : 0);
+      assert.equal(result.metrics.ai_calls, previousEvaluations ? 0 : 1);
+      assert.equal(result.metrics.embedding_calls, previousEvaluations ? 0 : 1);
       assert.deepEqual(entry.matches, scenario.expected_matches[threshold]);
       assert(result.insufficient_info.some(r => r.identity_id === sparse), 'Unrecorded JIO facts must remain unknown');
       const rows = [...result.matches, ...result.non_matches, ...result.insufficient_info];
@@ -37,6 +39,7 @@ for (const scenario of selected) {
           assert(result[category].some(row => row.identity_id === id), `${id}: an explicit denial must stay distinct from missing information`);
         }
       }
+      if (scenario.ignored_attribute) assert(result.plan.ignored_attributes?.some(q => q.includes(scenario.ignored_attribute)), 'Explain the excluded attribute');
       if (scenario.no_preference_conditions) assert.equal(result.plan.conditions.length, 0, 'Attributes must not become preference criteria');
       for (const row of [...result.matches, ...result.non_matches, ...result.insufficient_info]) {
         assert.equal(row.evaluation.threshold, threshold);

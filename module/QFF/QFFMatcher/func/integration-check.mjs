@@ -23,7 +23,9 @@ const mock = createServer(async (req, res) => {
     if (req.method === "GET") {
       reads.push(req.url);
       if (req.url === "/api/v1/profiles") return json({ profile_ids: ids });
-      const id = req.url.split("/").at(-1);
+      const url = new URL(req.url, "http://localhost");
+      assert.equal(url.searchParams.get("scope"), "matching");
+      const id = url.pathname.split("/").at(-1);
       return id === "UNREADABLE" ? json({ error: "synthetic failure" }, 503) : json(fixture(id));
     }
     if(req.url === '/v1/embeddings') {

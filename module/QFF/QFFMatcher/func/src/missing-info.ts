@@ -1,22 +1,9 @@
 import { createHash } from 'node:crypto';
-import { MatcherError, record, type MatchingResult, type CandidateSnapshot } from './contracts.ts';
-import { jsonBody } from './http.ts';
+import { MatcherError, type MatchingResult } from './contracts.ts';
 function baseUrl(env: NodeJS.ProcessEnv) {
   const url = new URL(env.QFF_IDENTITY_API_URL || 'http://127.0.0.1:7181');
   if (!['http:', 'https:'].includes(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash) throw new MatcherError(503, 'The fixture Identity Repository URL must use loopback.');
   return url;
-}
-export async function loadExistingQuestions(snapshot: CandidateSnapshot, env = process.env, fetchFn: typeof fetch = fetch) {
-  const base = baseUrl(env);
-  // Question wording is only deduplication context, never evidence for an answer.
-  await Promise.all(snapshot.candidates.map(async c => {
-    try {
-      const response = await fetchFn(new URL(`/api/v1/profiles/${encodeURIComponent(c.identity_id)}/missing-info/questions?status=all&limit=100`, base), { redirect: 'error', signal: AbortSignal.timeout(5000) });
-      if (!response.ok) { await response.body?.cancel(); return; }
-      const data = await jsonBody(response.body, 512 * 1024);
-      if (record(data) && Array.isArray(data.rows)) c.existing_questions = data.rows.filter(r => record(r) && typeof r.question === 'string').map(r => r.question);
-    } catch { /* Registration still performs authoritative deduplication if optional context is unavailable. */ }
-  }));
 }
 export async function recordMatchingQuestions(result: MatchingResult, env = process.env, fetchFn: typeof fetch = fetch) {
   const base = baseUrl(env), definition_hash = createHash('sha256').update(result.criteria).digest('hex');

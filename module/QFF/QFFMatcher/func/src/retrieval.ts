@@ -28,6 +28,11 @@ export async function rankCandidates(snapshot: CandidateSnapshot, criteria: stri
     const collecting = performance.now();
     // Keep every current fixture and its live preferences. Unindexed/stale identities are still assessed.
     // A retrieval cutoff needs recall evaluation and an explicit "not evaluated" UI state before larger datasets.
+    // Distance belongs to the nearest indexed source. Ignore stale, now-ineligible hits.
+    for (const candidate of snapshot.candidates) {
+      const nearest = rankings.get(candidate.identity_id)?.source_ids[0];
+      if (!candidate.sources.some(s => s.kind === 'preference' && s.source_id === nearest)) rankings.delete(candidate.identity_id);
+    }
     const candidates = snapshot.candidates.map(candidate => {
       const ids = rankings.get(candidate.identity_id)?.source_ids || [];
       const order = new Map(ids.map((id, i) => [id, i]));

@@ -14,7 +14,6 @@ export interface MatchingCandidate {
   display_name: string;
   profile_revision: string;
   sources: MatchingSource[];
-  existing_questions?: string[];
 }
 export interface CandidateSnapshot {
   candidates: MatchingCandidate[];

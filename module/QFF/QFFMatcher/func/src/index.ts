@@ -11,7 +11,7 @@ import { matchingAvailability, matchingProvider } from "./provider.ts";
 import { rankCandidates } from './retrieval.ts';
 
 import { matchConditions, scorePolicy, type ConditionPlan } from './conditions.ts';
-import { loadExistingQuestions, recordMatchingQuestions } from './missing-info.ts';
+import { recordMatchingQuestions } from './missing-info.ts';
 const conditionPlans = new Map<string, ConditionPlan>();
 let running = false;
 function fixtureOnly(handler: HttpHandler): HttpHandler {
@@ -41,12 +41,15 @@ app.http("matchFixtures", { route: "v1/matches", methods: ["POST"], authLevel: "
       const start = performance.now(), metrics: Record<string, number> = { ai_calls: 0, embedding_calls: 0, embedding_query_ms: 0, vector_search_ms: 0, candidate_collection_ms: 0, missing_info_recording_ms: 0 };
       const source = await loadCandidateSnapshot();
       metrics.repository_retrieval_ms = performance.now() - start;
-      const snapshot = await rankCandidates(source, query.criteria, process.env, fetch, undefined, metrics);
-      metrics.embedding_calls = snapshot.candidates.length ? 1 : 0;
-      if (query.evaluation_mode) { const collected = performance.now(); await loadExistingQuestions(snapshot); metrics.candidate_collection_ms += performance.now() - collected; }
-      const evaluating = performance.now();
+      let evaluating = performance.now();
+      const rank = async () => {
+        const snapshot = await rankCandidates(source, query.criteria, process.env, fetch, undefined, metrics);
+        metrics.embedding_calls = snapshot.candidates.length ? 1 : 0;
+        evaluating = performance.now();
+        return snapshot;
+      };
       const counted = { complete: (system: string, input: unknown) => { metrics.ai_calls++; return provider.complete(system, input); } };
-      const result = query.evaluation_mode ? await matchConditions(snapshot, query.criteria, counted, policy, conditionPlans) : await matchCandidates(snapshot, query, counted);
+      const result = query.evaluation_mode ? await matchConditions(source, query.criteria, counted, policy, conditionPlans, rank) : await matchCandidates(await rank(), query, counted);
       metrics.ai_matching_ms = performance.now() - evaluating;
       if (query.evaluation_mode && query.record_missing_info) { const writing = performance.now(); await recordMatchingQuestions(result); metrics.missing_info_recording_ms = performance.now() - writing; }
       metrics.total_ms = performance.now() - start;

@@ -4,15 +4,23 @@
     "criteria": "Find people who want to buy a home in Brisbane CBD (required). Optional preferences: wants an apartment; intends to buy within six months; wants a home within walking distance of everyday shops; wants a pet-friendly home. Current residence is not a requirement.",
     "expected_matches": {
       "50": [
+        "AP",
+        "DM",
+        "ET",
         "NJ",
         "OS",
-        "PN"
+        "PN",
+        "SC"
       ],
       "80": [
+        "AP",
+        "ET",
         "NJ",
         "OS"
       ],
       "100": [
+        "AP",
+        "ET",
         "NJ"
       ]
     },
@@ -20,9 +28,12 @@
       "NJ": 100,
       "OS": 80,
       "PN": 60,
-      "DM": 0
+      "AP": 100,
+      "ET": 100,
+      "SC": 66.7,
+      "DM": 66.7
     },
-    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+    "note": "Expected from stated preferences and goals only. Unknown optional criteria are excluded from the denominator. Present behaviour alone does not establish purchase intent. The question does not require owner occupation. DM wants a residential apartment for a child, then rental use, in twelve months. LO wants a commercial office."
   },
   {
     "name": "Diapers",
@@ -30,6 +41,7 @@
     "expected_matches": {
       "50": [
         "EB",
+        "ET",
         "HW",
         "MT"
       ],
@@ -45,9 +57,9 @@
       "MT": 100,
       "EB": 80,
       "HW": 60,
-      "AP": 0
+      "ET": 75
     },
-    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+    "note": "Expected from stated preferences and goals only. Unknown optional criteria are excluded from the denominator. Present behaviour alone does not establish purchase intent. A delivery preference alone does not establish regular purchases for one’s own baby."
   },
   {
     "name": "Diapers conversational wording",
@@ -55,6 +67,7 @@
     "expected_matches": {
       "50": [
         "EB",
+        "ET",
         "HW",
         "MT"
       ],
@@ -69,24 +82,32 @@
     "expected_scores": {
       "MT": 100,
       "EB": 80,
-      "HW": 60
+      "HW": 60,
+      "ET": 75
     },
-    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+    "note": "Expected from stated preferences and goals only. Unknown optional criteria are excluded from the denominator. Present behaviour alone does not establish purchase intent. A delivery preference alone does not establish regular purchases for one’s own baby."
   },
   {
     "name": "Cars",
     "criteria": "Find people who intend to buy a car within twelve months (required). Optional preferences: wants a battery-electric car; wants at least five seats; wants a brand-new car only; wants to charge the car at home.",
     "expected_matches": {
       "50": [
+        "AP",
+        "DM",
+        "ET",
         "LM",
+        "LO",
         "NW",
-        "SA"
+        "SA",
+        "SC"
       ],
       "80": [
+        "AP",
         "LM",
         "SA"
       ],
       "100": [
+        "AP",
         "LM"
       ]
     },
@@ -94,9 +115,14 @@
       "LM": 100,
       "SA": 80,
       "NW": 60,
-      "DM": 0
+      "AP": 100,
+      "DM": 75,
+      "ET": 50,
+      "LO": 75,
+      "MR": 25,
+      "SC": 75
     },
-    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+    "note": "Expected from stated preferences and goals only. Unknown optional criteria are excluded from the denominator. Present behaviour alone does not establish purchase intent."
   },
   {
     "name": "Broadband",
@@ -104,14 +130,23 @@
     "expected_matches": {
       "50": [
         "AH",
+        "AP",
+        "DM",
+        "ET",
         "GP",
+        "MR",
+        "SC",
         "ZB"
       ],
       "80": [
         "AH",
+        "AP",
+        "DM",
         "GP"
       ],
       "100": [
+        "AP",
+        "DM",
         "GP"
       ]
     },
@@ -119,9 +154,13 @@
       "GP": 100,
       "AH": 80,
       "ZB": 60,
-      "DM": 0
+      "AP": 100,
+      "DM": 100,
+      "ET": 75,
+      "MR": 75,
+      "SC": 50
     },
-    "note": "Scores are expected test outcomes from five recorded preferences, not stored matching scores. Original profiles with commercial attributes only must still score zero."
+    "note": "Expected from stated preferences and goals only. Unknown optional criteria are excluded from the denominator. Present behaviour alone does not establish purchase intent."
   },
   {
     "name": "Shared leisure interests",
@@ -225,6 +264,13 @@
     "expected_scores": {
       "HW": 0
     }
+  },
+  {
+    "name": "Golf with excluded wealth attribute",
+    "criteria": "Find billionaires who like playing golf.",
+    "thresholds": [80],
+    "expected_matches": { "80": ["DM", "LM", "SA"] },
+    "ignored_attribute": "billionaires"
   },
   {
     "name": "Attributes alone do not match",
