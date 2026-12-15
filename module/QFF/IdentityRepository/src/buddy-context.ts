@@ -6,6 +6,7 @@ import type { BuddyConversation, BuddyMemory, BuddyMessage, ContactSnapshot, Ide
 import { verifyIdentityOwner, readContacts, readProfile, RequestError } from "./repository.ts";
 import { readBuddyMemory } from "./buddy-memory.ts";
 
+import { organizerInput } from "./profile-organizer.ts";
 import { buddyMissingInfoContext } from "./missing-info.ts";
 
 function personalInformation(identity: Identity) {
@@ -88,13 +89,13 @@ export async function loadBuddyContext(folder: string, id: string, conversationI
   const memories = memory.conversations.filter(c => c.conversation_id !== conversationId).flatMap(conversationMessages);
   const preferences = snapshot.profile.properties.preferences.filter(p => !p.superseded_by);
   const decisions = memory.proposals.map(p => ({ proposal_id: p.proposal_id, status: p.status,
-    target_contact_id: p.target_contact_id, created_at: p.created_at, archived_at: p.archived_at,
-    preference_id: p.preference_id, ...(p.status === "approved" ? {} : { category: p.category, recommendation: p.preference, identity_update: p.proposal_type === "identity_update" ? p.identity_update : undefined, contact_update: p.contact_update, contact_create: p.contact_create }) }));
-  const missing = conversation.purpose === "missing_info"
+    priority: p.priority, target_contact_id: p.target_contact_id, created_at: p.created_at, archived_at: p.archived_at,
+    preference_id: p.preference_id, ...(p.status === "approved" || p.status === "resolved" ? {} : { category: p.category, recommendation: p.preference, identity_update: p.proposal_type === "identity_update" ? p.identity_update : undefined, contact_update: p.contact_update, contact_create: p.contact_create }) }));
+  const missing = conversation.mode === "chat" && !rewrite_request
     ? await buddyMissingInfoContext(folder, id, conversation.missing_question_id)
     : { groups: [] };
   const payload = {
-    missing_info: { ...missing, may_ask: conversation.purpose === "missing_info" && !rewrite_request && conversation.mode === "chat" },
+    missing_info: { groups: missing.groups.map((group, index) => ({ ...group, answer_ref: index + 1 })), may_ask: conversation.purpose === "missing_info" && !rewrite_request && conversation.mode === "chat" },
     context_version: 2, owner_identity_id: id, loaded_at: new Date().toISOString(),
     sources: { identity_revision: snapshot.identity_revision, preferences_revision: snapshot.revision, memory_revision: memorySnapshot.revision,
       contacts: contacts.map(c => ({ contact_id: c.contact_id, identity_revision: c.identity_revision, preferences_revision: c.revision })) },
@@ -105,6 +106,7 @@ export async function loadBuddyContext(folder: string, id: string, conversationI
       preference_history: c.preferences.filter(p => p.superseded_by).map(preferenceInformation) })),
     mode: conversation.mode, diary_date: conversation.diary_date, diary_focus: conversation.diary_focus,
     messages, memories, decisions, conversation_feedback, ...(rewrite_request ? { rewrite_request } : {}),
+    current_statements: organizerInput({ label: "", value: turn.content }).sentences,
     coverage: { policy: "all_saved_authorized_context", truncated: false,
       conversations: memory.conversations.length, messages: messages.length, memories: memories.length,
       preferences: preferences.length, contacts: contacts.length, decisions: decisions.length },

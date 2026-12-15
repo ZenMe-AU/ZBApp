@@ -168,7 +168,7 @@ test("saved personal fields resolve through existing profile edits", async t => 
   assert.equal((await missingInfoView(folder, "TEST")).groups[0].status, "resolved");
 });
 
-test("only dedicated Buddy conversations receive generated questions; normal chats never trigger review", async t => {
+test("ordinary chat sees relevant questions but only dedicated mode initiates review", async t => {
   const { folder, q1 } = await setup(t);
   await recordMissingInfo(folder, "TEST", { question_id: q1, question: "Favourite sport?" });
   let mayAsk = false, groups: unknown[] = [];
@@ -181,7 +181,7 @@ test("only dedicated Buddy conversations receive generated questions; normal cha
   const buddy = new BuddyService();
   await organiseMissingInfo(folder, "TEST", provider);
   await buddy.chat(folder, "TEST", { request_id: randomUUID(), message: "Hello" }, provider);
-  assert.equal(mayAsk, false); assert.equal(groups.length, 0);
+  assert.equal(mayAsk, false); assert.equal(groups.length, 1);
   const first = await buddy.chat(folder, "TEST", { request_id: randomUUID(), purpose: "missing_info", message: "Let's discuss my sports interests." }, provider);
   assert.equal(mayAsk, true); assert.equal(groups.length, 1);
   assert.deepEqual((await missingInfoView(folder, "TEST")).groups[0].eligible_question_ids, []);
@@ -283,7 +283,8 @@ test("10,000 stored questions produce a bounded page and bounded dedicated chat 
   assert(!JSON.stringify(context).includes("PRIVATE ORIGINAL"));
   let calls = 0;
   const reply = await new BuddyService().chat(folder, "TEST", { request_id: randomUUID(), message: "Hi" }, { async complete(_prompt, input) {
-    calls++; assert.deepEqual((input as { missing_info: unknown }).missing_info, { groups: [], may_ask: false });
+    calls++; const info = (input as { missing_info: { groups: unknown[]; may_ask: boolean } }).missing_info;
+    assert.equal(info.groups.length, 10); assert.equal(info.may_ask, false);
     return { reply: "Hello", suggestions: [] };
   } });
   assert.equal(reply.reply, "Hello"); assert.equal(calls, 1);

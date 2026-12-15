@@ -7,13 +7,6 @@ import type { BuddyCategory, Preference, PreferenceInput } from "./contracts.ts"
 export const buddyCategories: BuddyCategory[] = ["like", "dislike", "want", "goal", "value", "boundary"];
 const normalized = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-// A narrow guard for explicit outcome language; broader semantic classification is
-// proposed by the model and remains editable before approval.
-export function classifyBuddyCategory(category: BuddyCategory, evidence: string): BuddyCategory {
-  if ((category === "value" || category === "want") && /\b(?:i want to|my goal is to|i aim to|i aspire to|my ambition is to)\s+(?:become|be|achieve|earn|build|start|finish|reach|learn|save|run)\b/i.test(evidence)) return "goal";
-  return category;
-}
-
 export function categoryFields(category: BuddyCategory): Pick<PreferenceInput, "kind" | "want_type"> {
   if (category === "like" || category === "dislike") return { kind: "interest" };
   if (category === "want" || category === "goal") return { kind: "want", want_type: category === "goal" ? "goal" : "wish" };
