@@ -2,11 +2,15 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
 import { RequestError } from "./repository.ts";
 import type { BuddyAvailability, BuddyTokenUsage } from "./contracts.ts";
 
 export interface BuddyProvider { complete(system: string, input: unknown, reportUsage?: (usage: BuddyTokenUsage) => void): Promise<unknown> }
 type Settings = { url: string; model: string; key: string; timeout: number; contextWindow?: number };
+
+const isAzure = (hostname: string) => /\.(openai|services\.ai)\.azure\.com$/.test(hostname);
+const azureToken = getBearerTokenProvider(new DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default");
 
 export function buddySettings(env: NodeJS.ProcessEnv = process.env): Settings {
   if (env.QFF_AI_MODE !== "live") throw new RequestError(503, "Buddy is not connected on this workstation. Configure the AI connection to start chatting.");
@@ -18,11 +22,11 @@ export function buddySettings(env: NodeJS.ProcessEnv = process.env): Settings {
   }
   const timeout = Number(env.LLM_TIMEOUT_MS || "30000");
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 120000) throw new RequestError(503, "The workstation AI timeout must be between 1000 and 120000 milliseconds.");
-  if (!env.LLM_MODEL?.trim() || (!loopback && !env.LLM_API_KEY?.trim())) throw new RequestError(503, "The workstation AI model or API key is missing.");
+  if (!env.LLM_MODEL?.trim() || (!loopback && !isAzure(url.hostname) && !env.LLM_API_KEY?.trim())) throw new RequestError(503, "The workstation AI model or API key is missing.");
   const base = url.href.replace(/\/+$/, "");
   const contextWindow = env.LLM_CONTEXT_WINDOW_TOKENS?.trim() ? Number(env.LLM_CONTEXT_WINDOW_TOKENS) : undefined;
   if (contextWindow !== undefined && (!Number.isSafeInteger(contextWindow) || contextWindow <= 0)) throw new RequestError(503, "The model context window must be a positive whole number of tokens.");
-  return { url: base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, model: env.LLM_MODEL.trim(), key: env.LLM_API_KEY || "", timeout, contextWindow };
+  return { url: base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, model: env.LLM_MODEL.trim(), key: env.LLM_API_KEY?.trim() || "", timeout, contextWindow };
 }
 
 function reportedTokens(value: unknown): number | undefined {
@@ -37,7 +41,7 @@ export function buddyAvailability(env = process.env): BuddyAvailability {
 // Uses the project's existing OpenAI-compatible wire format and workstation keys.
 // Kept separate from dashboard orchestration: no strict-schema requirement or raw
 // provider errors, and a bounded response/timeout for this interactive workflow.
-export function openAICompatibleBuddy(env = process.env, fetchFn: typeof fetch = fetch): BuddyProvider {
+export function openAICompatibleBuddy(env = process.env, fetchFn: typeof fetch = fetch, token = azureToken): BuddyProvider {
   const settings = buddySettings(env);
   // Keep paid provider replies short and machine-readable.
   const hostname = new URL(settings.url).hostname;
@@ -48,10 +52,11 @@ export function openAICompatibleBuddy(env = process.env, fetchFn: typeof fetch =
     : {};
   return { async complete(system, input, reportUsage) {
     reportUsage?.({ model: settings.model, context_window_tokens: settings.contextWindow });
+    const key = settings.key || (isAzure(hostname) ? await token().catch(() => { throw new RequestError(503, "Buddy could not sign in to Azure. Run az login on this workstation, then retry."); }) : "");
     try {
       const response = await fetchFn(settings.url, {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(settings.timeout),
-        headers: { "Content-Type": "application/json", ...(settings.key ? { Authorization: `Bearer ${settings.key}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
         body: JSON.stringify({ model: settings.model, ...budget, messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(input) }] }),
       });
       if (!response.ok) {

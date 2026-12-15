@@ -2,9 +2,12 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
 import { jsonBody } from "./http.ts";
 import { record, text, MatcherError } from "./contracts.ts";
 export interface MatchingProvider { complete(system: string, input: unknown): Promise<unknown> }
+const isAzure = (hostname: string) => /\.(openai|services\.ai)\.azure\.com$/.test(hostname);
+const azureToken = getBearerTokenProvider(new DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default");
 function settings(env: NodeJS.ProcessEnv) {
   if (env.MATCHER_AI_MODE !== "live") throw new MatcherError(503, "The Matcher AI connection is disabled. Configure Matcher's local settings to explore responses.");
   let url: URL;
@@ -12,24 +15,25 @@ function settings(env: NodeJS.ProcessEnv) {
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (!(url.protocol === "https:" || (local && url.protocol === "http:")) || url.username || url.password || url.search || url.hash) throw new MatcherError(503, "Matcher needs an HTTPS AI endpoint, or HTTP on loopback, without URL credentials.");
   const timeout = Number(env.MATCHER_LLM_TIMEOUT_MS || "60000");
-  if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 120000 || !env.MATCHER_LLM_MODEL?.trim() || (!local && !env.MATCHER_LLM_API_KEY?.trim())) throw new MatcherError(503, "Check Matcher's model, API key and timeout (1000–120000 ms).");
+  if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 120000 || !env.MATCHER_LLM_MODEL?.trim() || (!local && !isAzure(url.hostname) && !env.MATCHER_LLM_API_KEY?.trim())) throw new MatcherError(503, "Check Matcher's model, API key and timeout (1000–120000 ms).");
   const base = url.href.replace(/\/+$/, "");
-  return { endpoint: base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, hostname: url.hostname, model: env.MATCHER_LLM_MODEL.trim(), key: env.MATCHER_LLM_API_KEY, timeout };
+  return { endpoint: base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, hostname: url.hostname, model: env.MATCHER_LLM_MODEL.trim(), key: env.MATCHER_LLM_API_KEY?.trim(), timeout };
 }
 export function matchingAvailability(env = process.env) {
   try { settings(env); return { available: true }; }
   catch (error) { return { available: false, reason: (error as Error).message }; }
 }
 // Matcher owns its provider settings; no keys or source payloads are returned to callers.
-export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetch, onUsage?: (usage: Record<string, number>) => void): MatchingProvider {
+export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetch, onUsage?: (usage: Record<string, number>) => void, token = azureToken): MatchingProvider {
   const config = settings(env);
   return { async complete(system, input) {
     const serialized = JSON.stringify(input);
     if (Buffer.byteLength(serialized) > 512 * 1024) throw new MatcherError(413, "This matching context is too large. No source information was silently dropped.");
+    const key = config.key || (isAzure(config.hostname) ? await token().catch(() => { throw new MatcherError(503, "Matcher could not sign in to Azure. Run az login, then retry."); }) : "");
     try {
       const response = await fetchFn(config.endpoint, {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(config.timeout),
-        headers: { "Content-Type": "application/json", ...(config.key ? { Authorization: `Bearer ${config.key}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
         body: JSON.stringify({ model: config.model, max_tokens: record(input) && typeof input.definition === "string" ? 8192 : 2048, response_format: { type: "json_object" },
           ...(config.hostname === "api.deepseek.com" ? { thinking: { type: "disabled" }, temperature: 0 } : {}),
           ...(config.hostname === "generativelanguage.googleapis.com" ? { reasoning_effort: config.model.startsWith("gemini-2.5-") ? "none" : "low" } : {}),

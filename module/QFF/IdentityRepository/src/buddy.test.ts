@@ -742,3 +742,23 @@ test("compound clauses are separate and explicit coffee refinements keep a singl
   assert.equal(prefs[0].definition, refined);
   assert.ok((await say("I like coffee except after noon.", [{ ...coffee, quote: "I like coffee" }])).error);
 });
+
+test("Azure endpoints use the signed-in account only when no API key is set", async () => {
+  const azure = { ...env, LLM_BASE_URL: "https://example.openai.azure.com/openai/v1", LLM_API_KEY: "" };
+  const send = async (config: NodeJS.ProcessEnv, token: () => Promise<string>) => {
+    let authorization: string | undefined;
+    await openAICompatibleBuddy(config, async (_url, init) => {
+      authorization = (init?.headers as Record<string, string>).Authorization;
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "{}" } }] });
+    }, token).complete("system", {});
+    return authorization;
+  };
+  const unused = async () => { throw new Error("token requested"); };
+  assert.equal(buddyAvailability(azure).available, true);
+  assert.equal(buddyAvailability({ ...azure, LLM_BASE_URL: "https://openai.azure.com.example.com/v1" }).available, false);
+  assert.equal(await send(azure, async () => "entra-token"), "Bearer entra-token");
+  assert.equal(await send({ ...azure, LLM_API_KEY: "configured-key" }, unused), "Bearer configured-key");
+  assert.equal(await send({ ...azure, LLM_BASE_URL: "http://127.0.0.1:1234/v1" }, unused), undefined);
+  await assert.rejects(send(azure, async () => { throw new Error("private-detail"); }), (error: Error & { status?: number }) =>
+    error.status === 503 && /az login/.test(error.message) && !error.message.includes("private-detail"));
+});
