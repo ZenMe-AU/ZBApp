@@ -1,5 +1,12 @@
 # QFF Repository
 
+## Shared demo Experts
+
+The first local Expert configuration request after startup imports [the shared demo configurations](demo-experts.json) into the default LanceDB dataset. Restart QFF Repository after pulling changes and refresh Expert. Existing IDs, including deleted records, are skipped. Custom `QFF_DATASET_PATH` datasets stay isolated.
+
+Only the checked-in snapshot is shared. Subsequent edits, research results and embedding indexes stay local. See [Semantic Derivation](../SemanticDerivation/README.md) for rebuilding the index.
+
+
 ## Overview
 
 The QFF Repository owns the active concept catalogue and QFF-derived data. Phase 1 implements a local LanceDB bootstrap and catalogue read API. Derived-data writes and client integrations are planned in the [canonical ontology implementation plan](../plan-canonical-ontology.md).

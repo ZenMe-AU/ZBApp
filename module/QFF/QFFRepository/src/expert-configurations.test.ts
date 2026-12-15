@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readExpert, listExperts, saveExpert, deleteExpert, importExpert } from './expert-configurations.ts';
+import { readExpert, listExperts, saveExpert, deleteExpert, importExpert, seedDemoExperts } from './expert-configurations.ts';
 import { Bool, Field, Int32, Schema, Utf8 } from 'apache-arrow';
 import { openDataset } from './repository.ts';
 const input = () => ({ expert_id: randomUUID(), expected_revision: 0, name: 'Synthetic housing expert', definition: 'Find people who want to buy an apartment.', match_threshold: 50 });
@@ -126,4 +126,20 @@ test('Empty and deleted-only legacy tables migrate without inventing configurati
     const saved = await saveExpert(input(), path);
     assert.deepEqual(await readExpert(saved.expert_id, path), saved);
   }
+});
+
+test('demo Experts populate a fresh dataset and preserve local edits, additions and deletions', async t => {
+  const path = await mkdtemp(join(tmpdir(), 'qff-demo-experts-'));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  await seedDemoExperts(path);
+  const initial = await listExperts(path);
+  assert.deepEqual(initial.map(e => e.name), ['Property Experts', 'test', 'saving', 'brisbane friend']);
+  const [first, second, ...others] = initial;
+  assert.match(first.definition, /Brisbane CBD/);
+  assert.equal(first.match_threshold, 80);
+  const edited = await saveExpert({ ...first, name: 'Local edit', match_threshold: 50, expected_revision: first.revision }, path);
+  const local = await saveExpert(input(), path);
+  await deleteExpert(second.expert_id, second.revision, path);
+  await seedDemoExperts(path);
+  assert.deepEqual(new Set(await listExperts(path)), new Set([edited, local, ...others]));
 });
