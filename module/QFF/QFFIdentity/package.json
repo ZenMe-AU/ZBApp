@@ -12,6 +12,10 @@
     "test:twin": "node --test src/digital-twin-history.test.ts && pnpm --dir ../IdentityRepository build && pnpm --dir ../IDT/func build && node digital-twin-browser-check.mjs"
   },
   "devDependencies": {
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/search": "6.7.2",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
     "@types/node": "^20.19.43",
     "typescript": "^7.0.2",
     "vite": "^8.3.6"

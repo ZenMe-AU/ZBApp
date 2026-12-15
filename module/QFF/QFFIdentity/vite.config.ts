@@ -3,9 +3,12 @@
  * @license SPDX-License-Identifier: MIT
  */
 
+import { promptFiles } from "./prompt-files.ts";
+import { join } from "node:path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  plugins: [promptFiles(join(import.meta.dirname, "prompts"))],
   server: {
     host: "127.0.0.1", port: 5181, strictPort: true,
     proxy: {

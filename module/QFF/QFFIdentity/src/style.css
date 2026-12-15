@@ -537,3 +537,66 @@ dialog>.text-button { margin-top: 15px; }
 @media (max-width: 600px) { .question-recommendation { align-items: flex-start; flex-direction: column; gap: 8px; } }
 
 .buddy-workspace .question-recommendations { flex: 0 1 auto; max-height: 40%; overflow-y: auto; margin-bottom: 0; }
+
+.prompt-editor { position: relative; display: flex; min-height: 0; min-width: 0; flex: 1; overflow: hidden; background: white; border: 1px solid #cfdcd7; border-radius: 8px; container-type: inline-size; }
+.prompt-editor aside { display: none; flex: 0 0 204px; width: 204px; background: #f6f8f8; border-right: 1px solid var(--line); overflow: auto; padding-bottom: 8px; }
+.prompt-editor.show-files aside { display: block; }
+.prompt-editor aside strong { display: block; font-size: 10px; color: #546761; text-transform: uppercase; letter-spacing: 1px; padding: 14px 14px 9px; }
+.prompt-editor aside strong:nth-of-type(2) { border-top: 1px solid var(--line); margin-top: 12px; }
+.prompt-editor aside button { width: 100%; padding: 5px 12px; justify-content: start; min-height: 30px; background: transparent; border: 0; border-radius: 0; font-size: 12px; font-weight: 450; text-align: left; }
+.prompt-editor aside button:hover { background: #e8eeeb; }
+.prompt-editor aside button[aria-current=true] { background: #dceee9; color: #085a50; box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+.prompt-editor aside button:focus-visible { outline-offset: -3px; }
+.prompt-editor aside svg { color: #35769b; }
+.prompt-editor aside .modified::after { content: ""; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.prompt-editor aside nav { display: block; padding: 0; }
+.prompt-editor aside nav button { display: block; min-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #52645f; }
+.prompt-main { min-width: 0; display: flex; flex-direction: column; flex: 1; }
+.prompt-bar, .prompt-status { display: flex; align-items: center; gap: 4px; background: #f8faf9; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.heading-actions .prompt-bar { order: -1; margin-left: auto; background: transparent; border: 0; padding: 0; }
+.prompt-bar { justify-content: flex-end; }
+.prompt-bar button { white-space: nowrap; }
+.header-page:has(.prompt-bar) { flex-wrap: nowrap; }
+@media (max-width: 480px) {
+  .header-page:has([data-missing="talk"]) { gap: 4px; }
+  .header-page:has([data-missing="talk"]) h1 { font-size: 18px; }
+  .heading-actions button[data-missing="talk"] { padding-inline: 6px; }
+  .header-page:has(.prompt-bar) { gap: 4px; }
+  .header-page:has(.prompt-bar) h1 { font-size: 18px; }
+  .heading-actions .prompt-bar button.primary { padding-inline: 6px; font-size: 11px; }
+  .header-account .account-button { max-width: 41vw; padding-inline: 3px; gap: 6px; }
+}
+.prompt-bar button { min-height: 30px; padding: 6px; font-size: 12px; border: none; }
+.prompt-bar button:not(.primary) { background: transparent; }
+.prompt-bar button:hover:not(.primary), .prompt-bar button[aria-pressed=true] { background: #e1efeb; color: var(--accent); }
+.prompt-bar button.primary { padding: 6px 11px; }
+.prompt-status { border: 0; border-top: 1px solid var(--line); gap: 14px; padding: 5px 12px; font-size: 11px; color: #52645f; }
+.prompt-status span:first-child { flex: 1; overflow-wrap: anywhere; }
+qff-prompt-pane { flex: 1; min-height: 0; }
+.prompt-editor .cm-editor { height: 100%; font-size: 12px; color: #23394a; }
+.prompt-editor .cm-editor.cm-focused { outline: none; }
+.prompt-editor .cm-scroller { overflow: auto; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; line-height: 1.5; }
+.prompt-editor .cm-content { padding: 10px 0 32px; }
+.prompt-editor .cm-line { padding: 0 12px; }
+.prompt-editor .cm-gutters { border-right: 1px solid #edf1ef; color: #667a78; background: #fafbfb; }
+.prompt-editor .cm-lineNumbers .cm-gutterElement { min-width: 38px; padding-right: 9px; }
+.prompt-editor .cm-activeLine, .prompt-editor .cm-activeLineGutter { background: #eef7f4; }
+.prompt-editor .cm-search button, .prompt-editor .cm-search input { min-height: 26px; width: auto; padding: 3px 6px; font-size: 12px; }
+.prompt-editor .cm-search input[type=checkbox] { min-height: auto; }
+.prompt-editor .cm-search label { display: inline; }
+.prompt-editor .cm-panels-top { border-color: var(--line); background: #f6f8f8; }
+.prompt-editor .cm-search .cm-button { background: white; color: #28433b; border: 1px solid #cbd8d3; border-radius: 4px; text-transform: capitalize; font-weight: 500; }
+.prompt-editor .cm-search .cm-button:hover { background: #e1efeb; }
+.prompt-editor .cm-search input:focus { outline: 2px solid #58b5a3; }
+.prompt-editor .cm-searchMatch { background: #ffdd8866; }
+.prompt-editor .cm-searchMatch.cm-searchMatch-selected { background: #ffd679; }
+dialog.twin-prompt[open] { display: flex; flex-direction: column; gap: 12px; width: min(1120px, calc(100vw - 24px)); height: 88dvh; padding: 16px; }
+@container (max-width: 679px) {
+  .prompt-editor aside { position: absolute; inset: 0 auto 0 0; z-index: 5; box-shadow: 6px 0 14px #163a2a12; }
+  .prompt-status span:nth-child(2) { display: none; }
+  .prompt-bar { gap: 1px; padding-inline: 3px; }
+  .prompt-bar button.primary { font-size: 11px; padding: 6px; }
+}
+@media (max-width: 600px) {
+  dialog.twin-prompt { padding: 10px; }
+}
