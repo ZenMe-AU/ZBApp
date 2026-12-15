@@ -4,6 +4,7 @@
  */
 import type { TwinAnswer, TwinMessage, TwinView } from "../../IDT/func/src/contracts.ts";
 import { keepDialogFocus } from "./dialogs.ts";
+import { icon } from "./icons.ts";
 import { historyKey, newExploration, parseHistory, type Turn, type Exploration, type ChatHistory } from "./digital-twin-history.ts";
 
 const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -35,6 +36,14 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
   }
   const actions = document.querySelector<HTMLElement>("#page-actions")!;
   actions.innerHTML = `<button type="button" class="icon-button twin-history-button" data-twin-history aria-label="Chat history" aria-haspopup="dialog" aria-controls="twin-history" aria-expanded="false" title="Chat history"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9h4M13 13h4"/></svg></button><button type="button" class="icon-button twin-settings-button" data-twin-settings aria-label="Digital twin settings" aria-haspopup="dialog" title="Digital twin settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button><button type="button" class="buddy-new" data-twin-new aria-label="New chat" title="New chat"><span aria-hidden="true">+</span><span class="buddy-new-label">New chat</span></button>`;
+  if (import.meta.env.DEV) {
+    const prompt = document.createElement("button");
+    prompt.type = "button";
+    prompt.textContent = "View Prompt";
+    prompt.setAttribute("aria-haspopup", "dialog");
+    prompt.onclick = () => void import("./prompt-editor.ts").then(m => m.openTwinPrompt());
+    actions.prepend(prompt);
+  }
   const historyButton = actions.querySelector<HTMLButtonElement>("[data-twin-history]")!;
   const newButton = actions.querySelector<HTMLButtonElement>("[data-twin-new]")!;
   const settingsButton = actions.querySelector<HTMLButtonElement>("[data-twin-settings]")!;
@@ -59,7 +68,7 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     <div class="twin-conversation">
       <div class="twin-messages" role="region" aria-label="Digital twin conversation" tabindex="0"><div class="twin-thread"></div></div>
       <div class="buddy-composer-shell"><form class="twin-composer buddy-compose"><label><span class="sr-only">Explore a scenario</span>
-        <textarea id="twin-message" maxlength="6000" rows="1" placeholder="Message your digital twin…" required></textarea></label><button class="primary buddy-send" type="submit">Send</button>
+        <textarea id="twin-message" maxlength="6000" rows="1" placeholder="Message your digital twin…" required></textarea></label><button class="primary buddy-send" type="submit">${icon("send")}<span class="sr-only">Send</span></button>
       </form></div>
     </div><span class="sr-only" data-twin-live role="status" aria-live="polite"></span>
     <dialog id="twin-history" class="twin-history" aria-labelledby="twin-history-title">

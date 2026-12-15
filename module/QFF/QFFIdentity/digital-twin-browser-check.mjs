@@ -69,6 +69,11 @@ try {
   await page.goto(`${frontend}/?profile=DT`);
   await page.getByRole("button", { name: "View my digital twin", exact: true }).click();
   await page.getByRole("heading", { name: "Synthetic Taylor’s digital twin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "View Prompt" }).click();
+  await page.locator(".twin-prompt .prompt-bar [aria-label=Reload]:enabled").waitFor();
+  assert.equal(await page.locator(".twin-prompt [data-file]").count(), 0);
+  assert.equal(await page.locator("qff-prompt-pane").evaluate(el => el.view.state.doc.toString()), await readFile(join(here, "prompts/digital-twin.md"), "utf8"));
+  await page.getByRole("button", { name: "Close prompt" }).click();
   assert.equal(provider.requests.length, 0, "Viewing the twin makes no LLM call");
   assert(requests.some(url => url.includes("/idt-api/v1/twin/DT")));
   assert(!requests.some(url => url.includes("/twin-source")), "The browser never reads twin sources directly");
@@ -79,7 +84,7 @@ try {
   assert.equal(await page.getByLabel("Use profile details", { exact: true }).isVisible(), false, "Secondary controls are absent from the conversation");
   assert.equal(await page.locator(".twin-toolbar, .twin-footnote").count(), 0);
   const send = async (question, reply, evidence = [], unknowns = [], status = "uncertain", check) => {
-    provider.replies.push(input => { check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true }));
+    provider.replies.push(input => { check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true, ...(unknowns.length ? {question: question.includes("Morgan") ? "How do you feel about sports cars?" : "What terms would you consider for a car sale?"} : {}) }));
     await page.getByRole("textbox", { name: "Explore a scenario", exact: true }).fill(question);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText(reply, { exact: true }).waitFor();
@@ -89,6 +94,10 @@ try {
     assert.doesNotMatch(JSON.stringify(input), /PRIVATE_PROFILE|PRIVATE_BUDDY|Synthetic Morgan/);
   });
   await page.getByText("Still needed", { exact: true }).waitFor();
+  const audit = JSON.parse((await readFile(join(temp, "DT/DT-twin-history.jsonl"), "utf8")).trim().split("\n").at(-1));
+  assert.equal(audit.scope, "preview");
+  assert.match(audit.reply, /Taylor likes sports cars/);
+  assert.equal(JSON.parse(await readFile(file("DT","missing-info"),"utf8")).questions[0].question, "What terms would you consider for a car sale?");
   await page.getByText("Sources used (1)", { exact: true }).click();
   await page.locator(".twin-evidence blockquote").getByText(preference.definition, { exact: true }).waitFor();
   const historyButton = page.getByRole("button", { name: "Chat history", exact: true });
@@ -224,7 +233,8 @@ try {
   await page.getByRole("button", { name: "Send", exact: true }).waitFor();
   await page.waitForFunction(() => !document.querySelector('.twin-composer button[type="submit"]').disabled);
   for (const [file, content] of originals) assert.equal(await readFile(file, "utf8"), content, "Twin never writes source profiles");
-  assert.deepEqual((await readdir(join(temp, "OT"))).filter(name => name.endsWith(".json")).sort(), ["OT-identity.json", "OT-properties.json", "OT-relations.json"]);
+  assert.deepEqual((await readdir(join(temp, "OT"))).filter(name => name.endsWith(".json")).sort(), ["OT-identity.json", "OT-missing-info.json", "OT-properties.json", "OT-relations.json"]);
+  assert.deepEqual(JSON.parse(await readFile(file("OT","missing-info"), "utf8")).questions.map(q => q.question), ["How do you feel about sports cars?"]);
   assert.deepEqual(errors, []);
   console.log("PASS: IDT API boundary, grounded/uncertain replies, independent review, external attribution, source freshness, source/Buddy preservation, profile switching, retry, reload and responsive keyboard UI.");
 } finally {
