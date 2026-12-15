@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createFixtureProfile, deleteProfile, readProfile } from "./repository.ts";
+import { readMatchingProfile, createFixtureProfile, deleteProfile, readProfile } from "./repository.ts";
 import { readTwinSource } from "./twin-source.ts";
 
 test("twin source is fresh, scoped, read-only and excludes private Buddy/contact/test state", async t => {
@@ -39,6 +39,9 @@ test("twin source is fresh, scoped, read-only and excludes private Buddy/contact
   assert.equal(latest.sources.at(-1)?.kind, "observation");
   assert.equal(latest.sources.at(-1)?.source_identity_id, "dealer-example");
   assert.doesNotMatch(JSON.stringify(latest), /REJECTED_TEXT/);
+  const research = await readTwinSource(folder, "DT", "research");
+  assert.deepEqual(research.sources.map(s => s.research_kind), ["interest"]);
+  assert.doesNotMatch(JSON.stringify(research), /PRIVATE_|SUPERSEDED|dealer-example|Finances/);
   assert.equal(await readFile(file("identity"), "utf8"), beforeIdentity);
   await assert.rejects(deleteProfile(folder, "DT", snapshot.profile_revision), { status: 412 });
   for (const change of [{ identity_id: "OTHER" }, { source_identity_id: "DT" }, { confidence: 2 }, { created_at: "not-a-date" }]) {
@@ -49,4 +52,25 @@ test("twin source is fresh, scoped, read-only and excludes private Buddy/contact
   await symlink(file("identity"), file("input"));
   await assert.rejects(readTwinSource(folder, "DT"), { status: 422 });
   await assert.rejects(readTwinSource(folder, "OTHER"), { status: 404 });
+});
+
+test("only active likes, dislikes and explicit goals reach matching and external research", async t => {
+  const root = await mkdtemp(join(tmpdir(), "qff-research-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const preferences = ["interest", "goal", "wish", "value", "boundary"].map((type, i) => ({
+    preference_id: crypto.randomUUID(), keyword: type, definition: i < 2 ? "Allowed" : "EXCLUDED",
+    kind: ["goal", "wish"].includes(type) ? "want" : type,
+    ...(["goal", "wish"].includes(type) ? { want_type: type } : {}),
+    personas: [{ persona: "", affinity: i ? 1 : -1 }],
+  }));
+  await createFixtureProfile({ external_id: "EX", identity: { name: "Example", occupation: "EXCLUDED" },
+    properties: { preferences }, relations: { relations: [] } }, root);
+  const folder = join(root, "EX");
+  const matching = await readMatchingProfile(folder, "EX");
+  const research = await readTwinSource(folder, "EX", "research");
+  assert.deepEqual(matching.profile.properties.preferences.map(p => p.keyword), ["interest", "goal"]);
+  assert.deepEqual(research.sources.map(s => s.research_kind), ["interest", "goal"]);
+  assert.doesNotMatch(JSON.stringify([matching, research]), /EXCLUDED/);
+  assert.match(JSON.stringify(await readTwinSource(folder, "EX", true)), /EXCLUDED/);
+  assert.equal((await readProfile(folder, "EX")).profile.properties.preferences.length, 5);
 });

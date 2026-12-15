@@ -4,7 +4,7 @@
  */
 
 import { app, type HttpHandler } from "@azure/functions";
-import { resolveContactId, createContact, readContact, readContacts, updateContact, addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
+import { resolveContactId, createContact, readContact, readContacts, updateContact, addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readMatchingProfile, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
 import { BuddyService } from "./buddy.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
 import { readTwinSource } from "./twin-source.ts";
@@ -17,7 +17,7 @@ app.http("twinSource", {
   route: "v1/profiles/{externalId}/twin-source", methods: ["GET"], authLevel: "anonymous",
   handler: fixtureOnly(async request => {
     const id = resolveFixtureIdentityId(request.params.externalId);
-    return { headers: { "Cache-Control": "no-store" }, jsonBody: await readTwinSource(await resolveProfileFolder(id), id, request.query.get("include_profile") === "1") };
+    return { headers: { "Cache-Control": "no-store" }, jsonBody: await readTwinSource(await resolveProfileFolder(id), id, request.query.get("scope") === "research" ? "research" : request.query.get("include_profile") === "1") };
   }),
 });
 
@@ -124,6 +124,7 @@ app.http("readProfile", {
   handler: fixtureOnly(async (request) => {
     const id = resolveFixtureIdentityId(request.params.externalId);
     const folder = await resolveProfileFolder(id);
+    if (request.query.get("scope") === "matching") return { jsonBody: await readMatchingProfile(folder, id) };
     return { jsonBody: await readProfile(folder, id) };
   }),
 });

@@ -170,6 +170,27 @@ export async function migratePreferences(root = fixtureRoot) {
   }
 }
 
+// External research shares the same allowlist as Matcher. Keep the owner payload separate.
+export function matchingPreference(p: { kind?: unknown; want_type?: unknown; superseded_by?: unknown }) {
+  return !p.superseded_by && (p.kind === "interest" || (p.kind === "want" && p.want_type === "goal"));
+}
+
+export async function readMatchingProfile(folder: string, id: string) {
+  await verifyIdentityOwner(folder, id);
+  const identity = JSON.parse(await readFile(join(folder, id + "-identity.json"), "utf8")) as Identity;
+  const path = join(folder, id + "-properties.json");
+  const stat = await lstat(path);
+  if (!stat.isFile() || stat.size > 5 * 1024 * 1024) throw new RequestError(422, "Invalid preference source.");
+  const data = parsePreferences(await readFile(path, "utf8"), id);
+  const preferences = (data.preferences as unknown as Preference[]).filter(matchingPreference).map(p => ({
+    preference_id: p.preference_id, kind: p.kind, want_type: p.want_type, keyword: p.keyword, definition: p.definition,
+    personas: p.personas.map(({ persona, affinity }) => ({ persona, affinity })),
+  }));
+  return { profile_revision: etag(JSON.stringify(preferences)), profile: {
+    identity: { identity_id: id, name: identity.name }, properties: { identity_id: id, preferences },
+  } };
+}
+
 export async function readProfile(folder: string, id: string) {
   await verifyIdentityOwner(folder, id);
   const read = (kind: string) => readFile(join(folder, `${id}-${kind}.json`), "utf8");

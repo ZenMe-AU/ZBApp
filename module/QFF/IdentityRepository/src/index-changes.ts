@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fixtureRoot, profileIds, RequestError, resolveProfileFolder, verifyIdentityOwner } from './repository.ts';
+import { matchingPreference, fixtureRoot, profileIds, RequestError, resolveProfileFolder, verifyIdentityOwner } from './repository.ts';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const record = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -38,7 +38,7 @@ export async function indexSource(id: string, root = fixtureRoot) {
   }
   for (const pref of properties.preferences) {
     if (!record(pref) || typeof pref.preference_id !== 'string' || !/^[a-z0-9_-]{1,120}$/i.test(pref.preference_id)) throw new RequestError(422, 'Index preference ID is invalid.');
-    if (pref.superseded_by) continue;
+    if (!matchingPreference(pref)) continue;
     if (typeof pref.keyword !== 'string' || typeof pref.definition !== 'string' || !pref.definition.trim()) throw new RequestError(422, 'Index preference text is invalid.');
     // Context and affinity affect freshness, but do not enter the primary semantic embedding.
     add(`preference:${pref.preference_id}`, 'preference', `${pref.keyword}: ${pref.definition}`, [pref.kind, pref.want_type, pref.personas]);
