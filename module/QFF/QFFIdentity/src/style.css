@@ -656,3 +656,15 @@ dialog.twin-prompt[open] { display: flex; flex-direction: column; gap: 12px; wid
   .attribute-filters label { min-height: 44px; align-items: center; }
   .attribute-table { min-height: 0; }
 }
+
+dialog.organizer[open] { display: flex; flex-direction: column; width: min(570px, calc(100% - 32px)); max-height: 88dvh; }
+.organizer div { overflow: auto; font-size: 14px; overflow-wrap: anywhere; line-height: 1.5; }
+.organizer section { padding: 10px 0 14px; border-top: 1px solid var(--line); }
+.organizer section p { margin: 4px 0 12px; color: #566962; white-space: pre-line; }
+.organizer strong { display: block; margin: 8px 0 2px; }
+.organizer strong:not(:first-child) { color: #126657; }
+.organizer .dialog-actions { margin-top: 16px; flex-wrap: wrap; }
+.organizer .reviewing::before { display: inline-block; content: ""; width: 8px; height: 8px; background: currentColor; border-radius: 50%; margin-right: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .organizer .reviewing::before { animation: buddy-dot 1.2s infinite; }
+}
