@@ -79,9 +79,14 @@ export async function readMissingInfo(folder: string, id: string) {
   });
   return { revision: etag(raw), data: parse(raw, id) };
 }
-async function update(folder: string, id: string, fn: (data: MissingInfo) => void | Promise<void>) {
+async function update(folder: string, id: string, fn: (data: MissingInfo) => void | Promise<void>, revision?: string) {
   await verifyIdentityOwner(folder, id);
-  await replaceJson(file(folder, id), async raw => { const data = parse(raw, id); await fn(data); return data; },
+  await replaceJson(file(folder, id), async raw => {
+    if (revision && revision !== etag(raw)) throw new RequestError(412, "Missing Info changed. Please retry.");
+    const data = parse(raw, id);
+    await fn(data);
+    return data;
+  },
     { initial: JSON.stringify(empty(id)), private: true, maxBytes: 5 * 1024 * 1024 });
 }
 export async function recordMissingInfo(folder: string, id: string, input: unknown) {
@@ -414,4 +419,59 @@ export async function registerExpertQuestions(folder: string, id: string, input:
     }
   });
   return { created, ...await listMissingInfoQuestions(folder, id, new URLSearchParams()) };
+}
+
+// Buddy has already written the user-facing follow-up. Do not send it to a second model.
+export type QuestionReview = {
+  revision?: string;
+  priorities: { id: string; priority: 1 | 2 }[];
+  followUps: string[];
+};
+export async function applyChatQuestions(folder: string, id: string, answers: { id: string; source: string; quote: string }[], question?: string, review?: QuestionReview) {
+  await update(folder, id, data => {
+    const now = new Date().toISOString();
+    const rows = data.buddy_questions ??= buddyQuestions(data);
+    for (const answer of answers) {
+      const row = rows.find(q => q.id === answer.id);
+      if (!row) throw new RequestError(412, "Missing Info changed. Please retry.");
+      for (const q of data.questions.filter(q => row.source_ids.includes(q.question_id) && q.status === "open")) {
+        // A source shared by multiple questions may still have unanswered parts.
+        if (rows.some(other => other !== row && other.source_ids.includes(q.question_id) && !other.last_answered_at)) continue;
+        q.status = "resolved";
+        q.resolved_at = now;
+        q.evidence = [{ source: answer.source, quote: answer.quote }];
+      }
+      row.last_answered_at = now;
+    }
+    for (const change of review?.priorities ?? []) {
+      const row = rows.find(r => r.id === change.id);
+      if (!row) throw new RequestError(412, "Missing Info changed. Please retry.");
+      for (const q of data.questions) {
+        if (q.status === "open" && row.source_ids.includes(q.question_id)) q.priority = change.priority;
+      }
+    }
+    for (const text of [...(question ? [question] : []), ...review?.followUps ?? []]) {
+      const key = questionKey(text);
+      if (rows.some(row => row.id === key)) continue;
+      const question_id = randomUUID();
+      data.questions.push({ question_id, question: text.trim(), status: "open", first_seen_at: now, updated_at: now, ...(text === question ? { asked_at: now } : {}) });
+      rows.push({ id: key, source_ids: [question_id], question: text.trim(), created_at: now });
+    }
+  }, review?.revision);
+}
+
+// Each occurrence is a new source. Never reopen an answered question or edit its evidence.
+export async function appendTwinQuestions(folder: string, id: string, questions: string[]) {
+  await update(folder, id, data => {
+    const rows = data.buddy_questions ??= buddyQuestions(data);
+    const now = new Date().toISOString();
+    for (const question of questions) {
+      const existing = rows.find(row => normalQuestion(row.question) === normalQuestion(question));
+      if (existing && !data.questions.some(q => existing.source_ids.includes(q.question_id) && q.status === "open")) continue;
+      const question_id = randomUUID();
+      data.questions.push({ question_id, question, status: "open", first_seen_at: now, updated_at: now });
+      if (existing) existing.source_ids.push(question_id);
+      else rows.push({ id: questionKey(question), question, source_ids: [question_id], created_at: now });
+    }
+  });
 }

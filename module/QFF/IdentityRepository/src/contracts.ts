@@ -175,10 +175,12 @@ export interface BuddyConversation {
   turns: BuddyTurn[];
 }
 export type SavedBuddyProposal = BuddyProposal & {
+  priority?: 1 | 2;
   conversation_id: string;
   request_id: string;
   created_at: string;
-  status: "pending" | "approved" | "archived" | "dismissed";
+  resolved_at?: string;
+  status: "pending" | "resolved" | "approved" | "archived" | "dismissed";
   original_identity_update?: IdentityUpdateProposal["identity_update"];
   original_preference?: PreferenceInput;
   original_category?: BuddyCategory;

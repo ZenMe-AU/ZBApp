@@ -6,6 +6,7 @@
 import { app, type HttpHandler } from "@azure/functions";
 import { resolveContactId, createContact, readContact, readContacts, updateContact, addPreference, createFixtureProfile, deletePreference, deleteProfile, profileIds, readMatchingProfile, readProfile, RequestError, resolveFixtureIdentityId, resolveProfileFolder, updateIdentity, updatePreference } from "./repository.ts";
 import { BuddyService } from "./buddy.ts";
+import { organizeProfile } from "./profile-organizer.ts";
 import { buddyAvailability, openAICompatibleBuddy } from "./buddy-provider.ts";
 import { readTwinSource } from "./twin-source.ts";
 
@@ -279,5 +280,13 @@ app.http("expertMissingInfo", {
   handler: fixtureOnly(async request => {
     const id = resolveFixtureIdentityId(request.params.externalId);
     return { jsonBody: await registerExpertQuestions(await resolveProfileFolder(id), id, await readJsonBody(request)) };
+  }),
+});
+
+app.http("organizeProfile", {
+  route: "v1/profiles/{externalId}/buddy/organize", methods: ["POST"], authLevel: "anonymous",
+  handler: fixtureOnly(async request => {
+    const id = resolveFixtureIdentityId(request.params.externalId);
+    return { jsonBody: await organizeProfile(await resolveProfileFolder(id), id, await readJsonBody(request), () => openAICompatibleBuddy()) };
   }),
 });

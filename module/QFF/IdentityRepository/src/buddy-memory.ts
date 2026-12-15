@@ -60,7 +60,7 @@ function parseMemory(text: string, id: string): BuddyMemory {
           || typeof t.feedback.target_request_id !== "string"
           || !c.turns.slice(0, index).some(source => source.request_id === t.feedback!.target_request_id && source.status === "complete" && !!source.reply)))
         || (t.usage !== undefined && (!Array.isArray(t.usage) || t.usage.some(u => !validUsage(u))))))
-    || value.proposals.some(p => !p || typeof p.proposal_id !== "string" || !["pending", "approved", "archived", "dismissed"].includes(p.status) || !validContactUpdate(p)
+    || value.proposals.some(p => !p || typeof p.proposal_id !== "string" || !["pending", "resolved", "approved", "archived", "dismissed"].includes(p.status) || !validContactUpdate(p)
       || (p.archived_at !== undefined && typeof p.archived_at !== "string")
       || (p.target_contact_id !== undefined && (typeof p.target_contact_id !== "string" || !contactIdPattern.test(p.target_contact_id)))
       || (p.history !== undefined && (!Array.isArray(p.history) || p.history.some(h => !h || !["archived", "restored"].includes(h.action) || typeof h.at !== "string"))))) {
