@@ -6,7 +6,7 @@
     "QFF_FIXTURE_MODE": "1",
     "QFF_AI_MODE": "live",
     "LLM_BASE_URL": "https://qff-embed-dev-er04l.openai.azure.com/openai/v1",
-    "LLM_MODEL": "gpt-5.4-mini",
+    "LLM_MODEL": "gpt-4.1-mini",
     "LLM_API_KEY": "",
     "LLM_TIMEOUT_MS": "60000",
     "LLM_CONTEXT_WINDOW_TOKENS": "",
