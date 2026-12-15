@@ -2,7 +2,7 @@
 
 ## Shared LanceDB demo
 
-On first start, `pnpm start` copies [demo-lancedb](demo-lancedb) into the local `.data` directory. The snapshot includes the four saved Experts and 439 indexed sources from the 19 [synthetic identities](../Identities). Open the working copy in DBCode with LanceDB → Local Directory → `module/QFF/QFFRepository/.data`. The profile JSON lives in `module/QFF/Identities`. The Identity Repository API reads that directory.
+On first start, `pnpm start` copies [demo-lancedb](demo-lancedb) into the local `.data` directory. The snapshot includes the four saved Experts and 441 indexed sources from the 19 [synthetic identities](../Identities). Open the working copy in DBCode with LanceDB → Local Directory → `module/QFF/QFFRepository/.data`. The profile JSON lives in `module/QFF/Identities`. The Identity Repository API reads that directory.
 
 Existing databases stay intact. To inspect this snapshot alongside an existing database, copy `demo-lancedb` to a separate local directory and open that copy in DBCode. The snapshot is static. New searches still need a compatible embedding deployment and configured AI providers. Never commit a working database or a developer's sync checkpoint.
 
