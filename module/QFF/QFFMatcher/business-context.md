@@ -17,19 +17,21 @@ flowchart LR
   LLM["LLM provider"]
   Specialist <-->|"Search and inspect"| UI
   UI <-->|"Criteria, minimum match and findings"| Expert
-  Expert <-->|"Request and assessed identity IDs"| Matcher
-  Identity -->|"Active preferences only"| Matcher
+  Expert <-->|"Criteria, assessed IDs and quoted exclusions"| Matcher
+  Identity -->|"Active likes, dislikes and goals"| Matcher
   Matcher -->|"One query embedding"| Embedding
   Matcher <-->|"Vector search and relevance order"| QFF
-  Matcher <-->|"One batched condition assessment"| LLM
+  Matcher <-->|"Fresh condition assessment"| LLM
   Matcher -->|"Register unanswered Expert conditions"| Questions
 ```
 
 ## Decisions and explanation
 
-1. Load all current fixture identities through Identity Repository APIs. Include only active preferences and signed context affinities; exclude profile attributes and relations even when requested; do not read private Buddy conversations or contact notes.
+Conditional searches explain excluded personal attributes using excerpts of the original request. Attribute-only requests yield no eligible conditions. Mixed requests evaluate only the remaining preferences. Product-specific timing and budgets belong to the goal they qualify.
+
+1. Load all current fixture identities through Identity Repository APIs. Include only active interests, explicit goals and their signed context affinities; exclude profile attributes and relations even when requested; do not read private Buddy conversations or contact notes.
 2. Embed the query and rank identities/sources using QFF Repository. Similarity is an ordering aid, not a match score. Stale or unindexed identities remain eligible; no top-k pruning is applied.
-3. For Expert, interpret the target conditions and evaluate each as matched, not matched or unknown in one batch. Validated exact-definition plans may be reused; candidate facts are evaluated afresh.
+3. For Expert, interpret the target conditions and evaluate each as matched, not matched or unknown in one batch. The repository snapshot is read on each request. A threshold-only change can reuse the last verified judgments for five minutes when that snapshot is unchanged.
 4. Validate each known assessment's exact quotation against its owning identity's sources. Invalid outputs remain errors, not negative matches.
 5. Evaluate required AND/OR gates and calculate score/coverage in code. Return IDs, explanations, evidence, conditions, scores, unknowns and explicit errors to Expert.
 

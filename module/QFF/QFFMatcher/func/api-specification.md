@@ -41,7 +41,7 @@ Returns service name and provider configuration availability. It makes no model 
 
 ## Source and operating constraints
 
-Local fixture mode is required. Ordinary fixture IDs are used, without user-level security filtering or pairwise mapping. Source collection projects active preferences only; attributes, relations, scripted test personas and Buddy state are not matching evidence. IDT follow-up may answer from profile facts and attributed observations, but only preferences determine its Research matching status.
+Local fixture mode uses ordinary fixture IDs. Matcher requests `GET /api/v1/profiles/{id}?scope=matching`. Only active interests and explicit goals are eligible. External IDT research follows the same restriction. Missing Info registration still deduplicates questions inside Identity Repository.
 
 Matcher never approves or changes identity facts. It can register unanswered preference questions through the existing Missing Info API when requested. It does not persist executions/results or retry AI automatically; Expert separately owns saved Research snapshots. A response ID is not a saved execution. Source loading and model assessment failures remain explicit.
 
@@ -50,3 +50,9 @@ Matcher never approves or changes identity facts. It can register unanswered pre
 Use `evaluation_mode: "conditions"` for required/optional preference conditions, scores and coverage. Optional `match_threshold` (0–100) overrides percentage wording; the default is 80. `record_missing_info: true` registers applicable unknown preference questions through Identity Repository. A known classification requires an exact owned **preference** quotation; non-preference citations are rejected.
 
 `plan.conditions: []` is valid when the request contains no eligible preference criteria, for example “Who lives in Brisbane?”. Each evaluated identity returns `insufficient_info`, score and coverage 0, an unknown required status and no condition rows. This is a completed out-of-scope search, not a provider failure, and generates no Missing Info questions. Zero support never becomes a confirmed match even with a zero minimum. Missing willingness to make friends is unknown (not dislike); student status and residence do not contribute a score.
+
+## Threshold changes
+
+Every conditional request reloads the candidate snapshot. Matcher can reuse the last complete batch in this process for up to five minutes from its initial assessment. Reuse requires a different threshold, the same exact definition and an identical fingerprint of candidates, revisions and eligible sources. The same threshold triggers fresh evaluation. A changed snapshot, read error, expired batch or service restart also prevents reuse.
+
+On a hit, `assessment_cache_hit` is 1 and both `ai_calls` and `embedding_calls` are 0. Matcher checks the evidence again and applies the current score policy. The separate `plan_cache_hit` metric only indicates reuse of a validated interpretation. A fresh evaluation can still differ from earlier model judgments.

@@ -20,17 +20,18 @@ flowchart LR
   LLM["LLM providers"]
   Specialist <-->|"Criteria, minimum score and findings"| UI
   UI <-->|"Configuration, execution and results"| Expert
-  Expert <-->|"Matching request and grounded assessments"| Matcher
-  Identity -->|"Current active preferences"| Matcher
+  Expert <-->|"Criteria, evidence and ignored attributes"| Matcher
+  Identity -->|"Active likes, dislikes and goals"| Matcher
   QFF -->|"Semantic ordering"| Matcher
   Matcher -->|"Unanswered Expert conditions"| Identity
-  Matcher <-->|"One batched assessment per search"| LLM
+  Matcher <-->|"Fresh search assessment"| LLM
   Expert <-->|"Ask twin; narrow or enrich"| IDT
-  Identity -->|"Identity and attributed observations"| IDT
+  Identity -->|"Research · likes, dislikes and goals"| IDT
   IDT <-->|"Grounded response and verification"| LLM
   Expert <-->|"Save and reopen research manifests"| Config
   Expert <-->|"Expert configuration CRUD; save and reopen research results"| QFF
   QFF <-->|"Persist and retrieve records"| Lance
+  IDT -->|"Append history, questions and pending suggestions"| Identity
 ```
 
 Expert has no direct LLM or Identity Repository dependency. Matcher handles discovery; IDT handles representation. Buddy remains the identity user's assistant inside Identity Repository, not an Expert agent.
@@ -53,7 +54,7 @@ The question uses a full-width, vertically resizable row. A compact control bar 
 
 Match score is the weighted fraction of known applicable conditions that are fulfilled, with weight 1 per condition by default. It is not probability. Unknown optional conditions are excluded from the denominator, while coverage reports how much is known. Required failures or unknown required gates prevent a confirmed match, irrespective of the minimum.
 
-Matcher uses one query embedding and one batched AI assessment. Current semantic ranking does not remove fixture identities from consideration. Separate Ask twin/narrowing operations invoke IDT; these calls are not included in the one Matcher assessment count. Unverifiable responses remain failed checks.
+Fresh searches use one query embedding and one batched AI assessment. Changing only the minimum score can reuse the last verified judgments for five minutes if all source data remains unchanged. Current semantic ranking does not remove fixture identities from consideration. Separate Ask twin/narrowing operations invoke IDT; these calls are not included in the one Matcher assessment count. Unverifiable responses remain failed checks.
 
 Conditional Expert searches register unanswered conditions through Identity Repository's existing Missing Info/Buddy queue. Users discuss and approve changes in QFFIdentity. Search never directly approves facts. Updated sources are read on the next search, while the derived index refreshes asynchronously.
 

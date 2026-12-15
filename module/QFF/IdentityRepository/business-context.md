@@ -30,9 +30,9 @@ flowchart LR
   Records -->|"Latest owned context"| Buddy
   Buddy <--> Memory
   Buddy <-->|"Generate replies and proposals"| LLM
-  Buddy -->|"Apply reviewed updates"| Records
+  Buddy -->|"Explicit statements and approved Organizer changes"| Records
   Missing -->|"Dedicated question conversation"| Buddy
-  IDT -->|"Read twin source view"| API
+  IDT -->|"Read scoped sources and append events"| API
   Matcher -->|"Read profiles; match active preferences only"| API
   Matcher -->|"Register Expert gaps"| Missing
   Dashboard -->|"Read configured identity"| API
@@ -40,6 +40,7 @@ flowchart LR
   Capture --> Records
   Capture -->|"Coalesced revision notifications"| QFF
   Worker -->|"Read index source view"| API
+  API -->|"Append twin interactions"| History["Local twin history"]
 ```
 
 ## User outcomes and authority
@@ -60,7 +61,7 @@ Practical recommendation feedback such as Another suggestion or Not for now stay
 
 - **Buddy:** latest owned personal information, preferences/boundaries, contexts, contact notes and conversation/memory context through the existing Buddy mechanism.
 - **Matcher:** active preferences with kind and signed context affinities, projected from the existing profile response. Profile attributes and relations are excluded from matching. Private Buddy conversations, contact notes and pending proposals are excluded. Matcher can register knowledge gaps but cannot approve source facts.
-- **IDT:** the separate twin-source view, including identity information, preferences and attributed external observations. Buddy and IDT are not the same role.
+- **IDT:** owner preview can include profile and attributed observations. External research receives active interests and goals only. Buddy and IDT are not the same role.
 - **Embedding worker:** indexable profile fields/details and active preference text. Private conversations, contacts, relations and external observations are not indexed in this implemented slice.
 
 Questions from conditional Expert searches enter the existing identity-owned Missing Info/Buddy queue. Registration deduplicates questions and does not add a separate AI call per identity. Dashboard ingestion retains its existing Buddy question preparation behavior. User-approved answers can update the owner’s source records and resolve linked questions.

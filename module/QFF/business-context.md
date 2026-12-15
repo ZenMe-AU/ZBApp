@@ -32,19 +32,25 @@ flowchart LR
   Worker["Semantic Derivation<br/>Refresh changed embeddings"]
 
   Owner -->|"Maintain information; review and approve changes"| IdentityUI
-  IdentityUI -->|"Profile, preferences and contacts"| API
+  IdentityUI -->|"Profile, Attributes, Preferences, Goals and contacts"| API
   IdentityUI <-->|"Conversation and reviewed proposals"| Buddy
   API -->|"Latest owned context"| Buddy
-  Buddy -->|"Apply user-approved updates"| API
+  Buddy -->|"Validated direct statements and approved proposals"| API
   IdentityUI <-->|"Review gaps and discuss with Buddy"| Missing
-  Missing -->|"Questions for a dedicated conversation"| Buddy
+  Missing <-->|"Open questions and supported answers"| Buddy
   IdentityUI <-->|"View my digital twin"| IDT
-  API -->|"Identity, preferences and attributed observations"| IDT
+  API -->|"Owner preview · profile, preferences and observations"| IDT
+  API -->|"External research · likes, dislikes and goals"| IDT
 
+  IDT -->|"Append interaction history, questions and pending suggestions"| API
+  IdentityUI -->|"Settings gear · shared prompts, Buddy and Twin · own prompt only"| Prompts["Shared prompt files"]
+  Prompts --> Buddy
+  Prompts -->|"Owner preview"| IDT
+  Buddy -->|"Manual Profile Organizer review"| IdentityUI
   Specialist <-->|"Define, run and inspect research"| ExpertUI
   ExpertUI <-->|"Expert configuration, minimum match and findings"| Expert
-  Expert <-->|"Search criteria; evidence-based results"| Matcher
-  API -->|"Current active preferences only"| Matcher
+  Expert <-->|"Criteria, evidence and excluded attributes"| Matcher
+  API -->|"Active likes, dislikes and goals"| Matcher
   QFFRepo -->|"Semantic relevance ranking"| Matcher
   Matcher -->|"Unanswered Expert conditions"| Missing
   Expert <-->|"Ask twins; narrow or enrich findings"| IDT
@@ -85,11 +91,11 @@ Unknown conditions are excluded from that denominator. Evidence coverage separat
 - A satisfied required gate and a positive score at or above the chosen minimum yields Match. Zero supported preferences never yields a confirmed match, even with a 0% minimum.
 - Invalid or unverifiable model responses remain failed checks, not non-matches.
 
-An Expert search uses one batched Matcher AI assessment plus one query-embedding call. Ask twin and Research narrowing use separate IDT calls; Buddy also has its own calls. Expert itself does not directly call an LLM. Current vector search orders all fixture candidates and their sources; it does not prune the list to a top-k subset.
+A fresh Expert search uses one batched Matcher AI assessment and one query embedding. A threshold-only change can reuse the last verified assessment after checking current sources, skipping both calls. Ask twin and Research narrowing use separate IDT calls; Buddy also has its own calls. Expert itself does not directly call an LLM. Current vector search orders all fixture candidates and their sources; it does not prune the list to a top-k subset.
 
 ## Data and learning boundaries
 
-Identity Repository owns source JSON, Buddy conversations, archived proposals, contacts and Missing Info. Matcher reads profiles through the existing API but projects only active preferences with contexts/affinities into matching; display names are metadata. It excludes profile details and relations; it does not receive private Buddy conversations or owned contact notes. IDT uses its separate source view, including profile attributes and attributed external observations, for answers. Its Research match classification uses preferences only, with separate preference citations and the existing independent review. A matching result or twin answer never automatically becomes a confirmed identity fact.
+Identity Repository supplies Matcher and external IDT research with active interests (likes and dislikes) and explicit goals, including signed context affinities. Names are display metadata. Neither model receives personal attributes, observations, values, boundaries, wishes, outstanding questions or Buddy history from the profile. Owner preview and Buddy retain their separate access. A free-text goal or context can indirectly reveal a fact. Source filtering cannot prevent all such inferences.
 
 Expert conditional searches can register unanswered conditions in the existing identity-owned Missing Info/Buddy queue. Registration does not make an additional per-person AI call. The user can discuss a question with Buddy and approve a supported update. Missing Info/Buddy may still learn attributes, preferences or other information; learning a fact does not authorize matching on it. The next search reads the latest approved preferences; the embedding index catches up through periodic reconciliation.
 
@@ -97,7 +103,7 @@ QFF Repository owns Expert configurations, the derived vector index and saved re
 
 Semantic Derivation reads current sources through APIs and embeds changed text. Identity/source IDs and revisions keep records separate. This is minute-based snapshot reconciliation, not database-log CDC; worker polling adds another interval and generation time.
 
-The fixture set has seven identities: six enriched synthetic profiles and a sparse JIO control. Recent property, baby-product, car and broadband scenarios are labelled personal details in profile JSON, not separate structured preferences, so those details no longer establish matches. They are preserved without automatic conversion. See the [fixture verification report](./QFFExpert/fixture-testing.md) for measured results and measured limitations; the latest dated verification supersedes the initial run.
+The [19 synthetic profiles](./Identities/README.md) include six reviewed commercial profiles and a sparse JIO control. Available funds are attributes. Spending limits attached to purchase goals can contribute to matching.
 
 ## Wider ecosystem and planned work
 

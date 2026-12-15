@@ -129,3 +129,7 @@ pnpm start  # Port 7183 (loopback)
 4. Integrate with QFFIdentity (optional Public API calls for analyst insights)
 5. Test with fixture identities to verify no data leakage
 
+
+### Local preview prompt
+
+The owner preview reads [digital-twin.md](../../QFFIdentity/prompts/digital-twin.md) from the shared checkout on each request. Keep the relative file path available when running from dist. The local QFFIdentity **View Prompt** editor updates that file. IDT inserts the preview policy at `{{fixturePreviewPolicy}}`. The independent response review, source permissions and external research instructions remain in IDT.

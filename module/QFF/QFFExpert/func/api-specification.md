@@ -18,7 +18,7 @@ Request: `{ "identity_ids": ["DM", "ET"], "criteria": "Enjoys hiking", "question
 
 IDs must be unique, safe fixture IDs. Criteria and question are nonblank, each up to 6000 characters. Expert sends each ID to IDT `/api/v1/twin/{identityId}/research` with `{ criteria, question }`. Two workers query all requested IDs, preserving request order. An individual failure becomes an error finding; other answers still return. Returned identities must match the requested ID.
 
-IDT's research endpoint reads fresh profile, preference and external observation sources with `include_profile=1`. It uses a separate research prompt and structured assessment, sharing the existing provider, source adapter, local guard and per-identity busy guard. Owner-preview `/query` behavior is unchanged. Research treats all supplied fixture data as available; it does not introduce owner grants or production privacy infrastructure. Matcher summaries are displayed alongside findings but are **not** supplied as established facts to IDT.
+IDT research uses active likes, dislikes and goals only. It does not request profile details or observations. Owner preview uses a separate query route. Expert displays Matcher summaries without passing them to IDT as facts.
 
 Both model generation and independent review must approve source support. Match/non-match require exact source citations; insufficient information requires a concrete gap. Observations retain source identity and date and must stay attributed/unverified. The model is instructed to classify the criteria separately from answering the question.
 
