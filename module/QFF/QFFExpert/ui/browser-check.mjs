@@ -97,6 +97,7 @@ async function api(path, method = 'GET', body) {
 async function snapshot(dir, entries = {}) {
   for (const item of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, item.name);
+    if (item.name.endsWith('-twin-history.jsonl')) continue;
     if (item.isDirectory()) await snapshot(path, entries); else entries[path] = await readFile(path, 'utf8');
   }
   return entries;
@@ -280,6 +281,9 @@ try {
   assert.deepEqual(errors, []);
   assert(!requests.some(r => [ports.repo, ports.idt, ports.matcher, ports.expert, ports.storage].some(p => r.includes(`:${p}/`))), 'Browser calls only its Expert proxy');
   assert.doesNotMatch(JSON.stringify(aiRequests), /BUDDY_MUST_NOT_ENTER_RESEARCH/);
+  const auditFiles = (await readdir(temp, { recursive: true })).filter(path => path.endsWith('-twin-history.jsonl'));
+  assert(auditFiles.length > 0);
+  assert(auditFiles.some(path => path.includes('AA')));
   assert.deepEqual(await snapshot(temp), before, 'Search and questions must not mutate identity or Buddy files');
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.locator('#expert-mode').click();
@@ -449,7 +453,9 @@ try {
     const matched = await (await response).json();
     const finding = matched.findings.find(f => f.identity_id === 'AA');
     assert.equal(finding.evaluation.score, 50); assert.equal(finding.evaluation.threshold, Number(value)); assert.equal(finding.status, expected);
-    assert.equal(matched.metrics.ai_calls, 1);
+    assert.equal(matched.metrics.assessment_cache_hit, value === '80' ? 1 : 0);
+    assert.equal(matched.metrics.ai_calls, value === '80' ? 0 : 1);
+    assert.equal(matched.metrics.embedding_calls, value === '80' ? 0 : 1);
     await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   }
   await threshold.fill('50');

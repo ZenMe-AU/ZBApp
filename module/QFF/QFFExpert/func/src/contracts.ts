@@ -23,7 +23,7 @@ export interface Finding {
   input_revision?: string;
   observed_at: string;
 }
-export interface ResearchResult { request_id: string; complete: boolean; total_identities: number; findings: Finding[]; metrics?: Record<string, number>; warnings?: string[]; plan?: { target: string; interpretation: string; required: unknown; conditions?: unknown[] } }
+export interface ResearchResult { request_id: string; complete: boolean; total_identities: number; findings: Finding[]; metrics?: Record<string, number>; warnings?: string[]; plan?: { ignored_attributes?: string[]; target: string; interpretation: string; required: unknown; conditions?: unknown[] } }
 export interface SearchRequest { criteria: string; evaluation_mode?: 'conditions'; record_missing_info?: boolean; match_threshold?: number }
 export interface QueryRequest extends SearchRequest { identity_ids: string[]; question: string }
 export class ExpertError extends Error {

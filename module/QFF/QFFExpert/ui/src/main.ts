@@ -23,11 +23,8 @@ root.innerHTML = `
   </header>
   <main>
     <section class="results-panel" aria-label="Search results">
-      <form id="research-form" class="search-panel">
-        <label id="criteria-label" for="criteria">Who are you looking for?</label>
-        <textarea id="criteria" required maxlength="6000" rows="1" placeholder="Search identities by interests, preferences or needs…"></textarea>
-      </form>
       <div class="control-bar">
+        <label id="criteria-label" for="criteria">Who are you looking for?</label>
         <section id="expert-editor" class="expert-editor" aria-label="Expert settings"></section>
         <div class="search-status">
           <div class="search-progress">${progressMarkup}</div>
@@ -42,6 +39,10 @@ root.innerHTML = `
           <button class="primary" id="run" type="submit" form="research-form">Search</button>
         </div>
       </div>
+      <form id="research-form" class="search-panel">
+        <textarea id="criteria" required maxlength="6000" rows="1" placeholder="Search identities by interests, preferences or needs…"></textarea>
+      </form>
+      <p id="ignored-attributes" hidden></p>
       <div id="error" role="alert" hidden><span id="error-message"></span></div>
       <details id="research-trail" class="search-explanation" hidden><summary id="research-trail-title">Research trail</summary><ol id="research-trail-steps"></ol></details>
       <div id="grid" aria-label="Research findings"></div>
@@ -73,7 +74,7 @@ root.innerHTML = `
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const criteria = el<HTMLTextAreaElement>('criteria'), operation = el<HTMLSelectElement>('operation');
 const compact = window.matchMedia('(max-width: 700px)');
-let mode: 'expert' | 'research' = history.state?.qffMode === 'research' ? 'research' : 'expert';
+let mode: 'expert' | 'research' = new URL(location.href).searchParams.get('view') === 'research' ? 'research' : 'expert';
 el('reload-page').addEventListener('click', () => window.location.reload());
 let steps: ResearchStep[] = [];
 const workspaces = new Map<string, { rows: ResearchRow[]; steps: ResearchStep[]; criteria: string; status: string }>();
@@ -187,6 +188,10 @@ function renderRows() {
     const labels: Record<Operation, string> = { search: 'Search', expand: 'Find more people', narrow: 'Narrow candidates', ask: 'Ask twins' };
     for (const step of steps) { const item = addText(list, 'li', ''); addText(item, 'strong', labels[step.operation]); addText(item, 'p', step.question || step.criteria); }
   }
+  const ignored = [...steps].reverse().find(step => step.operation !== 'ask')?.result.plan?.ignored_attributes;
+  const note = el('ignored-attributes');
+  note.hidden = !Array.isArray(ignored) || !ignored.length;
+  note.textContent = note.hidden ? '' : 'Personal attributes excluded from matching — ' + ignored!.join(', ');
   // A failed follow-up does not revoke a confirmed match; a failed narrowing cannot confirm the new criteria.
   const visible = rows.filter(r => r.status === 'match' && (!r.error || [...steps].reverse().find(step => step.result.findings.includes(r.findings.at(-1)!))?.operation === 'ask'));
   grid.setGridOption('overlayNoRowsTemplate', steps.at(-1)?.result.complete === false ? '<div class="empty-grid"><strong>Search incomplete</strong><span>We couldn’t finish checking everyone. Please try again.</span></div>' : steps.at(-1)?.result.plan?.conditions?.length === 0 ? '<div class="empty-grid"><strong>Search by preferences</strong><span>Try “enjoys studying” instead of “is a student”. Student status and current residence do not count as matches.</span></div>' : steps.length ? '<div class="empty-grid"><strong>No confirmed matches yet</strong><span>Adjust your criteria or try another search.</span></div>' : mode === 'expert' ? '<div class="empty-grid"><strong>Find the right people</strong><span>Describe who you’re looking for, or choose a saved expert.</span></div>' : '<div class="empty-grid"><strong>Start a research question</strong><span>Search, refine your candidates, then ask their digital twins.</span></div>');
@@ -437,11 +442,19 @@ function displayMode() {
 for (const next of ['expert', 'research'] as const) el(`${next}-mode`).addEventListener('click', () => {
   if (busy || mode === next) return;
   workspaces.set(mode, { rows, steps, criteria: criteria.value, status: el('status-text').textContent || '' }); mode = next;
-  history.replaceState({ ...history.state, qffMode: mode }, '');
+  const url = new URL(location.href);
+  if ((url.searchParams.get('view') || 'expert') !== mode) {
+    url.searchParams.set('view', mode);
+    history.pushState(null, '', url);
+  }
   const saved = workspaces.get(mode); rows = saved?.rows || []; steps = saved?.steps || []; criteria.value = saved?.criteria || '';
   el('status-text').textContent = saved?.status || (mode === 'expert' ? 'Choose an expert or describe who it should find.' : 'Enter a research question to begin.');
   operation.value = 'search'; operation.dispatchEvent(new Event('change')); focused = undefined; pendingQuestion = undefined; inspector.close();
   el('error').hidden = true; showProgress(0, '', 'idle'); displayMode(); renderRows();
+});
+window.addEventListener('popstate', () => {
+  if (busy) { location.reload(); return; }
+  el(new URL(location.href).searchParams.get('view') === 'research' ? 'research-mode' : 'expert-mode').click();
 });
 displayMode(); renderRows();
 async function run(action: Operation, body: unknown) {
