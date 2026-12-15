@@ -453,6 +453,202 @@
         "proposal_id": "ea91a8d8-52f6-401a-95e3-ba5172ae3a44",
         "approved_at": "2026-12-08T00:39:59.894Z"
       }
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Brisbane CBD investment apartment purchase",
+      "definition": "I want to buy a residential investment apartment in Brisbane CBD for my university-aged child to live in, with rental use afterwards. My purchase budget is AUD 850,000. I plan to buy in 12 months, not within the next 6 months.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "cd3b43d7-c654-4de9-88fc-4ba9861e5a9d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Residential letting permission",
+      "definition": "A building permitting residential letting is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "a5673a05-1528-401e-818e-a9be23b3a7ae"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · University proximity",
+      "definition": "Proximity to a university is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "5155e13e-909d-4346-b98c-b40236ad6a7d"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Lender assessment",
+      "definition": "I will seek lender assessment before committing to the property purchase.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "c8047e29-2c88-4ac2-8e2c-1fe31d9ee9a2"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · No diaper subscription",
+      "definition": "I do not want a diaper subscription.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "d761aac4-ce4b-4d27-92c8-ac5014ef6b68"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Car · Car purchase",
+      "definition": "I intend to buy a car within 9 months. I have a budget of AUD 70,000 for the car.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "db18b8e2-5de1-4105-a219-39a62ab71fa0"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Battery-electric vehicle",
+      "definition": "I want a battery-electric vehicle.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "ccfa2364-689b-4599-85e1-7e0767da00b0"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Minimum five seats",
+      "definition": "I want at least five seats.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "a39a6d44-cdbd-4a5c-bc05-d08125d77efa"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Used car only",
+      "definition": "I will buy used only, not new.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "01cdc75d-c183-4cbd-ace1-84178db29d12"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Mandatory battery-health check",
+      "definition": "A documented battery-health check is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "457ad3f4-ec90-4dcb-aac9-bb2e29d9b3ce"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Luxury badge optional",
+      "definition": "A luxury badge is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "62a1c5ad-4214-4971-ac57-177b98064a7c"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Home broadband change",
+      "definition": "I want to change my home broadband service within 6 months. My budget is AUD 150 per month.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "18826329-ecf0-4399-b651-67767818be2d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Home broadband required speed",
+      "definition": "I need at least 500 Mbps.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "5cc7c786-3979-4139-9e58-f36cde88f53d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Home broadband data and contract terms",
+      "definition": "I need unlimited data and a month-to-month contract.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "fbb4af11-d0f6-4263-91d6-69271a82bcf3"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Reliable video calls",
+      "definition": "Reliable video calls are mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "612b5217-9a5a-4e20-b695-63284ff3bf6d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Bundled television",
+      "definition": "Bundled television is unnecessary.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "e8ef91d6-8c45-4619-a7b0-feb7c5246225"
     }
   ]
 }

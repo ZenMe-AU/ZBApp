@@ -13,3 +13,7 @@ contacts/
 *-input.json
 *-input.json.lock
 *-input.json.*.tmp
+*-organizer-sources.json
+*-organizer-sources.json.lock
+*-organizer-sources.json.*.tmp
+*-twin-history.jsonl

@@ -1,6 +1,6 @@
 # Synthetic identities for local testing
 
-The repository currently includes 19 local profiles. The 12 profiles below were added on 13 December 2026 with 118 explicit preferences. All new names, biographies and preferences are synthetic. The existing AP, DM, ET, LO, MR, SC and JIO records were preserved.
+The repository currently includes 19 local profiles. The 12 profiles below were added on 13 December 2026 with 118 explicit preferences. All new names, biographies and preferences are synthetic. The six original commercial profiles now have reviewed, structured scenario data. JIO remains a sparse control.
 
 Each directory uses the established format:
 
@@ -30,9 +30,9 @@ The profiles were created and read back through Identity Repository's existing `
 
 ## Matching policy and checks
 
-Matcher reads these profiles through Identity Repository, using active preferences only. Names are display metadata. Residence, student status, occupation and other attributes cannot establish a match. The original profiles' commercial `identity.details` remain attribute-only controls; they were not converted to preferences. A missing preference remains unknown, and an explicit dislike is not positive evidence.
+Matcher reads these profiles through Identity Repository, using active preferences only. Names are display metadata. Residence, student status, occupation and other attributes cannot establish a match. For AP, DM, ET, LO, MR and SC, 24 mixed scenarios were reviewed with Buddy. Existing circumstances such as available deposits remain in `identity.details`. A standalone available budget is an attribute. A price limit or deadline attached to a purchase goal stays with that goal. Product characteristics and exceptions are recorded as interests with positive, negative or neutral affinity. A current purchase habit alone does not establish future intent. A missing preference remains unknown, and an explicit dislike is not positive evidence.
 
-The commercial scenarios each request one required preference and four optional preferences. Their recorded facts support five, four or three conditions; the other conditions have explicit contrary preferences. The **expected** scores are therefore 100, 80 and 60 under the current equal-weight formula. These are test assertions, never inputs to the AI or stored identity scores. Actual AI results and any failures are recorded by the live check.
+The commercial scenarios each request one required preference and four optional preferences. For the 12 benchmark profiles above, their recorded preferences support five, four or three conditions; the other conditions have explicit contrary preferences. The **expected** scores are therefore 100, 80 and 60 under the current equal-weight formula. These are test assertions, never inputs to the AI or stored identity scores. Actual AI results and any failures are recorded by the live check.
 
 Run from the repository root with Identity Repository, QFF Repository and Matcher running:
 
@@ -40,7 +40,7 @@ Run from the repository root with Identity Repository, QFF Repository and Matche
 pnpm --dir module/QFF/QFFMatcher/func test:fixtures
 ```
 
-This performs 20 live requests across 10 scenarios: four purchasing domains, conversational diaper wording, shared leisure interests, golf/dislike, friendship willingness, language-study interest and attribute-only exclusion. Commercial scenarios run at 50%, 80% and 100%. The test checks exact matched IDs, expected scores, source evidence, stable interpretation across threshold changes and the sparse JIO control. It disables Missing Info recording and does not modify profiles. Calls use the configured AI provider and incur normal provider usage.
+This performs 21 live requests across 11 scenarios covering four purchasing domains, conversational diaper wording, shared leisure interests, golf/dislike, friendship willingness, language-study interest, golf with an excluded wealth attribute and attribute-only exclusion. Commercial scenarios run at 50%, 80% and 100%. For sequential threshold changes with identical data, the test requires zero additional AI and embedding calls. The test checks exact matched IDs, expected scores, source evidence, stable interpretation across threshold changes and the sparse JIO control. It disables Missing Info recording and does not modify profiles. Calls use the configured AI provider and incur normal provider usage.
 
 The full report defaults to `/tmp/qff-fixture-matching-results.json`. Set `MATCHER_TEST_REPORT` to retain another report or `MATCHER_TEST_SCENARIO` to run one named scenario. The scenarios are in [fixture-scenarios.json](../QFFMatcher/func/testing/fixture-scenarios.json). Edited profiles may legitimately invalidate their expectations. These cases are a regression/demo set, not a population-scale accuracy benchmark.
 

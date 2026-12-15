@@ -27,8 +27,8 @@
       "preference_id": "bfd17ea8-0fee-40c7-819f-fa0a519e400e"
     },
     {
-      "keyword": "Buying within six months",
-      "definition": "I do not want to buy within six months; I plan to wait at least twelve months.",
+      "keyword": "Home purchase within six months",
+      "definition": "I do not want to buy a home within six months; I plan to wait at least twelve months.",
       "kind": "want",
       "personas": [
         {

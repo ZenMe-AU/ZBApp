@@ -196,6 +196,264 @@
         }
       ],
       "preference_id": "bf2d1e6b-4bd6-4b44-9889-21a1275ef940"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Relocate from Melbourne",
+      "definition": "I plan to relocate from Melbourne.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "430ac1fb-081a-454b-ac2f-128261081331"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Buy first home in Brisbane CBD",
+      "definition": "I plan to buy my first home, a studio apartment in Brisbane CBD. My purchase budget is AUD 550,000. I plan to buy in 18 months, not within the next 6 months. This is for my own use, not an investment.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "d6212b77-9dc1-495b-bb3a-8d26d1e4d04a"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Arrange work after relocation",
+      "definition": "I need to arrange work after relocation.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "1762b4d9-b2fd-4900-a3b6-b71f2102b16d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Mandatory public transport access",
+      "definition": "Public transport access is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "c934daff-7c52-4186-bf3e-8d001a317935"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Optional spare bedroom",
+      "definition": "A spare bedroom is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "27f4735b-e000-433f-a7d9-45e279ff5341"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Baby products · Stroller gift purchase",
+      "definition": "I am buying a stroller as a gift for my niece, with a budget of AUD 200.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "ecdd2281-48f4-48af-b806-8e18e3490efa"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Diaper subscription refusal",
+      "definition": "I do not want a diaper subscription.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "0a378758-854c-4252-854f-f698d9980ace"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Safety-compliant stroller",
+      "definition": "A safety-compliant stroller is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "1585d665-db3f-471e-823e-68fc141a40bc"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Stroller colour optional",
+      "definition": "The colour is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "eaa3cd69-3876-43b2-8171-8d2a217f8d59"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Regular diaper purchases",
+      "definition": "I have no plans for regular disposable diaper purchases.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "7edb57b0-31ed-4ac0-9b63-727d3fd1a57a"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Car · Car purchase",
+      "definition": "I intend to buy a car within 12 months. My budget is AUD 45,000 for the car.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "bfc2cfe1-0f6c-4762-9244-517f7276a68b"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Used battery-electric car with at least five seats",
+      "definition": "I want a used battery-electric vehicle with at least five seats.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "2ea62806-bbda-4b6b-8ced-1ca3bf237c46"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Will not buy a new car",
+      "definition": "I will not buy new.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "f3d40c49-1fee-48b7-9cab-0b8c54fb6feb"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Affordable running costs required",
+      "definition": "Affordable running costs are mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "c5ab1de5-e9b0-46c5-9ef0-8a24ac66f73b"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Luxury badge optional",
+      "definition": "A luxury badge is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "9f4a84fd-172d-4b42-bb36-fd6aeec60abe"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Home broadband change",
+      "definition": "I want to change my home broadband service within 6 months. My budget is AUD 70 per month and I will not spend AUD 90.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "118ae778-7bb9-4290-bf88-ba814307d0f9"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Broadband speed",
+      "definition": "I need 100 Mbps, not 250 Mbps.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "75b8e467-2264-475b-9f28-c74f7a41cbc0"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Broadband data",
+      "definition": "Affordable unlimited broadband data is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "888c1a2b-8a94-4f78-9a54-fbb3e04d181a"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · 12-month contract discount",
+      "definition": "I prefer a 12-month contract discount.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "4a6be6b6-307f-48d5-9755-47f4ad30acb5"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Month-to-month contract",
+      "definition": "I do not prefer month-to-month.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "b1bb9377-bd02-43d5-80fa-e09be38adef4"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Optional bundled television",
+      "definition": "Bundled television is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "0ff17744-4998-469b-9882-4fd677c94289"
     }
   ]
 }

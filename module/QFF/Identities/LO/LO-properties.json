@@ -533,6 +533,188 @@
         }
       ],
       "preference_id": "fe3cf913-3cbb-4bf2-b711-a550f9251fe0"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Brisbane CBD commercial office purchase",
+      "definition": "I want to purchase a commercial office investment property in Brisbane CBD. My purchase budget is AUD 900,000. I plan to buy in 18 months, not within the next 6 months.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "4ae00781-51fa-4b56-94bf-5491673a8af0"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · No residential apartment",
+      "definition": "I do not want a residential apartment.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "1b227764-4a64-4ae4-a6f9-a1883aab0a10"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Commercial use approval mandatory",
+      "definition": "Commercial use approval is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "c1752998-b018-443b-9ccf-e309b23823ca"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Train station proximity optional",
+      "definition": "Proximity to a train station is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "2a95c071-e954-4dea-9819-9c716902cac8"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Fragrance-free diapers",
+      "definition": "I prefer fragrance-free diapers.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "70523e81-3913-4219-b677-a45151d5dd1d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Monthly diaper delivery",
+      "definition": "I prefer monthly diaper delivery by subscription. My diaper budget is AUD 130 per month.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "fdd3cfc6-105a-497d-9d94-f04e96536ccf"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Plant-based diapers",
+      "definition": "I do not prefer plant-based diaper materials. Price and absorbency matter more.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "79638ed0-de75-409d-98ab-8536995c8a72"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Reliable overnight fit",
+      "definition": "Reliable overnight fit is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "82bf9215-4e14-49f3-af71-50c55ec803e3"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Matching nursery decor optional",
+      "definition": "Matching nursery decor is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "a83d6496-1341-464f-a577-a02fa201a8d7"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Car · Car purchase",
+      "definition": "I intend to buy a car within 6 months. My budget is AUD 65,000 and I will buy new only.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "2ab81111-a448-496a-be17-05bd50123965"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Diesel SUV",
+      "definition": "I want a new diesel SUV with seven seats.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "4716d4ed-f562-4dae-9760-054c2f0604f5"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Towing capacity mandatory",
+      "definition": "Towing capacity is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "e60fac19-dd1e-4926-a16a-2dcf8f5cbfc5"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Leather seats optional",
+      "definition": "Leather seats are optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "67f2573e-dc47-4cab-8874-bc4c79df9b17"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Battery-electric car",
+      "definition": "I do not want a battery-electric vehicle.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "217849b1-48cb-4c01-a57f-4c82ce0a49eb"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband change",
+      "definition": "I do not intend to change my home broadband contract within the next 6 months.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "4999210b-7a17-4efb-9811-4e31cf12ae53"
     }
   ]
 }

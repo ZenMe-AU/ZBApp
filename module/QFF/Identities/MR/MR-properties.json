@@ -200,6 +200,225 @@
         }
       ],
       "preference_id": "20c879c5-86a5-43b9-ac34-088291b18571"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · Buy a house on the Sunshine Coast",
+      "definition": "I want to buy a house on the Sunshine Coast within 3 months. My purchase budget is AUD 1,200,000.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "5772fbd5-4e29-4808-b910-92a830c5db62"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · No Brisbane CBD purchase or investment",
+      "definition": "I do not want to buy or invest in Brisbane CBD.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "99e01276-d5ba-4b52-88ee-4377c1b3f8d3"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · No apartment",
+      "definition": "I do not want an apartment.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "835449d9-7e47-4c72-a3e0-2918aec5fb0a"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Detached house with garden mandatory",
+      "definition": "A detached house with a garden is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "d7c48eee-abea-4ba7-b79c-b8bac2f2f468"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Swimming pool optional",
+      "definition": "A swimming pool is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "7c965fb1-6d2b-4a23-bfca-40237c0d72ff"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Regular diaper purchases",
+      "definition": "I have no plans for regular diaper purchases or a diaper subscription.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "41e37795-8099-45e8-b456-35a99b400e01"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Car · Car purchase",
+      "definition": "I intend to buy a car within 12 months. My car budget is AUD 80,000.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "fea133f6-72de-47b4-a66e-f2822b8fb6e2"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Used petrol sports coupe",
+      "definition": "I want a used petrol sports coupe.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "00cbeda7-75bd-41de-99b6-8b1cb79841d1"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Two seats",
+      "definition": "Two seats are sufficient; I do not need five seats.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "d2e0d334-92e8-491e-b493-a3aac9c7fd40"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Battery-electric vehicle",
+      "definition": "I do not want a battery-electric vehicle.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "701808e5-725b-46b7-8944-7b4ae222ac45"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · New car",
+      "definition": "I will not buy new.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "4e70f373-727a-4563-bc6c-d7c1afd98632"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Mechanical inspection",
+      "definition": "Mechanical inspection is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "77a69ae6-d6df-4cc0-8ab6-fb5f41de6a7f"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Premium sound system",
+      "definition": "A premium sound system is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "ccceeb43-4057-490f-b477-e7ae956c09f9"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Home broadband change",
+      "definition": "I want to change my home broadband service within 6 months. My budget is AUD 100 per month.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "b0ba354b-a13f-4765-ba87-6cbfca2d42fc"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Minimum speed",
+      "definition": "I need at least 250 Mbps.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "7cd70d35-31fd-4cdb-aaac-20304d60a748"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Unlimited data mandatory",
+      "definition": "Unlimited data is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "1e9d4f7d-2b1e-429b-88c5-c574c1dd50ae"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · 24-month contract discount",
+      "definition": "I prefer a 24-month contract discount rather than month-to-month service.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "28554876-edcb-485e-9156-4622592c6203"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Gaming router optional",
+      "definition": "A gaming router is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "d6903bbb-69da-4af8-ad49-f58d3d602c19"
     }
   ]
 }

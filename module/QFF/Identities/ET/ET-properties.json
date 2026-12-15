@@ -193,6 +193,275 @@
         }
       ],
       "preference_id": "94055009-44ee-4ea2-869f-111337e60bd1"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Property · First home apartment in Brisbane CBD",
+      "definition": "I want to buy my first home, an apartment in Brisbane CBD, within 6 months. My purchase budget for the apartment is AUD 480,000.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "64dbc3a9-7fe4-4b72-936d-e5b4dd0d39ea"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Owner-occupier apartment mandatory",
+      "definition": "An owner-occupier apartment is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "5361a836-ccec-4d48-ac65-beca2a5aa1d7"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Property · Separate study area optional",
+      "definition": "A separate study area is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "987d0725-bd3a-4e45-91ce-1761cb0858ac"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Baby products · Buy disposable diapers regularly for newborn",
+      "definition": "I plan to buy disposable diapers regularly for the newborn. My diaper budget is AUD 80 per month.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "8eb5d83b-7250-4562-be8b-5e4da6dc4864"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Fragrance-free diapers",
+      "definition": "I prefer fragrance-free diapers.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "627a2d5c-4efa-481a-ae8c-04f90c053103"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Monthly diaper subscription",
+      "definition": "I do not want a monthly diaper subscription.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "ecf52477-3dda-4d2a-a339-4a302a664484"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Buy packs as needed",
+      "definition": "I prefer buying packs as needed.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "53546e4e-74f2-4aac-85bd-5a81ff078e51"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Baby products · Lightweight stroller budget",
+      "definition": "I need a lightweight stroller, budget AUD 250.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "e17505d2-d938-4f0a-8252-12dda8714e26"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Consider second-hand baby furniture",
+      "definition": "I will consider second-hand baby furniture.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "b4c99fe0-5556-4709-b8f7-bc39edb4dd06"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Baby products · Plant-based diapers",
+      "definition": "I prefer plant-based diaper materials.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "18d1bd9a-4e14-4ea4-872a-55384a9bc73c"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Car · Car purchase",
+      "definition": "I intend to buy a car within 12 months. My budget is AUD 28,000.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "5f36e52c-e7cc-477d-bd78-7604950b602f"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Used hybrid preference",
+      "definition": "I want a used hybrid.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "41ad9f4b-9762-4c8d-9816-500e8f56fc79"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Battery-electric rejection",
+      "definition": "I do not want a battery-electric vehicle.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "c04f57ba-b212-4d2b-90cc-35a675c9bac1"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Minimum five seats",
+      "definition": "The car must have at least five seats.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "577ba1bb-220a-4e4d-aee1-035a35cdb4bc"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · New car rejection",
+      "definition": "I will not buy new.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": -1
+        }
+      ],
+      "preference_id": "e0adda8e-98d3-476f-8f9f-2557df22875b"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Mandatory service history",
+      "definition": "A documented service history is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "7d3d72a2-7d5f-4232-bcef-ccf98e0a150d"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Car · Colour optional",
+      "definition": "The colour is optional.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "261697f4-c3cd-4181-9e7a-b7c09d517dc3"
+    },
+    {
+      "kind": "want",
+      "want_type": "goal",
+      "keyword": "Home broadband change",
+      "definition": "I want to change my home broadband service within 3 months. My budget is AUD 70 per month and I will not spend AUD 90.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "b8bebc91-3fc5-49e2-8e7d-ca4152574a63"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Broadband speed requirement",
+      "definition": "I need 100 Mbps and do not need 250 Mbps.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "cad0862d-973a-4798-aeca-ae93045031c8"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Unlimited data and month-to-month contract",
+      "definition": "I want unlimited data and a month-to-month contract.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "01924549-700d-4865-93b6-d36156fb669e"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Low cost mandatory",
+      "definition": "Low cost is mandatory.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 1
+        }
+      ],
+      "preference_id": "a3fe2c14-a7e1-4413-bee4-e543c8d560cc"
+    },
+    {
+      "kind": "interest",
+      "keyword": "Broadband · Landline unnecessary",
+      "definition": "A landline is unnecessary.",
+      "personas": [
+        {
+          "persona": "",
+          "affinity": 0
+        }
+      ],
+      "preference_id": "51c8288d-0946-4323-957e-12e85e3bdc09"
     }
   ]
 }
