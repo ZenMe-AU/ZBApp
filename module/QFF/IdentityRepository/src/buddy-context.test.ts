@@ -28,6 +28,20 @@ const response = (updates: unknown[] = []) => ({ async complete() { return { rep
 const update = (extra = {}) => ({ target_contact_id: "ET", field: "location", value: "Sydney", evidence: "She moved to Sydney", reason: "You stated a new location.", ...extra });
 const approve = (p: ContactUpdateProposal) => ({ proposal_id: p.proposal_id, revision: p.revision, confirmed: true });
 
+test("later replies see a failed save notice alongside the earlier assistant reply", async t => {
+  const { folder, buddy } = await setup(t);
+  const first = await buddy.chat(folder, "DM", request("I enjoy golf."), { async complete() {
+    return { reply: "Saved!", suggestions: [], profile_updates: [{ source: 999, kind: "like", label: "Golf" }] };
+  } });
+  assert(first.notice);
+  await buddy.chat(folder, "DM", { ...request("Did you save that?"), conversation_id: first.conversation_id }, { async complete(_system, input: any) {
+    const previous = input.messages.find((m: any) => m.role === "assistant" && m.content === "Saved!");
+    assert.equal(previous.persistence_notice, first.notice);
+    assert.equal(input.profile.preferences.length, 0);
+    return { reply: "It is not in your saved preferences.", suggestions: [] };
+  } });
+});
+
 test("each generation sees fresh identity, boundaries, contacts and all memory without name or count gates", async t => {
   const { folder, other, buddy } = await setup(t);
   const first = await buddy.chat(folder, "DM", request("Tell me about Elliot"), response());
@@ -84,11 +98,14 @@ test("a contact fact supports review, archive/restore, edited approval and idemp
   assert.equal(persisted.status, "approved"); assert.equal(persisted.original_contact_update?.value, "Sydney");
 });
 
-test("contact updates reject unknown targets, fabricated evidence and invalid fields, and suppress repeats", async t => {
+test("contact updates discard unknown targets, fabricated evidence and invalid fields without hiding the reply", async t => {
   const { folder, buddy } = await setup(t);
   for (const raw of [update({ target_contact_id: "FOREIGN" }), update({ field: "owner_identity_id" }), update({ field: "age", value: -8 }), update({ evidence: "Not said" }), update({ field: "name", value: null })]) {
     const result = await buddy.chat(folder, "DM", request("She moved to Sydney"), response([raw]));
-    assert(result.error); assert.equal(result.proposals.length, 0);
+    assert.equal(result.error, undefined);
+    assert.equal(result.reply, "Review this contact update.");
+    assert.match(result.notice!, /couldn't confirm whether/);
+    assert.equal(result.proposals.length, 0);
   }
   const first = await buddy.chat(folder, "DM", request("She moved to Sydney"), response([update(), update()]));
   assert.equal(first.proposals.length, 1);
@@ -204,7 +221,7 @@ test("new contact duplicates are suppressed and concurrent/manual additions cann
   assert.equal((await readContacts(folder, "DM")).length, 3);
 });
 
-test("new contact output and approval validate names, user evidence, fields and ownership metadata", async t => {
+test("new contact output discards invalid generated data while approval still validates input", async t => {
   const { folder, buddy } = await setup(t);
   for (const [identity, extra] of [
     [{ name: "Josh", owner_identity_id: "ET" }, {}], [{ name: "Josh", identity_id: "../ET" }, {}],
@@ -213,7 +230,10 @@ test("new contact output and approval validate names, user evidence, fields and 
     [{ name: "Josh" }, { target_contact_id: "ET" }],
   ] as [unknown, Record<string, unknown>][]) {
     const result = await buddy.chat(folder, "DM", introduceJosh(), newContactProvider(identity, extra));
-    assert(result.error); assert.equal(result.proposals.length, 0);
+    assert.equal(result.error, undefined);
+    assert.equal(result.reply, "Save Josh as a new contact? Review the recommendation first.");
+    assert.match(result.notice!, /couldn't confirm whether/);
+    assert.equal(result.proposals.length, 0);
   }
   const result = await buddy.chat(folder, "DM", introduceJosh(), newContactProvider());
   const p = result.proposals[0]; assert(p.proposal_type === "contact_create");

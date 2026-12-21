@@ -84,7 +84,10 @@ try {
   assert.equal(await page.getByLabel("Use profile details", { exact: true }).isVisible(), false, "Secondary controls are absent from the conversation");
   assert.equal(await page.locator(".twin-toolbar, .twin-footnote").count(), 0);
   const send = async (question, reply, evidence = [], unknowns = [], status = "uncertain", check) => {
-    provider.replies.push(input => { check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true, ...(unknowns.length ? {question: question.includes("Morgan") ? "How do you feel about sports cars?" : "What terms would you consider for a car sale?"} : {}) }));
+    provider.replies.push(input => { check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true, ...(unknowns.length ? { gaps: [{
+      question: question.includes("Morgan") ? "How do you feel about sports cars?" : "What terms would you consider for a car sale?",
+      missing_information: unknowns[0], reason: "Needed to assess the scenario.",
+    }] } : {}) }));
     await page.getByRole("textbox", { name: "Explore a scenario", exact: true }).fill(question);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText(reply, { exact: true }).waitFor();

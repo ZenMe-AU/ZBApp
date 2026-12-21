@@ -14,12 +14,12 @@ const invalid = () => new RequestError(422, "The digital twin source records are
 // Read only the documented source files. Buddy, contacts and test narratives never enter IDT.
 export async function readTwinSource(folder: string, id: string, includeProfile: boolean | "research" = false) {
   const sources: { id: string; kind: "identity" | "preference" | "observation"; text: string;
-    research_kind?: "interest" | "goal"; source_identity_id?: string; source_type?: string; created_at?: string; status?: string; confidence?: number }[] = [];
+    research_kind?: "interest" | "goal" | "wish"; source_identity_id?: string; source_type?: string; created_at?: string; status?: string; confidence?: number }[] = [];
   if (includeProfile === "research") {
     const { profile, profile_revision } = await readMatchingProfile(folder, id);
     for (const p of profile.properties.preferences) sources.push({
       id: "preference:" + p.preference_id, kind: "preference" as const,
-      research_kind: p.kind === "interest" ? "interest" : "goal",
+      research_kind: p.kind === "interest" ? "interest" : p.want_type,
       text: p.keyword + ": " + p.definition + "\nContexts and signed affinities: " + JSON.stringify(p.personas),
     });
     return { identity_id: id, display_name: profile.identity.name || id, identity_revision: profile_revision,

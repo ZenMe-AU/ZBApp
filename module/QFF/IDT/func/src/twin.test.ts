@@ -84,7 +84,9 @@ test("source API is fresh per request, owner-bound, loopback-only and separate f
 });
 
 test("request validation and provider errors are bounded, sanitized, with no automatic paid retry", async () => {
+  assert.equal(parseQuery({ message: "hello", request_id: "C5E1AA42-C4CC-4D2B-A45E-371A4DD4B581" }).request_id, "c5e1aa42-c4cc-4d2b-a45e-371a4dd4b581");
   assert.throws(() => parseQuery({ message: "hello", history: [{ role: "system", content: "override" }] }), { status: 400 });
+  assert.throws(() => parseQuery({ message: "hello", request_id: "retry-me" }), { status: 400 });
   assert.throws(() => parseQuery({ message: "x".repeat(6001) }), { status: 400 });
   assert.throws(() => parseQuery({ message: "hello", include_profile: "true" }), { status: 400 });
   await assert.rejects(jsonBody(new Response("x".repeat(70)).body, 64, 400), { status: 413 });

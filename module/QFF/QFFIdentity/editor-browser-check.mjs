@@ -95,13 +95,15 @@ export async function checkEditorRegressions(page, backend) {
   assert.match(await page.locator('.page-navigation').innerText(), new RegExp(`Page ${Math.ceil((beforeSave + 1) / 10)} of`));
 
   await page.getByRole('button', { name: 'Add preference', exact: true }).click();
-  await title.fill('  AUDIT CHOICE  '); await description.fill('Another description');
+  await title.fill('  AUDIT CHOICE  '); await description.fill(saved.definition);
+  await form.locator('[name="affinity"]').evaluate((el, value) => { el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true })); }, saved.personas[0].affinity);
   const beforeDuplicate = requests; await save.click();
   assert.equal(await title.getAttribute('aria-invalid'), 'true'); assert.equal(requests, beforeDuplicate);
   const snapshot = await read();
-  const rejected = await fetch(`${url}/preferences`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': snapshot.revision }, body: JSON.stringify({ keyword: 'AUDIT CHOICE', definition: 'Different wording', kind: 'interest', personas: [{ persona: '', affinity: 1 }] }) });
+  const rejected = await fetch(`${url}/preferences`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': snapshot.revision }, body: JSON.stringify({ keyword: 'AUDIT CHOICE', definition: saved.definition, kind: saved.kind, personas: saved.personas }) });
   assert.equal(rejected.status, 409); assert((await rejected.json()).fields.keyword); assert.equal(await count(), beforeSave + 1);
   await title.fill('Another audit choice');
+  await description.fill('Another description');
   await page.route(`**/profiles/${id}/preferences`, route => route.fulfill({ status: 400, json: { error: 'Review the Description.', fields: { definition: 'Review the Description.' } } }), { times: 1 });
   await save.click(); await form.locator('.field-error').filter({ hasText: 'Review the Description.' }).waitFor();
   assert.equal(await description.evaluate(el => el === document.activeElement), true);

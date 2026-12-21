@@ -7,6 +7,11 @@
   --border: #e0e5e2;
   --muted: #64716a;
 }
+.info-dialog { width: 560px; max-width: calc(100% - 24px); max-height: 85dvh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 24px; color: inherit; }
+.info-dialog::backdrop { background: #192e2538; }
+.info-dialog h2 { margin-top: 0; }
+.info-dialog p, .info-dialog li { line-height: 1.5; font-size: 14px; overflow-wrap: anywhere; }
+.info-dialog button { min-height: 44px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
@@ -298,5 +303,3 @@ cite { display: block; margin-top: 8px; font-size: 11px; color: var(--muted); fo
 }
 
 #delete-expert { margin-right: auto; color: #913f30; }
-
-#ignored-attributes { margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }

@@ -1,15 +1,29 @@
 import { embeddingProvider, type Embedder } from 'qff-semantic-derivation/provider';
-import { MatcherError, record, text, type CandidateSnapshot } from './contracts.ts';
+import { record, text, type CandidateSnapshot } from './contracts.ts';
 import { jsonBody } from './http.ts';
 
-export async function rankCandidates(snapshot: CandidateSnapshot, criteria: string, env = process.env, fetchFn: typeof fetch = fetch, embedder?: Embedder, metrics?: Record<string, number>): Promise<CandidateSnapshot> {
-  if (!snapshot.candidates.length) return snapshot;
+export interface RankedCandidateSnapshot extends CandidateSnapshot {
+  ranking: { mode: 'semantic' | 'unranked'; warning?: string };
+}
+
+const unrankedWarning = 'Semantic ranking was unavailable; every current candidate was evaluated in source order.';
+
+function unranked(snapshot: CandidateSnapshot): RankedCandidateSnapshot {
+  // Ranking is an attention aid only. Preserve every source and the repository's
+  // deterministic order when the optional semantic service is unavailable.
+  return { ...snapshot, candidates: snapshot.candidates.map(candidate => ({ ...candidate, sources: [...candidate.sources] })),
+    ranking: { mode: 'unranked', warning: unrankedWarning } };
+}
+
+export async function rankCandidates(snapshot: CandidateSnapshot, criteria: string, env = process.env, fetchFn: typeof fetch = fetch, embedder?: Embedder, metrics?: Record<string, number>): Promise<RankedCandidateSnapshot> {
+  if (!snapshot.candidates.length) return { ...snapshot, ranking: { mode: 'semantic' } };
   try {
     const base = new URL(env.QFF_REPOSITORY_API_URL || 'http://127.0.0.1:7182');
     if (!['http:', 'https:'].includes(base.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
       || base.username || base.password || base.search || base.hash) throw new Error('Invalid repository URL');
     const embeddingStarted = performance.now();
     const provider = embedder || await embeddingProvider(env);
+    if (metrics) metrics.embedding_calls = (metrics.embedding_calls ?? 0) + 1;
     const [vector] = await provider.embed([criteria]);
     if (metrics) metrics.embedding_query_ms = performance.now() - embeddingStarted;
     const vectorStarted = performance.now();
@@ -39,8 +53,8 @@ export async function rankCandidates(snapshot: CandidateSnapshot, criteria: stri
       return { ...candidate, sources: [...candidate.sources].sort((a, b) => (order.get(a.source_id) ?? Infinity) - (order.get(b.source_id) ?? Infinity)) };
     }).sort((a, b) => (rankings.get(a.identity_id)?.distance ?? Infinity) - (rankings.get(b.identity_id)?.distance ?? Infinity));
     if (metrics) metrics.candidate_collection_ms = performance.now() - collecting;
-    return { ...snapshot, candidates };
+    return { ...snapshot, candidates, ranking: { mode: 'semantic' } };
   } catch {
-    throw new MatcherError(503, 'Semantic search is unavailable. Check QFF Repository and the embedding provider settings, then retry.');
+    return unranked(snapshot);
   }
 }

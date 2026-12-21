@@ -2,6 +2,7 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { normalizeUsage, estimateCost } from "../../../ai-usage.mjs";
 import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
 import { jsonBody } from "./http.ts";
 import { record, text, MatcherError } from "./contracts.ts";
@@ -51,10 +52,12 @@ export function matchingProvider(env = process.env, fetchFn: typeof fetch = fetc
       // Keep provider-reported usage even when the generated assessment fails validation.
       if (record(envelope) && record(envelope.usage)) {
         const usage: Record<string, number> = {};
-        for (const key of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
-          const value = envelope.usage[key];
+        const normalized = normalizeUsage(envelope.usage);
+        for (const [key, value] of Object.entries({ prompt_tokens: normalized.input_tokens, completion_tokens: normalized.output_tokens, total_tokens: normalized.total_tokens, cached_input_tokens: normalized.cached_input_tokens })) {
           if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) usage[key] = value;
         }
+        Object.assign(usage, estimateCost(normalized, config.endpoint, config.model, env.QFF_MODEL_PRICING_JSON));
+        if (normalized.total_tokens !== undefined) usage.metered_calls = 1;
         if (Object.keys(usage).length) onUsage?.(usage);
       }
       if (!record(envelope) || !Array.isArray(envelope.choices)) throw new Error();

@@ -1,3 +1,4 @@
+import { recommendationCount as countRecommendations } from "./action-recommendations.ts";
 import { icon } from "./icons.ts";
 import { route, navigate } from "./routes.ts";
 /**
@@ -123,9 +124,9 @@ function renderRecommendationCount() {
   badge.hidden = !count;
   badge.textContent = count > 99 ? "99+" : String(count);
   button.setAttribute("aria-label", "Recommendations");
-  if (count) button.setAttribute("aria-description", `${count} recommendations awaiting review`);
+  if (count) button.setAttribute("aria-description", `${count} recommendations available`);
   else button.removeAttribute("aria-description");
-  button.title = count ? `${count} recommendations awaiting review` : "";
+  button.title = count ? `${count} recommendations available` : "";
 }
 function updateRecommendationCount(id: string, count: number) {
   if (state.id !== id || !state.snapshot) return;
@@ -137,7 +138,7 @@ async function refreshRecommendationCount(id: string) {
   const request = ++recommendationCountRequest;
   try {
     const data = await api<BuddyMemorySnapshot>(`/profiles/${encodeURIComponent(id)}/buddy/memory`);
-    if (request === recommendationCountRequest) updateRecommendationCount(id, data.memory.proposals.filter(p => p.status === "pending").length);
+    if (request === recommendationCountRequest) updateRecommendationCount(id, countRecommendations(data.memory));
   } catch { /* A failed badge refresh must not interrupt profile editing or imply zero recommendations. */ }
 }
 function account() {

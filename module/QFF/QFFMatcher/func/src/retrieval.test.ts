@@ -18,10 +18,21 @@ test('one query embedding ranks all fixtures and their own sources without dropp
   };
   const result=await rankCandidates(snapshot,'golf',{},fetchFn,embedder);
   assert.equal(calls,1);assert.deepEqual(result.candidates.map(c=>c.identity_id),['BB','AA','NEW']);
+  assert.equal(result.ranking.mode, 'semantic');
   assert.equal(result.candidates[0].sources[0].text,'Dislikes golf.');
   for(const candidate of result.candidates)assert.equal(candidate.sources.length,3);
   assert.equal(snapshot.candidates[0].identity_id,'AA');
   assert.equal((await rankCandidates(snapshot,'golf',{},async()=>Response.json({identities:[]}),embedder)).candidates.length,3);
-  await assert.rejects(rankCandidates(snapshot,'golf',{},async()=>new Response('SECRET',{status:500}),embedder), /Semantic search is unavailable/);
-  await assert.rejects(rankCandidates(snapshot,'golf',{QFF_REPOSITORY_API_URL:'https://example.com'},fetchFn,embedder), /Semantic search is unavailable/);
+  const metrics: Record<string, number> = { embedding_calls: 0 };
+  await rankCandidates(snapshot, 'golf', {}, async () => new Response('', { status: 500 }), embedder, metrics);
+  assert.equal(metrics.embedding_calls, 1, 'An index failure must not erase an already attempted embedding call');
+  for (const fallback of [
+    await rankCandidates(snapshot,'golf',{},async()=>new Response('SECRET',{status:500}),embedder),
+    await rankCandidates(snapshot,'golf',{QFF_REPOSITORY_API_URL:'https://example.com'},fetchFn,embedder),
+  ]) {
+    assert.equal(fallback.ranking.mode, 'unranked');
+    assert.match(fallback.ranking.warning!, /every current candidate/i);
+    assert.deepEqual(fallback.candidates.map(c => c.identity_id), ['AA', 'BB', 'NEW']);
+    assert.deepEqual(fallback.candidates.map(c => c.sources.map(s => s.source_id)), snapshot.candidates.map(c => c.sources.map(s => s.source_id)));
+  }
 });

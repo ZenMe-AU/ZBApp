@@ -24,7 +24,7 @@ test("manual additions and edits reject normalized duplicates without losing dis
   const first = await addPreference(folder, "TEST", (await read()).revision, original);
   const before = await read();
   for (const duplicate of [
-    { ...original, keyword: "  Curiosity  ", definition: "Other wording" },
+    { ...original, keyword: "  Curiosity  ", definition: "Learning about ideas" },
     { ...original, keyword: "Different title", definition: "LEARNING about ideas" },
   ]) await assert.rejects(addPreference(folder, "TEST", before.revision, duplicate), error => {
     assert(error instanceof RequestError); assert.equal(error.status, 409); assert(error.fields!.keyword.includes("Category and Context")); return true;
@@ -62,7 +62,7 @@ test("existing duplicate source records remain editable without accepting additi
   const after = await readProfile(folder, "LEGACY");
   assert.equal(after.profile.properties.preferences.length, 2);
   assert.deepEqual(after.profile.properties.preferences[1], before.profile.properties.preferences[1]);
-  await assert.rejects(addPreference(folder, "LEGACY", after.revision, { ...value, keyword: "Curiosity" }), { status: 409 });
+  await assert.rejects(addPreference(folder, "LEGACY", after.revision, { ...value, keyword: "Curiosity", definition: "Places and nature" }), { status: 409 });
 });
 
 test("creates, reads, updates and deletes preferences without losing IDs or signed contexts", async t => {

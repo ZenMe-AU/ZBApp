@@ -25,8 +25,9 @@ function validUsage(usage: BuddyUsage) {
     && [usage.context.characters, usage.context.messages, usage.context.memories, usage.context.preferences, usage.context.decisions].every(count)
     && (usage.context.character_limit === undefined || (count(usage.context.character_limit) && usage.context.character_limit > 0))
     && [usage.context.contacts, usage.context.available_contacts].every(v => v === undefined || count(v))
+    && (usage.tokens === undefined || [usage.tokens.cost_min_usd, usage.tokens.cost_max_usd].every(v => v === undefined || (typeof v === "number" && Number.isFinite(v) && v >= 0)))
     && (usage.tokens === undefined || (usage.tokens && typeof usage.tokens.model === "string"
-      && [usage.tokens.input_tokens, usage.tokens.output_tokens, usage.tokens.total_tokens, usage.tokens.cached_input_tokens, usage.tokens.reasoning_tokens, usage.tokens.context_window_tokens].every(v => v === undefined || count(v))));
+      && [usage.tokens.input_tokens, usage.tokens.output_tokens, usage.tokens.total_tokens, usage.tokens.cached_input_tokens, usage.tokens.reasoning_tokens, usage.tokens.context_window_tokens, usage.tokens.ai_calls, usage.tokens.metered_calls, usage.tokens.priced_calls].every(v => v === undefined || count(v))));
 }
 
 function validContactUpdate(p: SavedBuddyProposal) {
@@ -56,6 +57,7 @@ function parseMemory(text: string, id: string): BuddyMemory {
       || (c.missing_question_id !== undefined && (c.purpose !== "missing_info" || typeof c.missing_question_id !== "string" || !/^[a-f0-9]{24}$/.test(c.missing_question_id)))
       || c.turns.some((t, index) => !t || typeof t.request_id !== "string" || typeof t.content !== "string" || !["processing", "complete", "failed"].includes(t.status)
         || (t.recommendation !== undefined && typeof t.recommendation !== "boolean")
+        || (t.notice !== undefined && (typeof t.notice !== "string" || !t.notice.trim() || t.notice.length > 1000))
         || (t.feedback !== undefined && (!t.feedback || !Object.hasOwn(buddyFeedbackLabels, t.feedback.kind)
           || typeof t.feedback.target_request_id !== "string"
           || !c.turns.slice(0, index).some(source => source.request_id === t.feedback!.target_request_id && source.status === "complete" && !!source.reply)))

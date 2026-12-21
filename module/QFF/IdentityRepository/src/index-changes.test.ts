@@ -11,9 +11,12 @@ test('minute reconciliation coalesces direct edits, preserves lost acknowledgeme
   const save = (kind: string, value: unknown) => writeFile(join(root, 'AA', `AA-${kind}.json`), JSON.stringify(value));
   await save('identity', { identity_id: 'AA', name: 'Synthetic', details: [] });
   const preferences = [{ preference_id: 'p1', keyword: 'sport', definition: 'Golf', kind: 'interest', personas: [{ persona: '', affinity: 1 }] }];
-  const put = () => save('properties', { identity_id: 'AA', preferences: [...preferences, { preference_id: 'private', kind: 'value', keyword: 'NOT_INDEXED', definition: 'NOT_INDEXED' }] }); await put();
+  const put = () => save('properties', { identity_id: 'AA', preferences: [...preferences,
+    { preference_id: 'wish', kind: 'want', want_type: 'wish', keyword: 'Screen golf', definition: 'I wish I could try screen golf', personas: [] },
+    { preference_id: 'private', kind: 'value', keyword: 'NOT_INDEXED', definition: 'NOT_INDEXED' }] }); await put();
   await save('buddy', { secret: 'NOT_INDEXED' });
   let source = await indexSource('AA', root); assert.doesNotMatch(JSON.stringify(source), /NOT_INDEXED/);
+  assert(source.sources.some(s => s.source_id === 'preference:wish' && s.source_type === 'preference'));
   const first = source.sources.find(s => s.source_type === 'preference')!;
   preferences[0].personas[0].affinity = -1; await put();
   source = await indexSource('AA', root); const changed = source.sources.find(s => s.source_type === 'preference')!;

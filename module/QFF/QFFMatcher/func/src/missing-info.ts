@@ -13,7 +13,7 @@ export async function recordMatchingQuestions(result: MatchingResult, env = proc
     if (!evaluation || evaluation.required_status === 'not_matched') continue;
     // Unknown is unresolved, not disqualified. Keep questions even for sparse profiles;
     // only confirmed matches enter the default results list.
-    const questions = evaluation.conditions.filter(c => c.applicable && c.status === 'unknown').map(c => ({ question: c.question, condition: c.label, reason: c.explanation, priority: c.requirement === 'required' ? 2 : 1 }));
+    const questions = evaluation.conditions.filter(c => c.applicable && c.status === 'unknown' && c.scope !== 'unsupported').map(c => ({ question: c.question, condition: c.label, reason: c.explanation, priority: c.requirement === 'required' ? 2 : 1 }));
     if (!questions.length) continue;
     try {
       const response = await fetchFn(new URL(`/api/v1/profiles/${encodeURIComponent(row.identity_id)}/missing-info/expert`, base), { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ definition_hash, questions }) });

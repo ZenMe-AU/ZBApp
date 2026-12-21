@@ -1,3 +1,4 @@
+import { setupUsage } from "./usage.ts";
 import { AllCommunityModule, ModuleRegistry, createGrid, themeQuartz } from 'ag-grid-community';
 import type { Finding, ResearchResult } from '../../func/src/contracts.ts';
 import { currentCandidates, updateRows, type Operation, type ResearchRow } from './state.ts';
@@ -15,6 +16,8 @@ root.innerHTML = `
     <a class="brand" href="/" aria-label="QFF Expert home">QFF <strong>Expert</strong></a>
     <nav class="mode-tabs" aria-label="Workspace"><button id="expert-mode" type="button" aria-pressed="true">Expert</button><button id="research-mode" type="button" aria-pressed="false">Research</button></nav>
     <div class="research-actions" hidden><button id="browse-research" type="button">Saved research</button><button id="save-research" type="button" disabled>Save</button></div>
+    <button id="ai-usage" type="button" aria-haspopup="dialog">AI usage</button>
+    <button id="search-help" type="button" aria-label="Search help" aria-haspopup="dialog">ⓘ</button>
     <button id="reload-page" type="button" aria-label="Reload page" title="Reload page">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M21 10a9 9 0 1 0-1 6M21 4v6h-6" />
@@ -42,7 +45,6 @@ root.innerHTML = `
       <form id="research-form" class="search-panel">
         <textarea id="criteria" required maxlength="6000" rows="1" placeholder="Search identities by interests, preferences or needs…"></textarea>
       </form>
-      <p id="ignored-attributes" hidden></p>
       <div id="error" role="alert" hidden><span id="error-message"></span></div>
       <details id="research-trail" class="search-explanation" hidden><summary id="research-trail-title">Research trail</summary><ol id="research-trail-steps"></ol></details>
       <div id="grid" aria-label="Research findings"></div>
@@ -71,6 +73,15 @@ root.innerHTML = `
     <form id="save-research-form" hidden><label for="research-name">Research name</label><input id="research-name" required maxlength="120" autocomplete="off"><p>Save the criteria, results and questions as a version you can reopen.</p><button type="submit" class="primary">Save</button></form>
     <div id="research-list"></div>
   </dialog>`;
+const usage = setupUsage(document.getElementById('ai-usage') as HTMLButtonElement);
+const helpDialog = document.createElement('dialog');
+helpDialog.className = 'info-dialog';
+helpDialog.setAttribute('aria-label', 'Search help');
+helpDialog.innerHTML = '<h2>Search help</h2><p>Describe the interests, wishes or goals you want to find. Say which conditions are required and which are optional.</p><p>The score measures confirmed conditions out of all applicable conditions. Unknown information does not count as a match. Required conditions must be confirmed. Private attributes cannot be evaluated.</p><p>Save Expert keeps a reusable search. Open a saved expert and choose Save Expert to change its name or criteria.</p><button type="button">Close</button>';
+document.body.append(helpDialog);
+document.getElementById('search-help')!.onclick = () => helpDialog.showModal();
+helpDialog.querySelector('button')!.onclick = () => helpDialog.close();
+helpDialog.addEventListener('close', () => document.getElementById('search-help')!.focus());
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const criteria = el<HTMLTextAreaElement>('criteria'), operation = el<HTMLSelectElement>('operation');
 const compact = window.matchMedia('(max-width: 700px)');
@@ -188,13 +199,9 @@ function renderRows() {
     const labels: Record<Operation, string> = { search: 'Search', expand: 'Find more people', narrow: 'Narrow candidates', ask: 'Ask twins' };
     for (const step of steps) { const item = addText(list, 'li', ''); addText(item, 'strong', labels[step.operation]); addText(item, 'p', step.question || step.criteria); }
   }
-  const ignored = [...steps].reverse().find(step => step.operation !== 'ask')?.result.plan?.ignored_attributes;
-  const note = el('ignored-attributes');
-  note.hidden = !Array.isArray(ignored) || !ignored.length;
-  note.textContent = note.hidden ? '' : 'Personal attributes excluded from matching — ' + ignored!.join(', ');
   // A failed follow-up does not revoke a confirmed match; a failed narrowing cannot confirm the new criteria.
   const visible = rows.filter(r => r.status === 'match' && (!r.error || [...steps].reverse().find(step => step.result.findings.includes(r.findings.at(-1)!))?.operation === 'ask'));
-  grid.setGridOption('overlayNoRowsTemplate', steps.at(-1)?.result.complete === false ? '<div class="empty-grid"><strong>Search incomplete</strong><span>We couldn’t finish checking everyone. Please try again.</span></div>' : steps.at(-1)?.result.plan?.conditions?.length === 0 ? '<div class="empty-grid"><strong>Search by preferences</strong><span>Try “enjoys studying” instead of “is a student”. Student status and current residence do not count as matches.</span></div>' : steps.length ? '<div class="empty-grid"><strong>No confirmed matches yet</strong><span>Adjust your criteria or try another search.</span></div>' : mode === 'expert' ? '<div class="empty-grid"><strong>Find the right people</strong><span>Describe who you’re looking for, or choose a saved expert.</span></div>' : '<div class="empty-grid"><strong>Start a research question</strong><span>Search, refine your candidates, then ask their digital twins.</span></div>');
+  grid.setGridOption('overlayNoRowsTemplate', steps.at(-1)?.result.complete === false ? '<div class="empty-grid"><strong>Search incomplete</strong><span>We couldn’t finish checking everyone. Please try again.</span></div>' : steps.at(-1)?.result.plan?.conditions?.length === 0 ? '<div class="empty-grid"><strong>Search by preferences</strong><span>Describe the interests or intentions you want to find.</span></div>' : steps.length ? '<div class="empty-grid"><strong>No confirmed matches yet</strong><span>Adjust your criteria or try another search.</span></div>' : mode === 'expert' ? '<div class="empty-grid"><strong>Find the right people</strong><span>Describe who you’re looking for, or choose a saved expert.</span></div>' : '<div class="empty-grid"><strong>Start a research question</strong><span>Search, refine your candidates, then ask their digital twins.</span></div>');
   // Recreate an already-visible empty state when switching workspaces.
   if (!busy) grid.hideOverlay();
   grid.setGridOption('rowData', visible);
@@ -332,7 +339,7 @@ function showFinding(parent: HTMLElement, f: Finding) {
   const context = document.createElement('details'); context.className = 'source-details'; addText(context, 'summary', 'About this match');
   if (!f.evaluation) addText(context, 'p', `Search: ${f.criteria}`, 'finding-criteria');
   if (f.evaluation) {
-    addText(context, 'p', 'Match compares fulfilled conditions with known conditions. It is not a probability; unknown information is not counted as confirmed.', 'finding-criteria');
+    addText(context, 'p', 'Match measures confirmed conditions out of all applicable conditions. Unknown conditions do not increase the score. It is not a probability.', 'finding-criteria');
     for (const condition of f.evaluation.conditions) {
       addText(context, 'strong', condition.label); addText(context, 'p', condition.reason, 'finding-criteria');
       if (condition.definition_quote) addText(context, 'blockquote', `Your request: “${condition.definition_quote}”`);
@@ -495,6 +502,7 @@ async function run(action: Operation, body: unknown) {
     if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Research could not be completed. Previous findings have been kept.');
     const result = data as ResearchResult;
     logSearch(result, action, Date.now() - started);
+    usage.record(result);
     rows = updateRows(rows, result.findings, action);
     if (action === 'search') { steps = []; resetResultSort(); }
     steps.push({ operation: action, criteria: input.criteria.trim(), ...(input.question ? { question: input.question } : {}), completed_at: new Date().toISOString(), result });

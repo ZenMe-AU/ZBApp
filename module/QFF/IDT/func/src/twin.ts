@@ -28,11 +28,13 @@ Apply the same fixture preview permission to the reply and evidence quotes: supp
 
 export function parseQuery(value: unknown): TwinQuery {
   if (!record(value) || !text(value.message) || (value.include_profile !== undefined && typeof value.include_profile !== "boolean")
-    || (value.history !== undefined && (!Array.isArray(value.history) || value.history.length > 100))) throw new TwinError(400, "Send a question of up to 6000 characters and a valid exploration history.");
+    || (value.history !== undefined && (!Array.isArray(value.history) || value.history.length > 100))
+    || (value.request_id !== undefined && (typeof value.request_id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value.request_id)))) throw new TwinError(400, "Send a question of up to 6000 characters and a valid exploration history.");
   const history = value.history ?? [];
   if (!Array.isArray(history) || history.some(m => !record(m) || !["user", "assistant"].includes(m.role as string) || !text(m.content))) throw new TwinError(400, "The exploration history is invalid.");
   return { message: value.message.trim(), include_profile: value.include_profile === true,
-    history: history.map(m => ({ role: m.role as "user" | "assistant", content: m.content as string })) };
+    history: history.map(m => ({ role: m.role as "user" | "assistant", content: m.content as string })),
+    ...(value.request_id ? { request_id: value.request_id.toLowerCase() } : {}) };
 }
 
 export async function loadTwin(id: string, scope: boolean | "research" = false, env = process.env, fetchFn: typeof fetch = fetch): Promise<TwinContext> {
@@ -54,7 +56,7 @@ export async function loadTwin(id: string, scope: boolean | "research" = false, 
     for (const source of data.sources) {
       if (!record(source) || !text(source.id, 200) || ids.has(source.id) || !["identity", "preference", "observation"].includes(source.kind as string) || !text(source.text, 200000)) throw new Error();
       if (scope === "research" && (source.kind !== "preference" || !source.id.startsWith("preference:")
-        || (source.research_kind !== "interest" && source.research_kind !== "goal"))) throw new Error();
+        || (source.research_kind !== "interest" && source.research_kind !== "goal" && source.research_kind !== "wish"))) throw new Error();
       ids.add(source.id);
       if (source.kind === "observation" && (!text(source.source_identity_id, 200) || source.source_identity_id === id || !text(source.source_type, 200) || !text(source.created_at, 100)
         || !Number.isFinite(Date.parse(source.created_at)) || !["received", "validated", "incorporated"].includes(source.status as string)

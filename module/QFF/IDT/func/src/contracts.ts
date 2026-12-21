@@ -6,7 +6,7 @@ export interface TwinSource {
   id: string;
   kind: "identity" | "preference" | "observation";
   text: string;
-  research_kind?: "interest" | "goal";
+  research_kind?: "interest" | "goal" | "wish";
   source_identity_id?: string;
   source_type?: string;
   created_at?: string;
@@ -34,10 +34,16 @@ export interface TwinView {
   reason?: string;
 }
 export interface TwinMessage { role: "user" | "assistant"; content: string }
-export interface TwinQuery { message: string; history: TwinMessage[]; include_profile: boolean }
+export interface TwinQuery { message: string; history: TwinMessage[]; include_profile: boolean; request_id?: string }
+export interface TwinPersistence {
+  status: "failed";
+  message: string;
+}
 export interface TwinAnswer extends TwinView {
   status: "grounded" | "uncertain" | "general" | "private";
   reply: string;
   evidence: { source_id: string; quote: string; kind: TwinSource["kind"]; source_identity_id?: string; created_at?: string }[];
   unknowns: string[];
+  // An answer remains safe to show even if optional learning could not be saved.
+  persistence?: TwinPersistence;
 }

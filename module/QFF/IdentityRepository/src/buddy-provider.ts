@@ -2,6 +2,7 @@
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
+import { normalizeUsage, estimateCost } from "../../ai-usage.mjs";
 import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
 import { RequestError } from "./repository.ts";
 import type { BuddyAvailability, BuddyTokenUsage } from "./contracts.ts";
@@ -27,10 +28,6 @@ export function buddySettings(env: NodeJS.ProcessEnv = process.env): Settings {
   const contextWindow = env.LLM_CONTEXT_WINDOW_TOKENS?.trim() ? Number(env.LLM_CONTEXT_WINDOW_TOKENS) : undefined;
   if (contextWindow !== undefined && (!Number.isSafeInteger(contextWindow) || contextWindow <= 0)) throw new RequestError(503, "The model context window must be a positive whole number of tokens.");
   return { url: base.endsWith("/chat/completions") ? base : `${base}/chat/completions`, model: env.LLM_MODEL.trim(), key: env.LLM_API_KEY?.trim() || "", timeout, contextWindow };
-}
-
-function reportedTokens(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 export function buddyAvailability(env = process.env): BuddyAvailability {
@@ -86,10 +83,7 @@ export function openAICompatibleBuddy(env = process.env, fetchFn: typeof fetch =
       const envelope = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       const usage = envelope?.usage;
       reportUsage?.({ model: settings.model, context_window_tokens: settings.contextWindow,
-        input_tokens: reportedTokens(usage?.prompt_tokens), output_tokens: reportedTokens(usage?.completion_tokens),
-        total_tokens: reportedTokens(usage?.total_tokens),
-        cached_input_tokens: reportedTokens(usage?.prompt_tokens_details?.cached_tokens ?? usage?.prompt_cache_hit_tokens),
-        reasoning_tokens: reportedTokens(usage?.completion_tokens_details?.reasoning_tokens) });
+        ...normalizeUsage(usage), ...estimateCost(normalizeUsage(usage), settings.url, settings.model, env.QFF_MODEL_PRICING_JSON) });
       if (envelope?.choices?.[0]?.finish_reason === "length") throw new RequestError(502, "Buddy reached its reply limit. Your entry is saved; try asking about one topic at a time.");
       const content = envelope?.choices?.[0]?.message?.content;
       if (typeof content !== "string") throw new Error("Missing content");

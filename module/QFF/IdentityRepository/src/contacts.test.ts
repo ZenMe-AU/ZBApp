@@ -97,7 +97,10 @@ test("AI sees all owned contact details; approval updates only the contact and p
   } });
   assert.equal(korean.error, undefined);
   const invalid = await buddy.chat(folder, "OWNER", request("Hidden person likes photography"), { async complete() { return { reply: "Invalid", suggestions: [suggestion({ target_contact_id: "PRIVATE", evidence: "Hidden person likes photography" })] }; } });
-  assert.match(invalid.error!, /identify the contact/);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.reply, "Invalid");
+  assert.match(invalid.notice!, /couldn't confirm whether/);
+  assert.deepEqual(invalid.proposals, []);
 });
 
 test("archive restore survives reload, preserves history, remains reviewable and never approves on restore", async t => {

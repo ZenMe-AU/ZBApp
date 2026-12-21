@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -81,7 +81,7 @@ test("refinement saves a new GUID and atomically preserves the source wording an
 test("exact duplicates are omitted and cannot be introduced through edited approval", async t => {
   const { folder, buddy, read } = await setup(t);
   await addPreference(folder, "TEST", (await read()).revision, { keyword: "HIKING!", definition: "I enjoy walking in nature.", kind: "interest", personas: [{ persona: "", affinity: 0.4 }] });
-  assert.deepEqual((await buddy.chat(folder, "TEST", request(), provider())).proposals, []);
+  assert.deepEqual((await buddy.chat(folder, "TEST", request(), provider([raw({ definition: "I enjoy walking in nature." })]))).proposals, []);
   const { proposals: [p] } = await buddy.chat(folder, "TEST", request(), provider([raw({ keyword: "Forest walks" })]));
   await assert.rejects(buddy.approve(folder, "TEST", approve(p, { preference: { ...p.preference, keyword: "hiking" } })), { status: 409 });
   assert.equal((await read()).profile.properties.preferences.length, 1);
@@ -127,7 +127,7 @@ test("provider sees only the selected profile, active preferences, conversation 
   assert.match(buddyPrompt, /active preferences as established knowledge/);
 });
 
-test("bad messages are rejected; invalid model output preserves the entry without preference writes", async t => {
+test("bad messages are rejected; invalid generated updates retain a valid reply without writes", async t => {
   const { folder, buddy, read } = await setup(t);
   const before = await read();
   let calls = 0;
@@ -136,10 +136,16 @@ test("bad messages are rejected; invalid model output preserves the entry withou
   await assert.rejects(buddy.chat(folder, "TEST", request("x".repeat(2001)), never), { status: 400 });
   assert.equal(calls, 0);
   for (const invalid of [raw({ evidence: "fabricated quote" }), raw({ source_preference_id: "foreign" }), raw({ affinity: 9 }), raw({ category: "diagnosis" })]) {
-    assert((await buddy.chat(folder, "TEST", request(), provider([invalid]))).error);
+    const result = await buddy.chat(folder, "TEST", request(), provider([invalid]));
+    assert.equal(result.error, undefined);
+    assert.equal(result.reply, "What do you enjoy about it?");
+    assert.match(result.notice!, /couldn't confirm whether/);
+    assert.deepEqual(result.proposals, []);
   }
   assert.deepEqual((await read()).profile, before.profile);
-  assert.equal((await buddy.memory(folder, "TEST")).memory.conversations.length, 4);
+  const memory = (await buddy.memory(folder, "TEST")).memory;
+  assert.equal(memory.conversations.length, 4);
+  assert(memory.conversations.every(c => c.turns[0].status === "complete" && c.turns[0].reply === "What do you enjoy about it?" && /couldn't confirm whether/.test(c.turns[0].notice || "")));
 });
 
 test("includes large saved context and allows only one in-flight generation per profile", async t => {
@@ -209,6 +215,8 @@ test("dated diary and future hopes persist privately, including when AI is unava
   const input = { ...request("Today I walked by the sea and enjoyed the quiet."), mode: "diary", diary_date: "2026-11-23", diary_focus: "today" };
   const result = await buddy.chat(folder, "TEST", input, () => { throw new RequestError(503, "AI is not connected."); });
   assert.equal(result.error, "AI is not connected.");
+  assert.equal(result.reply, undefined);
+  assert.equal(result.notice, undefined);
   const restarted = new BuddyService();
   const memory = (await restarted.memory(folder, "TEST")).memory;
   assert.equal(memory.conversations[0].mode, "diary");
@@ -505,7 +513,9 @@ test("reply feedback rewrites a selected answer, persists within its conversatio
     return { reply: "Hello.", suggestions: [] };
   } }); assert.equal(elsewhere.error, undefined);
   const inventedPreference = await buddy.chat(folder, "TEST", { ...request("Continue"), conversation_id: first.conversation_id }, provider([raw({ evidence: "Be more specific" })]));
-  assert.match(inventedPreference.error!, /linked to your words/);
+  assert.equal(inventedPreference.error, undefined);
+  assert.equal(inventedPreference.reply, "What do you enjoy about it?");
+  assert.match(inventedPreference.notice!, /couldn't confirm whether/);
 });
 
 test("feedback failures preserve the original, retry idempotently, and keep the original question through successive rewrites", async t => {
@@ -600,7 +610,7 @@ test("recommendation feedback preserves constraints, survives retries and stays 
   } });
 });
 
-test("recommendation controls reject unrelated targets and malformed reply markers without creating proposals", async t => {
+test("recommendation controls reject unrelated targets and retain replies with malformed generated markers", async t => {
   const { folder, buddy } = await setup(t);
   const first = await buddy.chat(folder, "TEST", request(), provider([]));
   const never = { async complete() { assert.fail("An ordinary reply is not a recommendation target"); } };
@@ -611,14 +621,16 @@ test("recommendation controls reject unrelated targets and malformed reply marke
   const invalid = await buddy.chat(folder, "TEST", request("Suggest an activity"), { async complete() {
     return { reply: "Try a walk", recommendation: "yes", suggestions: [raw()] };
   } });
-  assert.match(invalid.error!, /invalid recommendation marker/);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.reply, "Try a walk");
+  assert.match(invalid.notice!, /couldn't confirm whether/);
   assert.deepEqual(invalid.proposals, []);
 });
 
 test("ordinary Buddy chat learns explicit statements, resolves a recommendation and a gap, and preserves refinements", async t => {
   const { folder, read, buddy } = await setup(t);
   const { readMissingInfo, missingInfoRows } = await import("./missing-info.ts");
-  const pending = await buddy.chat(folder, "TEST", request(), provider());
+  const pending = await buddy.chat(folder, "TEST", request("I love hiking except in the rain."), provider([raw({ definition: "I love hiking except in the rain.", evidence: "I love hiking except in the rain." })]));
   const question = "Which trails do you enjoy?";
   await buddy.chat(folder, "TEST", request("Let's talk about trails"), { async complete() {
     return { reply: question, clarification: question, suggestions: [] };
@@ -668,7 +680,8 @@ test("ordinary Buddy chat learns explicit statements, resolves a recommendation 
   assert.equal(saved[0].definition, "I love hiking except in the rain.\nI only enjoy short hikes.");
   assert.equal(saved[0].preference_id, hiking.preference_id);
   assert.deepEqual(saved[0].personas, hiking.personas);
-  assert.equal((await buddy.chat(folder, "TEST", request(), provider())).proposals.length, 0);
+  // A broad description is not identical to the saved conditional preference.
+  assert.equal((await buddy.chat(folder, "TEST", request(), provider())).proposals.length, 1);
 });
 
 test("Buddy keeps facts, goals and likes separate across repeated and conflicting turns", async t => {
@@ -684,14 +697,17 @@ test("Buddy keeps facts, goals and likes separate across repeated and conflictin
     ["I like Italian food.", "like", "Italian food"]
   ]) {
     for (let i = 0; i < 2; i++) assert.equal((await learn(text, kind, label)).error, undefined);
-    assert.ok((await learn(text.toLowerCase(), kind === "attribute" ? "goal" : "attribute", label)).error);
+    const conflict = await learn(text.toLowerCase(), kind === "attribute" ? "goal" : "attribute", label);
+    assert.equal(conflict.error, undefined);
+    assert.equal(conflict.reply, "Thanks.");
+    assert.match(conflict.notice!, /couldn't confirm whether/);
   }
   const { identity, properties } = (await read()).profile;
   assert.deepEqual(identity.details, [{ label: "Gift budget", value: "I have a gift budget of AUD 150." }]);
   assert.deepEqual(properties.preferences.map(p => [p.kind, p.want_type]), [["want", "goal"], ["interest", undefined]]);
 });
 
-test("unverified changes, opposite affinity, stale profiles and failed writes never confirm a save", async t => {
+test("unverified changes, conflicts and failed learning writes retain the reply but never confirm a save", async t => {
   const { folder, read, buddy } = await setup(t);
   const initial = await read();
   const { preference_id } = await addPreference(folder, "TEST", initial.revision, {
@@ -705,29 +721,178 @@ test("unverified changes, opposite affinity, stale profiles and failed writes ne
     const r = await buddy.chat(folder, "TEST", request("I love tea."), { async complete() {
       return { reply: "Saved!", suggestions: [], profile_updates: [bad] };
     } });
-    assert(r.error); assert.equal(r.reply, undefined);
+    assert.equal(r.error, undefined); assert.equal(r.reply, "Saved!");
+    assert.match(r.notice!, /couldn't confirm whether/);
+    assert.deepEqual(r.proposals, []);
   }
   const conflict = await buddy.chat(folder, "TEST", request("I love music."), { async complete() {
     await addPreference(folder, "TEST", original.revision, { keyword: "Other", definition: "Concurrent", personas: [], kind: "interest" });
     return { reply: "Saved!", suggestions: [], profile_updates: [{ ...proposed, label: "Music" }] };
   } });
-  assert(conflict.error); assert.equal(conflict.reply, undefined);
+  assert.equal(conflict.error, undefined); assert.equal(conflict.reply, "Saved!");
+  assert.match(conflict.notice!, /couldn't confirm whether/);
   const lock = join(folder, "TEST-properties.json.lock");
   await writeFile(lock, "");
   const failed = await buddy.chat(folder, "TEST", request("I love music."), { async complete() {
     return { reply: "Saved!", suggestions: [], profile_updates: [{ ...proposed, label: "Music" }] };
   } });
-  assert(failed.error); assert.equal(failed.reply, undefined);
+  assert.equal(failed.error, undefined); assert.equal(failed.reply, "Saved!");
+  assert.match(failed.notice!, /couldn't confirm whether/);
   await rm(lock);
   const after = await read();
   assert.equal(after.profile.properties.preferences.length, 2);
   assert.deepEqual(after.profile.properties.preferences[0], original.profile.properties.preferences[0]);
+  const savedTurns = (await buddy.memory(folder, "TEST")).memory.conversations.flatMap(c => c.turns);
+  assert(savedTurns.every(turn => turn.status === "complete" && turn.reply === "Saved!" && /couldn't confirm whether/.test(turn.notice || "") && !turn.error));
+});
+
+test("a later learning failure does not claim an earlier profile write was rolled back", async t => {
+  const { folder, read, buddy } = await setup(t);
+  const result = await buddy.chat(folder, "TEST", request("I love music."), { async complete() {
+    await mkdir(join(folder, "TEST-missing-info.json"));
+    return { reply: "Saved! What kind of music?", suggestions: [], clarification: "What kind of music?",
+      profile_updates: [{ source: 1, kind: "like", label: "Music" }] };
+  } });
+  assert.equal(result.error, undefined);
+  assert.equal(result.reply, "Saved! What kind of music?");
+  assert.match(result.notice!, /couldn't confirm whether/);
+  await rm(join(folder, "TEST-missing-info.json"), { recursive: true });
+  assert.equal((await read()).profile.properties.preferences.length, 1);
+});
+
+test("omitted optional suggestions do not block a clear preference, but malformed lists fail closed", async t => {
+  const { folder, read, buddy } = await setup(t);
+  const result = await buddy.chat(folder, "TEST", request("I enjoy screen golf."), { async complete() {
+    return { reply: "What do you enjoy about it?", profile_updates: [{ source: 1, kind: "like", label: "Screen golf" }] };
+  } });
+  assert.equal(result.notice, undefined);
+  assert.equal((await read()).profile.properties.preferences[0].definition, "I enjoy screen golf.");
+  const invalid = await buddy.chat(folder, "TEST", request("I enjoy tennis."), { async complete() {
+    return { reply: "Thanks.", suggestions: {}, profile_updates: [{ source: 1, kind: "like", label: "Tennis" }] };
+  } });
+  assert(invalid.notice);
+  assert.equal((await read()).profile.properties.preferences.length, 1);
+});
+
+test("same-title activities stay distinct and a wish is not a goal", async t => {
+  const { folder, read, buddy } = await setup(t);
+  for (const [message, kind] of [["I enjoy outdoor golf.", "like"], ["I enjoy screen golf.", "like"], ["I want to try screen golf.", "want"]]) {
+    const result = await buddy.chat(folder, "TEST", request(message), { async complete(system) {
+      if (system.startsWith('Validate proposed personal information extraction.')) return { approved: true };
+      return { reply: "Thanks.", suggestions: [], profile_updates: [{ source: 1, kind, label: "Golf" }] };
+    } });
+    assert.equal(result.notice, undefined);
+    if (kind === "want") {
+      assert.equal(result.proposals.length, 1);
+      assert.equal(result.proposals[0].category, "want");
+      assert.equal(result.proposals[0].preference!.want_type, "wish");
+    }
+  }
+  const preferences = (await read()).profile.properties.preferences;
+  assert.equal(preferences.length, 2);
+  const question = await buddy.chat(folder, "TEST", request("Should I try golf"), { async complete() {
+    return { reply: "What appeals to you about it?", suggestions: [], profile_updates: [{ source: 1, kind: "like", label: "Golf" }] };
+  } });
+  assert(question.notice);
+  assert.deepEqual((await read()).profile.properties.preferences, preferences);
+});
+
+test("extraction verification usage is accumulated once per call, including a rejected review", async t => {
+  const { folder, buddy } = await setup(t);
+  const result = await buddy.chat(folder, "TEST", request("I enjoy screen golf, should I try outdoor golf?"), { async complete(system, _, report) {
+    assert.match(system, /json/i, 'JSON-mode providers require JSON to be explicitly requested in every call');
+    report?.({ model: 'test' });
+    report?.({ model: 'test', input_tokens: 100, output_tokens: 20, total_tokens: 120, cost_min_usd: 0.001, cost_max_usd: 0.002, priced_calls: 1 });
+    if (system.startsWith('Validate proposed personal information extraction.')) return { approved: false };
+    return { reply: 'Try a beginner session if you want an outdoor activity.', recommendation: true, suggestions: [],
+      profile_updates: [{ source: 1, kind: 'like', label: 'Screen golf', quote: 'I enjoy screen golf' }] };
+  } });
+  assert(result.notice);
+  const turn = (await readBuddyMemory(folder, 'TEST')).memory.conversations[0].turns[0];
+  assert.equal(turn.recommendation, true);
+  assert.equal(turn.usage![0].tokens!.ai_calls, 2);
+  assert.equal(turn.usage![0].tokens!.total_tokens, 240);
+  assert.equal(turn.usage![0].tokens!.cost_min_usd, 0.002);
+});
+
+test("mixed interest and wish save only the interest and queue one wish for approval", async t => {
+  const { folder, read, buddy } = await setup(t);
+  const message = "I enjoy outdoor golf and I wish I could try screen golf";
+  const result = await buddy.chat(folder, "TEST", request(message), { async complete(system) {
+    if (system.startsWith('Validate proposed personal information extraction.')) return { approved: true };
+    return { reply: "You could explore a beginner screen golf session.", recommendation: true,
+      profile_updates: [
+        { source: 1, kind: "like", label: "Outdoor golf", quote: "I enjoy outdoor golf" },
+        { source: 1, kind: "want", label: "Screen golf", quote: "I wish I could try screen golf" },
+      ], suggestions: [raw({ category: "want", keyword: "Screen golf",
+        definition: "I wish I could try screen golf", evidence: "I wish I could try screen golf" })] };
+  } });
+  assert.equal(result.notice, undefined);
+  assert.equal(result.proposals.length, 1);
+  assert.equal(result.proposals[0].category, "want");
+  const preferences = (await read()).profile.properties.preferences;
+  assert.equal(preferences.length, 1);
+  assert.equal(preferences[0].kind, "interest");
+  assert.equal(preferences[0].definition, "I enjoy outdoor golf");
+});
+
+test("partial wishes and regret are reviewed even without question punctuation", async t => {
+  for (const [message, quote, approved] of [
+    ["I wish I could try screen golf sometime, any ideas", "I wish I could try screen golf sometime", true],
+    ["I wish I could try screen golf but actually I don't want to", "I wish I could try screen golf", false],
+    ["I wish I had never tried golf", "I wish I had never tried golf", false],
+  ] as const) {
+    const { folder, read, buddy } = await setup(t);
+    let calls = 0;
+    const result = await buddy.chat(folder, "TEST", request(message), { async complete(system) {
+      calls++;
+      if (system.startsWith('Validate proposed personal information extraction.')) return { approved };
+      return { reply: "We can explore what suits you.", suggestions: [], profile_updates: [
+        { source: 1, kind: "want", label: "Screen golf", quote },
+      ] };
+    } });
+    assert.equal(calls, 2);
+    const preferences = (await read()).profile.properties.preferences;
+    assert.equal(preferences.length, 0);
+    if (approved) {
+      assert.equal(result.proposals[0].preference!.want_type, "wish");
+      assert.equal(result.proposals[0].preference!.definition, quote);
+      await buddy.approve(folder, "TEST", approve(result.proposals[0]));
+      assert.equal((await read()).profile.properties.preferences[0].want_type, "wish");
+    }
+    else assert(result.notice);
+  }
+});
+
+test("mixed preference, experience and question require review and save distinct facts", async t => {
+  const { folder, read, buddy } = await setup(t);
+  const message = "i like to play gta 5 but i never played gta6 should i try?";
+  for (const approved of [false, true]) {
+    let calls = 0;
+    const result = await buddy.chat(folder, "TEST", request(message), { async complete() {
+      if (++calls === 2) return { approved };
+      return { reply: "What do you enjoy about GTA 5?", suggestions: [], profile_updates: [
+        { source: 1, kind: "like", label: "GTA 5", quote: "i like to play gta 5" },
+        { source: 1, kind: "attribute", label: "GTA 6 experience", quote: "i never played gta6" },
+      ] };
+    } });
+    assert.equal(calls, 2);
+    const snapshot = await read();
+    assert.equal(snapshot.profile.properties.preferences.length, approved ? 1 : 0);
+    if (approved) {
+      assert.equal(result.notice, undefined);
+      assert.equal(snapshot.profile.properties.preferences[0].definition, "i like to play gta 5");
+      assert.equal(snapshot.profile.identity.details?.[0].value, "i never played gta6");
+    } else assert(result.notice);
+  }
 });
 
 test("compound clauses are separate and explicit coffee refinements keep a single preference", async t => {
   const { folder, read, buddy } = await setup(t);
   const say = (message: string, updates: object[]) => buddy.chat(folder, "TEST", request(message),
-    { complete: async () => ({ reply: "Thanks.", suggestions: [], profile_updates: updates }) });
+    { complete: async system => system.startsWith('Validate proposed personal information extraction.')
+      ? { approved: !message.includes('except after noon') }
+      : { reply: "Thanks.", suggestions: [], profile_updates: updates } });
   const coffee = { source: 1, kind: "like", label: "Coffee" };
   assert.equal((await say("I live in Brisbane and I like coffee.", [
     { source: 1, kind: "attribute", label: "City", quote: "I live in Brisbane" }, { ...coffee, quote: "I like coffee." }
@@ -740,7 +905,10 @@ test("compound clauses are separate and explicit coffee refinements keep a singl
   const prefs = (await read()).profile.properties.preferences;
   assert.equal(prefs.length, 1);
   assert.equal(prefs[0].definition, refined);
-  assert.ok((await say("I like coffee except after noon.", [{ ...coffee, quote: "I like coffee" }])).error);
+  const invalid = await say("I like coffee except after noon.", [{ ...coffee, quote: "I like coffee" }]);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.reply, "Thanks.");
+  assert.match(invalid.notice!, /couldn't confirm whether/);
 });
 
 test("Azure endpoints use the signed-in account only when no API key is set", async () => {

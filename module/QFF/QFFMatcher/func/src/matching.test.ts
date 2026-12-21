@@ -14,7 +14,8 @@ const profile = (id: string, revision = "r1") => ({ profile_revision: revision, 
   identity: { identity_id: id, name: `Synthetic ${id}`, location: "Brisbane", details: [{ label: "Transport", value: "Bicycle" }] },
   properties: { identity_id: id, preferences: [
     { preference_id: "p1", keyword: "Hiking", definition: "Dislikes difficult trails.", kind: "interest", personas: [{ persona: "", affinity: -0.8 }] },
-    ...["boundary", "value", "want"].map(kind => ({ preference_id: kind, kind, keyword: "EXCLUDED", definition: "EXCLUDED", personas: [], ...(kind === "want" ? { want_type: "wish" } : {}) })),
+    ...["boundary", "value"].map(kind => ({ preference_id: kind, kind, keyword: "EXCLUDED", definition: "EXCLUDED", personas: [], ...(kind === "want" ? { want_type: "wish" } : {}) })),
+    { preference_id: "w", kind: "want", want_type: "wish", keyword: "Screen golf", definition: "I wish I could try screen golf", personas: [] },
     { preference_id: "g", kind: "want", want_type: "goal", keyword: "Learn French", definition: "Learn French", personas: [] },
     { preference_id: "p2", keyword: "Old", definition: "Superseded interest", kind: "interest", personas: [], superseded_by: "p1" },
   ] }, relations: { identity_id: id, relations: [] }, personas: { scripted: "TEST_NARRATIVE_SENTINEL" },
@@ -33,7 +34,7 @@ test("reads every fixture through GET APIs, preserves signed context, excludes s
   const first = await loadCandidateSnapshot(env, fetchFn);
   assert.equal(first.total_identities, 31); assert.equal(first.candidates.length, 31); assert.deepEqual(first.errors, []);
   assert.equal(urls.length, 32); assert.equal(first.candidates.at(-1)?.identity_id, "fixture_30");
-  assert.match(JSON.stringify(first), /-0.8/); assert.match(JSON.stringify(first), /Learn French/); assert.doesNotMatch(JSON.stringify(first), /EXCLUDED|TEST_NARRATIVE_SENTINEL|Superseded interest/);
+  assert.match(JSON.stringify(first), /I wish I could try screen golf/); assert.match(JSON.stringify(first), /-0.8/); assert.match(JSON.stringify(first), /Learn French/); assert.doesNotMatch(JSON.stringify(first), /EXCLUDED|TEST_NARRATIVE_SENTINEL|Superseded interest/);
   assert(first.candidates.every(c => c.sources.every(s => s.kind === 'preference')));
   assert.doesNotMatch(JSON.stringify(first.candidates.map(c => c.sources)), /Brisbane|Bicycle|identity:name/);
   revision = "r2";

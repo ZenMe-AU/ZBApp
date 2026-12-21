@@ -140,7 +140,7 @@ export async function checkBuddy(page, backend, provider) {
   await tab("chat").click();
   await send("I want to become wealthy", input => {
     assert.equal(input.profile.preferences.length, 1); assert.equal(input.messages.length, 3);
-    return { reply: "We already have that goal saved. What is your next step?", suggestions: [goal] };
+    return { reply: "We already have that goal saved. What is your next step?", suggestions: [{ ...goal, definition: saved[0].definition }] };
   });
   await page.getByText("We already have that goal saved. What is your next step?", { exact: true }).waitFor();
   assert.equal((await memory()).memory.proposals.filter(p => p.status === "pending").length, 0);
@@ -467,6 +467,12 @@ export async function checkRecommendationFeedback(page, backend, provider) {
   provider.replies.push(() => ({ reply: firstReply, recommendation: true, suggestions: [] }));
   await composer.fill(question);
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText(firstReply, { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Recommendations', exact: true }).click();
+  await page.getByRole('heading', { name: 'Ideas from Buddy', exact: true }).waitFor();
+  await page.getByText(firstReply, { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Continue conversation', exact: true }).click();
+  await composer.waitFor();
   await page.getByText(firstReply, { exact: true }).waitFor();
   await composer.fill("Keep this draft");
   for (const viewport of [{ width: 1366, height: 844 }, { width: 375, height: 812 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

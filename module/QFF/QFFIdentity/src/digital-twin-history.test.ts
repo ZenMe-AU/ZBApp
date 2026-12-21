@@ -25,8 +25,10 @@ test("browser history preserves separate chats, drafts, source scopes and interr
 test("stored answers cannot inject a different identity or malformed evidence", () => {
   const chat = newExploration();
   const answer = { identity_id: "DT", display_name: "Synthetic Taylor", reply: "A synthetic reply.", status: "general", computed_at: new Date().toISOString(), evidence: [], unknowns: [] };
-  const saved = (result: unknown) => JSON.stringify({ version: 1, identity_id: "DT", history: { chats: [{ ...chat, turns: [{ question: "Hello", result }] }], selected: chat.chatId } });
+  const saved = (result: unknown, requestId?: string) => JSON.stringify({ version: 1, identity_id: "DT", history: { chats: [{ ...chat, turns: [{ question: "Hello", requestId, result }] }], selected: chat.chatId } });
   assert.equal(parseHistory(saved(answer), "DT").chats[0].turns[0].result?.reply, answer.reply);
+  const retryId = "c5e1aa42-c4cc-4d2b-a45e-371a4dd4b581";
+  assert.equal(parseHistory(saved({ ...answer, persistence: { status: "failed", message: "Retry saving follow-up." } }, retryId), "DT").chats[0].turns[0].requestId, retryId);
   assert.throws(() => parseHistory(saved({ ...answer, identity_id: "OTHER" }), "DT"));
   assert.throws(() => parseHistory(saved({ ...answer, evidence: [null] }), "DT"));
 });

@@ -15,8 +15,8 @@ export function categoryFields(category: BuddyCategory): Pick<PreferenceInput, "
 
 export function samePreference(a: PreferenceInput, b: PreferenceInput) {
   const scope = (p: PreferenceInput) => p.personas.map(a => `${normalized(a.persona)}:${Math.sign(a.affinity)}`).sort().join("|");
-  return a.kind === b.kind && (!a.want_type || !b.want_type || a.want_type === b.want_type) && scope(a) === scope(b)
-    && (normalized(a.keyword) === normalized(b.keyword) || normalized(a.definition) === normalized(b.definition));
+  return a.kind === b.kind && a.want_type === b.want_type && scope(a) === scope(b)
+    && normalized(a.definition) === normalized(b.definition);
 }
 
 export function newPreferenceDuplicate(input: PreferenceInput, preferences: Preference[], current?: Preference) {

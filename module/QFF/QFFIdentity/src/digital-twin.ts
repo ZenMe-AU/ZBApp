@@ -115,6 +115,7 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
       ${state.turns.map((turn, index) => `<article class="twin-turn"><div class="twin-question"><p>${escape(turn.question)}</p></div>
         ${turn.result ? `<div class="twin-answer"><strong>Digital twin · ${escape(turn.result.display_name)}</strong><span class="twin-result-label">${({ grounded: "Based on saved evidence", uncertain: "Uncertain / conditional", general: "General guidance", private: "Private information" })[turn.result.status]}</span>
           <p>${escape(turn.result.reply)}</p>${turn.result.unknowns.length ? `<div class="twin-unknowns"><strong>Still needed</strong><ul>${turn.result.unknowns.map(item => `<li>${escape(item)}</li>`).join("")}</ul></div>` : ""}
+          ${turn.result.persistence?.status === "failed" ? `<p class="twin-notice" role="status">${escape(turn.result.persistence.message)}${index === state.turns.length - 1 ? ' <button type="button" class="text-button" data-twin-retry-learning>Retry saving follow-up</button>' : ""}</p>` : ""}
           ${turn.result.evidence.length ? `<details class="twin-evidence"><summary>Sources used (${turn.result.evidence.length})</summary>${turn.result.evidence.map(source => `<div><strong>${source.kind === "observation" ? `External observation · ${escape(source.source_identity_id)} · ${escape(source.created_at)}` : source.kind === "preference" ? "Saved preference" : "Saved profile information"}</strong><blockquote>${escape(source.quote)}</blockquote>${source.kind === "observation" ? "<p>Reported by an external source; not a confirmed identity fact.</p>" : ""}</div>`).join("")}<p>Source snapshot: ${escape(new Date(turn.result.computed_at).toLocaleString())}</p></details>` : ""}</div>`
           : turn.error ? `<div class="twin-notice" role="alert"><p>${escape(turn.error)}</p>${index === state.turns.length - 1 ? '<button type="button" data-twin-retry>Try digital twin again</button>' : ""}</div>` : '<p class="twin-thinking buddy-thinking"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Preparing a response…</span></p>'}</article>`).join("")}`;
     $(".twin-history-list").innerHTML = [...chatHistory.chats].reverse().map(chat => {
@@ -156,16 +157,17 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     if (!turn) {
       const question = composer.value.trim();
       if (!question) { composer.focus(); return; }
-      turn = { question }; state.turns.push(turn); state.draft = ""; composer.value = "";
+      turn = { question, requestId: crypto.randomUUID() }; state.turns.push(turn); state.draft = ""; composer.value = "";
     }
     const target = turn;
+    const requestId = target.requestId ??= crypto.randomUUID();
     const history: TwinMessage[] = state.turns.slice(0, state.turns.indexOf(target)).filter(t => t.result).flatMap(t => [
       { role: "user" as const, content: t.question }, { role: "assistant" as const, content: t.result!.reply },
     ]);
     delete target.error; busy = true; persist(); draw(true);
     $("[data-twin-live]").textContent = "Digital twin is responding.";
     try {
-      const result = await request<TwinAnswer>(`${endpoint}/query`, { message: target.question, history, include_profile: state.includeProfile });
+      const result = await request<TwinAnswer>(`${endpoint}/query`, { message: target.question, history, include_profile: state.includeProfile, request_id: requestId });
       if (!disposed) { target.result = result; view = result; }
     } catch (error) { target.error = (error as Error).message; }
     finally {
@@ -205,6 +207,7 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     }
     if (target?.hasAttribute("data-twin-refresh")) void refresh();
     if (target?.hasAttribute("data-twin-retry")) void send(state.turns.at(-1));
+    if (target?.hasAttribute("data-twin-retry-learning")) void send(state.turns.at(-1));
     if (target?.hasAttribute("data-twin-new") && !busy && !loading) startChat();
   };
   root.addEventListener("click", onClick);

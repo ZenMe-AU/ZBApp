@@ -51,3 +51,23 @@ test("unavailable learning queue does not erase the interaction or modify confir
   await rm(join(folder, "EX-missing-info.json"), { recursive: true });
   assert.deepEqual((await readProfile(folder, "EX")).profile, before.profile);
 });
+
+test("a retried Twin event preserves declarative gap provenance without adding another Missing Info source", async t => {
+  const root = await mkdtemp(join(tmpdir(), "twin-event-retry-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await createFixtureProfile({ external_id: "EX", identity: { name: "Example" },
+    properties: { preferences: [] }, relations: { relations: [] } }, root);
+  const folder = join(root, "EX"), event_id = randomUUID().toUpperCase(), normalizedEventId = event_id.toLowerCase();
+  const event = { event_id, scope: "preview", question: "Would they sell their car?", reply: "That is not recorded.", status: "uncertain",
+    questions: ["Do you own this car or want to sell it?"], gaps: [{ question: "Do you own this car or want to sell it?",
+      missing_information: "Whether this person owns this car or wants to sell it.", reason: "Needed to assess the scenario." }] };
+  const first = await appendTwinEvent(folder, "EX", event);
+  const second = await appendTwinEvent(folder, "EX", event);
+  assert.equal(first.request_id, normalizedEventId);
+  assert.equal(second.request_id, normalizedEventId);
+  const saved = await readMissingInfo(folder, "EX");
+  assert.equal(missingInfoRows(saved.data).length, 1);
+  assert.equal(missingInfoRows(saved.data)[0].request_count, 1);
+  assert.equal(saved.data.questions[0].missing_information, event.gaps[0].missing_information);
+  assert.deepEqual(saved.data.questions[0].source, { kind: "twin_event", event_id: normalizedEventId });
+});

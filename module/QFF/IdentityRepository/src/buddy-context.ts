@@ -22,7 +22,8 @@ function conversationMessages(c: BuddyConversation) {
     const source = { conversation_id: c.conversation_id, request_id: t.request_id, mode: c.mode,
       date: c.diary_date || t.created_at.slice(0, 10), created_at: t.created_at, ...(t.feedback ? { feedback: t.feedback } : {}) };
     return [{ ...source, role: "user" as const, content: t.content },
-      ...(t.reply ? [{ ...source, role: "assistant" as const, content: t.reply }] : [])];
+      ...(t.reply ? [{ ...source, role: "assistant" as const, content: t.reply,
+        ...(t.notice ? { persistence_notice: t.notice } : {}) }] : [])];
   });
 }
 

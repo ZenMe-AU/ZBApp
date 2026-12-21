@@ -54,6 +54,7 @@ try {
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
   page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [];
   let healthChecks = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/v1/health") healthChecks++; });

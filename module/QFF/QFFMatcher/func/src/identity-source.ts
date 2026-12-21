@@ -17,7 +17,7 @@ function candidateFromProfile(data: unknown, id: string): MatchingCandidate {
   for (const item of properties.preferences) {
     if (!record(item) || !text(item.preference_id) || preferences.has(item.preference_id)) throw invalid();
     preferences.add(item.preference_id);
-    if (item.superseded_by || !(item.kind === "interest" || (item.kind === "want" && item.want_type === "goal"))) continue;
+    if (item.superseded_by || !(item.kind === "interest" || (item.kind === "want" && (item.want_type === "goal" || item.want_type === "wish")))) continue;
     if (!text(item.keyword) || !text(item.definition)
       || !Array.isArray(item.personas) || item.personas.some(a => !record(a) || typeof a.persona !== "string"
         || typeof a.affinity !== "number" || !Number.isFinite(a.affinity) || Math.abs(a.affinity) > 1)

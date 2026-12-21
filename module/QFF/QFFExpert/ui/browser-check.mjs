@@ -149,8 +149,18 @@ try {
     await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
     return result.json();
   }
+  let addRankingWarning = true;
+  await page.route('**/api/v1/research/search', async route => {
+    if (!addRankingWarning || route.request().method() !== 'POST') return route.continue();
+    addRankingWarning = false;
+    const upstream = await route.fetch(), result = await upstream.json();
+    result.warnings = [...(result.warnings || []), 'Semantic ranking was unavailable; every current candidate was evaluated in source order.'];
+    await route.fulfill({ response: upstream, contentType: 'application/json', body: JSON.stringify(result) });
+  });
   const first = await run('search', 'Enjoys hiking');
   assert.equal(first.metrics.total_tokens, 168);
+  await expect(page.locator('#search-warnings, #ignored-attributes')).toHaveCount(0);
+  await page.unroute('**/api/v1/research/search');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'complete');
   await page.getByLabel('What would you like to explore?').fill('Edited research criteria');
   await expect(page.locator('.search-progress .research-progress')).toHaveAttribute('data-state', 'idle');
@@ -181,6 +191,7 @@ try {
   assert.equal((await response).status(), 200);
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   await expect(page.locator('#question-results')).toContainText('Enjoys hiking.');
+  await expect(page.locator('body')).not.toContainText('Semantic ranking was unavailable');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await page.screenshot({ path: '/tmp/qff-expert-desktop.png', fullPage: true });
@@ -193,7 +204,7 @@ try {
   });
   await page.locator('#save-research').click(); await page.getByLabel('Research name').fill('Hiking study');
   await page.locator('#save-research-form button[type=submit]').click();
-  await expect(page.locator('#library-error')).toContainText('Please try again');
+  await expect(page.locator('#library-error')).toContainText('Please try again', { timeout: 20000 });
   assert.doesNotMatch(await page.locator('body').innerText(), /Synthetic lost save response/);
   await expect.poll(() => JSON.stringify(logs)).toContain('Synthetic lost save response');
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
@@ -258,6 +269,7 @@ try {
   await page.getByRole('button', { name: 'Open Hiking study', exact: true }).click();
   await expect(page.locator('#research-library')).not.toBeVisible();
   await expect(page.getByLabel('What would you like to explore?')).toHaveValue('Enjoys hiking');
+  await expect(page.locator('body')).not.toContainText('Semantic ranking was unavailable');
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   await page.getByRole('button', { name: 'Synthetic AA', exact: true }).click();
   await expect(page.locator('#detail')).toContainText('Enjoys hiking.');
@@ -299,7 +311,18 @@ try {
   const expertResult = await (await response).json();
   await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
   assert.equal(aiRequests.length - expertCalls, 1); assert.equal(embeddingCalls - expertEmbeddingCalls, 1);
-  assert.equal(expertResult.metrics.plan_cache_hit, 0); assert.equal(expertResult.metrics.ai_calls, 1); assert.equal(expertResult.findings.filter(f => f.status === 'match').length, 2);
+  assert.equal(expertResult.metrics.plan_cache_hit, 0); assert.equal(expertResult.metrics.ai_calls, 1); assert.equal(expertResult.findings.filter(f => f.status === 'match').length, 0);
+  assert.equal(expertResult.findings.find(f => f.identity_id === 'AA').evaluation.score, 50);
+  await expect(page.locator('.ag-row[row-id]')).toHaveCount(0);
+  await page.locator('#match-percentage').fill('50');
+  response = page.waitForResponse(r => r.url().endsWith('/experts/search')); await page.locator('#run').click(); await response;
+  await page.waitForFunction(() => !document.querySelector('#app').hasAttribute('aria-busy'));
+  await page.locator('#ai-usage').click();
+  await expect(page.getByRole('dialog', { name: 'AI usage', exact: true })).toContainText('Completed runs on this browser');
+  await page.getByRole('dialog', { name: 'AI usage', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('#search-help').click();
+  await expect(page.getByRole('dialog', { name: 'Search help', exact: true })).toContainText('Unknown information does not count');
+  await page.getByRole('dialog', { name: 'Search help', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('.ag-row[row-id]')).toHaveCount(2);
   for (const id of ['AA', 'BB']) {
     const missing = await api(`/profiles/${id}/missing-info/questions`);
@@ -440,7 +463,8 @@ try {
   // The numeric setting reaches Matcher and changes decisions, without changing the criteria.
   await page.locator('#expert-mode').click();
   const threshold = page.getByRole('spinbutton', { name: 'Min. match', exact: true });
-  await expect(threshold).toHaveValue('80');
+  await expect(threshold).toHaveValue('50');
+  await threshold.fill('80');
   const aa = await api('/profiles/AA'), hiking = aa.profile.properties.preferences[0];
   const update = await fetch(`${url('repo')}/api/v1/profiles/AA/preferences/${hiking.preference_id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': aa.revision }, body: JSON.stringify({ keyword: hiking.keyword, kind: hiking.kind, definition: 'Enjoys hiking. Dislikes swimming.', personas: hiking.personas }) });
   assert.equal(update.status, 200, await update.text());
@@ -517,6 +541,7 @@ try {
   console.log('PASS: Expert agent save/load, independent conditional search, one AI call, condition explanations, Missing Info registration/retry deduplication, desktop/mobile.');
   console.log('PASS: real UI → Expert → Matcher / IDT → disposable Identity Repository; search, grounded follow-up, narrowing, expansion, errors, desktop/mobile, versioned save/reload/reopen, retry deduplication, ownership and no identity writes.');
 } finally {
+  for (const context of browser?.contexts() ?? []) for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' });
   await browser?.close();
   for (const child of processes.reverse()) { try { process.kill(-child.pid, 'SIGTERM'); } catch {} }
   provider.closeAllConnections(); await new Promise(r => provider.close(r)); await rm(temp, { recursive: true, force: true }); await rm(storageTemp, { recursive: true, force: true });

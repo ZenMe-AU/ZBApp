@@ -172,7 +172,7 @@ export async function migratePreferences(root = fixtureRoot) {
 
 // External research shares the same allowlist as Matcher. Keep the owner payload separate.
 export function matchingPreference(p: { kind?: unknown; want_type?: unknown; superseded_by?: unknown }) {
-  return !p.superseded_by && (p.kind === "interest" || (p.kind === "want" && p.want_type === "goal"));
+  return !p.superseded_by && (p.kind === "interest" || (p.kind === "want" && (p.want_type === "goal" || p.want_type === "wish")));
 }
 
 export async function readMatchingProfile(folder: string, id: string) {

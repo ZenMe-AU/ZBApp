@@ -4,7 +4,7 @@
  */
 import type { TwinAnswer } from "../../IDT/func/src/contracts.ts";
 
-export type Turn = { question: string; result?: TwinAnswer; error?: string };
+export type Turn = { question: string; requestId?: string; result?: TwinAnswer; error?: string };
 export type Exploration = { chatId: string; createdAt: string; turns: Turn[]; draft: string; includeProfile: boolean };
 export type ChatHistory = { chats: Exploration[]; selected: string };
 export const historyKey = (id: string) => `qff-twin-chats-v1:${id}`;
@@ -25,12 +25,13 @@ export function parseHistory(raw: string, id: string): ChatHistory {
       || typeof chat.draft !== "string" || typeof chat.includeProfile !== "boolean" || !Array.isArray(chat.turns)) throw new Error("Invalid chat");
     ids.add(chat.chatId);
     for (const turn of chat.turns) {
-      if (!record(turn) || typeof turn.question !== "string" || (turn.error !== undefined && typeof turn.error !== "string")) throw new Error("Invalid turn");
+      if (!record(turn) || typeof turn.question !== "string" || (turn.requestId !== undefined && (typeof turn.requestId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(turn.requestId))) || (turn.error !== undefined && typeof turn.error !== "string")) throw new Error("Invalid turn");
       const answer = turn.result;
       if (answer !== undefined) {
         if (!record(answer) || answer.identity_id !== id || typeof answer.display_name !== "string" || typeof answer.reply !== "string"
           || !["grounded", "uncertain", "general", "private"].includes(answer.status as string) || !date(answer.computed_at)
           || !strings(answer.unknowns) || !Array.isArray(answer.evidence)) throw new Error("Invalid answer");
+        if (answer.persistence !== undefined && (!record(answer.persistence) || answer.persistence.status !== "failed" || typeof answer.persistence.message !== "string")) throw new Error("Invalid answer");
         for (const source of answer.evidence) {
           if (!record(source) || typeof source.source_id !== "string" || typeof source.quote !== "string"
             || !["identity", "preference", "observation"].includes(source.kind as string)

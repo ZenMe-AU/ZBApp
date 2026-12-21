@@ -16,7 +16,8 @@ function answer(states: ConditionState[], identity_id = 'ST') { return { identit
 test('complete, optional unknown, required unknown and required failure have deterministic decisions', () => {
   assert.equal(assessConditions(candidate, plan, answer(['matched','matched','matched','matched']), scorePolicy('Find candidates')).status, 'match');
   const partial = assessConditions(candidate, plan, answer(['matched','matched','matched','unknown']), scorePolicy('Find candidates'));
-  assert.equal(partial.status, 'match'); assert.equal(partial.evaluation?.score, 100); assert.equal(partial.evaluation?.coverage, 75);
+  assert.equal(partial.status, 'insufficient_info'); assert.equal(partial.evaluation?.score, 75); assert.equal(partial.evaluation?.coverage, 75);
+  assert.equal(assessConditions(candidate, plan, answer(['matched','matched','matched','unknown']), scorePolicy('75% match')).status, 'match');
   assert.equal(assessConditions(candidate, plan, answer(['matched','unknown','matched','matched']), scorePolicy('Find candidates')).status, 'insufficient_info');
   assert.equal(assessConditions(candidate, plan, answer(['not_matched','matched','matched','matched']), scorePolicy('70% match')).status, 'no_match');
 });
@@ -32,9 +33,10 @@ test('AND/OR alternatives retain three-valued logic and do not penalize another 
   const alternatives = { ...plan, required: { any: [{ all: ['c1','c2'] }, 'c3'] } };
   const checked = parsePlan(alternatives);
   const alternative = assessConditions(candidate, checked, answer(['not_matched','unknown','matched','unknown']), scorePolicy('90% match'));
-  assert.equal(alternative.status, 'match'); assert.deepEqual(alternative.unknowns, [plan.conditions[3].question]);
+  assert.equal(alternative.status, 'insufficient_info'); assert.equal(alternative.evaluation?.score, 50); assert.deepEqual(alternative.unknowns, [plan.conditions[3].question]);
   const shared = parsePlan({ ...plan, required: undefined, required_alternatives: [['c1', 'c2'], ['c3', 'c2']] });
-  assert.equal(assessConditions(candidate, shared, answer(['matched','matched','not_matched','unknown']), scorePolicy('90% match')).status, 'match');
+  assert.equal(assessConditions(candidate, shared, answer(['matched','matched','not_matched','unknown']), scorePolicy('90% match')).status, 'insufficient_info');
+  assert.equal(assessConditions(candidate, shared, answer(['matched','matched','not_matched','matched']), scorePolicy('90% match')).status, 'match');
   assert.equal(assessConditions(candidate, checked, answer(['not_matched','matched','unknown','unknown']), scorePolicy('80% match')).status, 'insufficient_info');
   assert.throws(() => parsePlan({ ...plan, required: { all: ['c1', 'c1', 'c2'] } }));
   assert.throws(() => parsePlan({ ...plan, required: { all: ['c1','c2','c3','c4'] } }));
@@ -64,8 +66,8 @@ test('uncertain candidates generate questions, writes have no extra AI calls and
   await recordMatchingQuestions(result, {}, async (_url, init) => { requests.push(JSON.parse(init!.body as string)); return Response.json({ created: 1 }); });
   assert.equal(requests.length, 1); assert.match(JSON.stringify(requests), /Do you want a property investment/);
   await recordMatchingQuestions(result, {}, async () => new Response('', { status: 500 }));
-  assert.equal(result.warnings?.length, 1); assert.equal(result.matches.length, 1);
-  result.matches[0].evaluation!.conditions.forEach(c => c.status = 'unknown');
+  assert.equal(result.warnings?.length, 1); assert.equal(result.insufficient_info.length, 1);
+  result.insufficient_info[0].evaluation!.conditions.forEach(c => c.status = 'unknown');
   await recordMatchingQuestions(result, {}, async (_url, init) => { assert.equal(JSON.parse(init!.body as string).questions.length, 4); return Response.json({ created: 4 }); });
   assert.equal(result.warnings?.length, 1);
 });
@@ -281,10 +283,14 @@ test('attribute citations cannot score and zero supported preferences cannot mat
   assert.equal(result.evaluation!.score, 0); assert.equal(result.status, 'no_match');
 });
 
-test("ignored attributes are grounded in the original request and excluded from scoring", () => {
+test("requested attributes cannot silently disappear and cannot be verified from private data", async () => {
   const mixed = "Find a billionaire who likes Chinese culture";
-  const result = parsePlan({ target: "People", interpretation: "Culture", ignored_attributes: ["billionaire", "invented", "likes Chinese culture"],
-    conditions: [{ ...plan.conditions[0], definition_quote: "likes Chinese culture", label: "Likes Chinese culture" }], required: "c1" }, mixed);
-  assert.deepEqual(result.ignored_attributes, ["billionaire"]);
-  assert.equal(result.conditions.length, 1);
+  assert.throws(() => parsePlan({ target: "People", interpretation: "Culture", ignored_attributes: ["billionaire"],
+    conditions: [{ ...plan.conditions[0], definition_quote: "likes Chinese culture" }], required: "c1" }, mixed), /excluded/);
+  const guarded: ConditionPlan = { ...plan, conditions: plan.conditions.map((c, i) => i === 0 ? { ...c, scope: 'unsupported' } : c) };
+  const result = assessConditions(candidate, guarded, answer(['unknown','matched','matched','matched']), scorePolicy(''));
+  assert.equal(result.status, 'insufficient_info'); assert.equal(result.evaluation!.score, 75);
+  assert.throws(() => assessConditions(candidate, guarded, answer(['matched','matched','matched','matched']), scorePolicy('')), /unsupported/);
+  await recordMatchingQuestions({ request_id: 'x', criteria: mixed, created_at: '', total_identities: 1, evaluated_identities: 1, complete: true,
+    matches: [], non_matches: [], insufficient_info: [result], errors: [] }, {}, async () => { assert.fail('Must not solicit private attributes'); });
 });

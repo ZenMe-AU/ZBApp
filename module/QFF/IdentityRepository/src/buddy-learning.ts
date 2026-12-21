@@ -10,8 +10,11 @@ type Context = Awaited<ReturnType<typeof loadBuddyContext>>;
 const key = (s: string) => s.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ").replace(/[.!。！]+$/, "");
 const invalid = (): never => { throw new RequestError(422, "Buddy couldn't verify this profile change. Please clarify or try again."); };
 const conflict = (): never => { throw new RequestError(409, "Review the existing entry before changing its meaning or context."); };
+// Conservative guard for common recommendation questions without punctuation.
+// Semantic classification still belongs to the model and reviewed extraction.
+export const asksForAdvice = (text: string) => /\b(?:should|could|would|can)\s+i\b|\bdo\s+i\s+(?:need|have|want)\s+to\b/iu.test(text);
 
-export function planLearning(context: Context, output: Record<string, unknown>, reply: string, followUps: string[] = []) {
+export function planLearning(context: Context, output: Record<string, unknown>, reply: string, followUps: string[] = [], reviewedClauses = false) {
   const { snapshot, payload } = context;
   const updates = output.profile_updates ?? [];
   const question = output.clarification ?? undefined;
@@ -28,13 +31,13 @@ export function planLearning(context: Context, output: Record<string, unknown>, 
   let changed = 0;
   for (const item of updates) {
     if (!item || !Number.isInteger(item.source) || typeof item.label !== "string"
-      || !item.label.trim() || item.label.length > 120 || !["attribute", "goal", "like", "dislike", "neutral"].includes(item.kind)
+      || !item.label.trim() || item.label.length > 120 || !["attribute", "want", "goal", "like", "dislike", "neutral"].includes(item.kind)
       || Object.keys(item).some(k => !["kind", "label", "source", "quote", "source_preference_id", "answer_ref"].includes(k))) return invalid();
     const rest = remaining.get(item.source);
-    if (!rest || /[?？]/.test(rest)) return invalid();
+    if (!rest || (!reviewedClauses && (/[?？]/.test(rest) || asksForAdvice(rest)))) return invalid();
     const quote = item.quote === undefined ? rest : item.quote;
-    if (typeof quote !== "string" || !quote.trim() || !rest.startsWith(quote) || !/\p{L}/u.test(quote)) return invalid();
-    remaining.set(item.source, rest.slice(quote.length).replace(/^[\s,;]+(?:and\s+)?/iu, ""));
+    if (typeof quote !== "string" || !quote.trim() || (!reviewedClauses && (/[?？]/.test(quote) || asksForAdvice(quote))) || !(reviewedClauses ? rest.includes(quote) : rest.startsWith(quote)) || !/\p{L}/u.test(quote)) return invalid();
+    remaining.set(item.source, rest.slice(rest.indexOf(quote) + quote.length).replace(/^[\s,;]+(?:and\s+)?/iu, ""));
     touched.add(item.source);
     const label: string = item.label.trim();
     if (/[?？]/.test(label) || label.match(/\d+(?:[.,]\d+)*/g)?.some(n => !quote.includes(n))) return invalid();
@@ -74,7 +77,7 @@ export function planLearning(context: Context, output: Record<string, unknown>, 
           definition: current && !covered ? current.definition + "\n" + quote : quote,
           personas: current?.personas ?? [{ persona: "", affinity }] };
         validatePreference(input);
-        if (active.some(p => p !== current && (key(p.keyword) === key(input.keyword) || samePreference(input, p)))) return conflict();
+        if (active.some(p => p !== current && samePreference(input, p))) return conflict();
         saved = { ...input, preference_id: current?.preference_id ?? randomUUID() };
         if (current) Object.assign(current, saved);
         else preferences.push(saved);
@@ -89,7 +92,7 @@ export function planLearning(context: Context, output: Record<string, unknown>, 
       answers.push({ id: group.question_id, source, quote });
     }
   }
-  if ([...touched].some(id => remaining.get(id))) return invalid();
+  if (!reviewedClauses && [...touched].some(id => remaining.get(id))) return invalid();
   validateIdentity({ details });
   return { snapshot, preferences, details, learned, answers, question, followUps, changed };
 }

@@ -228,7 +228,10 @@ test("fabricated profile evidence and stale approval never change personal infor
   const buddy = new BuddyService();
   const provider = (evidence: string) => ({ async complete() { return { reply: "Review first.", suggestions: [], identity_updates: [{ field: "location", value: "Brisbane", evidence, reason: "City." }] }; } });
   const failed = await buddy.chat(folder, "TEST", { request_id: randomUUID(), message: "Hello" }, provider("I live in Brisbane."));
-  assert(failed.error); assert.equal(failed.proposals.length, 0);
+  assert.equal(failed.error, undefined);
+  assert.equal(failed.reply, "Review first.");
+  assert.match(failed.notice!, /couldn't confirm whether/);
+  assert.equal(failed.proposals.length, 0);
   const reply = await buddy.chat(folder, "TEST", { request_id: randomUUID(), message: "I live in Brisbane." }, provider("I live in Brisbane."));
   const p = reply.proposals[0], before = await readProfile(folder, "TEST");
   await updateIdentity(folder, "TEST", before.identity_revision, { location: "Sydney" });

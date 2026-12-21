@@ -11,7 +11,7 @@ const candidate = { matching_evidence: [{ source_id: 'preference:hiking', quote:
 test('research keeps server identity, current revisions, citations and independent review without owner-preview policy', async () => {
   const before = JSON.stringify(context); let calls = 0;
   const result = await researchTwin(context, query, { async complete(system, input) {
-    assert.match(system, /NOT Buddy/); assert.match(system, /likes, dislikes and goals/); assert.doesNotMatch(system, /owner.s private preview/);
+    assert.match(system, /NOT Buddy/); assert.match(system, /likes, dislikes, wishes and goals/); assert.doesNotMatch(system, /owner.s private preview/);
     assert.equal((input as typeof query).criteria, query.criteria);
     return ++calls === 1 ? { ...candidate, identity_id: 'OTHER' } : { approved: true };
   } });
@@ -71,11 +71,12 @@ test('matching evidence may quote a nonempty substring of the same verified pref
 test('external answers and verifier receive only eligible evidence, including goals', async () => {
   const full: TwinContext = { ...context, sources: [...context.sources,
     { id: 'preference:goal', kind: 'preference', research_kind: 'goal', text: 'Learn French' },
+    { id: 'preference:wish', kind: 'preference', research_kind: 'wish', text: 'I wish I could try screen golf' },
     { id: 'identity:location', kind: 'identity', text: 'Private location' },
     { id: 'preference:value', kind: 'preference', text: 'Private value' }] };
   let calls = 0;
   const answer = await researchTwin(full, query, { async complete(_, input) {
-    assert.deepEqual((input as TwinContext).sources.map(s => s.id), ['preference:hiking', 'preference:goal']);
+    assert.deepEqual((input as TwinContext).sources.map(s => s.id), ['preference:hiking', 'preference:goal', 'preference:wish']);
     assert.doesNotMatch(JSON.stringify(input), /Private location|Private value|SHOP|boots/);
     return ++calls === 1 ? candidate : { approved: true };
   } });

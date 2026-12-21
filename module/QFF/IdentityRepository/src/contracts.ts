@@ -122,6 +122,8 @@ export type BuddyProposal = IdentityUpdateProposal | PreferenceProposal | Contac
 export type BuddyMode = "chat" | "diary";
 export type DiaryFocus = "today" | "future";
 export interface BuddyTokenUsage {
+  ai_calls?: number; metered_calls?: number; priced_calls?: number;
+  cost_min_usd?: number; cost_max_usd?: number;
   model: string;
   input_tokens?: number;
   output_tokens?: number;
@@ -158,6 +160,8 @@ export interface BuddyTurn {
   status: "processing" | "complete" | "failed";
   reply?: string;
   error?: string;
+  /** A non-fatal learning or generated-update issue after a valid reply. */
+  notice?: string;
   generation_id?: string;
   started_at?: string;
   usage?: BuddyUsage[];
@@ -203,6 +207,8 @@ export interface BuddyReply {
   request_id: string;
   reply?: string;
   error?: string;
+  /** A non-fatal learning or generated-update issue after a valid reply. */
+  notice?: string;
   proposals: SavedBuddyProposal[];
 }
 export interface BuddyAvailability { available: boolean; reason?: string }

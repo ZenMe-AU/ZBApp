@@ -54,11 +54,11 @@ test("twin source is fresh, scoped, read-only and excludes private Buddy/contact
   await assert.rejects(readTwinSource(folder, "OTHER"), { status: 404 });
 });
 
-test("only active likes, dislikes and explicit goals reach matching and external research", async t => {
+test("active interests, wishes and goals retain their kinds in matching and external research", async t => {
   const root = await mkdtemp(join(tmpdir(), "qff-research-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const preferences = ["interest", "goal", "wish", "value", "boundary"].map((type, i) => ({
-    preference_id: crypto.randomUUID(), keyword: type, definition: i < 2 ? "Allowed" : "EXCLUDED",
+    preference_id: crypto.randomUUID(), keyword: type, definition: i < 3 ? "Allowed" : "EXCLUDED",
     kind: ["goal", "wish"].includes(type) ? "want" : type,
     ...(["goal", "wish"].includes(type) ? { want_type: type } : {}),
     personas: [{ persona: "", affinity: i ? 1 : -1 }],
@@ -68,8 +68,8 @@ test("only active likes, dislikes and explicit goals reach matching and external
   const folder = join(root, "EX");
   const matching = await readMatchingProfile(folder, "EX");
   const research = await readTwinSource(folder, "EX", "research");
-  assert.deepEqual(matching.profile.properties.preferences.map(p => p.keyword), ["interest", "goal"]);
-  assert.deepEqual(research.sources.map(s => s.research_kind), ["interest", "goal"]);
+  assert.deepEqual(matching.profile.properties.preferences.map(p => p.keyword), ["interest", "goal", "wish"]);
+  assert.deepEqual(research.sources.map(s => s.research_kind), ["interest", "goal", "wish"]);
   assert.doesNotMatch(JSON.stringify([matching, research]), /EXCLUDED/);
   assert.match(JSON.stringify(await readTwinSource(folder, "EX", true)), /EXCLUDED/);
   assert.equal((await readProfile(folder, "EX")).profile.properties.preferences.length, 5);

@@ -21,7 +21,7 @@ export interface MissingQuestion {
   rewrite_failed?: boolean;
   expert_requests?: { definition_hash: string; condition: string }[];
   priority?: number;
-  source?: { kind: "dashboard_chat"; run_id: string; message_id: string };
+  source?: { kind: "dashboard_chat"; run_id: string; message_id: string } | { kind: "twin_event"; event_id: string };
 }
 export interface MissingGroup { group_id: string; title: string; question_ids: string[]; summary_questions: string[] }
 export interface BuddyQuestion { id: string; question: string; source_ids: string[]; created_at: string; last_answered_at?: string }
@@ -56,8 +56,10 @@ function parse(raw: string, id: string): MissingInfo {
     || (q.rewrite_attempt !== undefined && (!q.rewrite_attempt || !guid.test(q.rewrite_attempt.id) || !Number.isFinite(Date.parse(q.rewrite_attempt.started_at)))))) {
     throw new RequestError(500, "Missing Info preparation has an unsupported format. The saved file is unchanged.");
   }
-  if (value.questions.some(q => q.source !== undefined && (!q.source || q.source.kind !== "dashboard_chat"
-    || !text(q.source.run_id, 200) || typeof q.source.message_id !== "string" || !guid.test(q.source.message_id)))) {
+  if (value.questions.some(q => q.source !== undefined && (!q.source
+    || (q.source.kind === "dashboard_chat" && (!text(q.source.run_id, 200) || typeof q.source.message_id !== "string" || !guid.test(q.source.message_id)))
+    || (q.source.kind === "twin_event" && (typeof q.source.event_id !== "string" || !guid.test(q.source.event_id)))
+    || !["dashboard_chat", "twin_event"].includes(q.source.kind)))) {
     throw new RequestError(500, "Missing Info provenance has an unsupported format. The saved file is unchanged.");
   }
   if (value.questions.some(q => (q.priority !== undefined && ![1, 2].includes(q.priority)) || (q.expert_requests !== undefined && (!Array.isArray(q.expert_requests) || q.expert_requests.some(r => !r || !/^[a-f0-9]{64}$/.test(r.definition_hash) || !text(r.condition, 500)))))) throw new RequestError(500, "Invalid Expert question provenance.");
@@ -460,16 +462,24 @@ export async function applyChatQuestions(folder: string, id: string, answers: { 
   }, review?.revision);
 }
 
-// Each occurrence is a new source. Never reopen an answered question or edit its evidence.
-export async function appendTwinQuestions(folder: string, id: string, questions: string[]) {
+export interface TwinMissingGap { question: string; missing_information?: string; reason?: string }
+
+// Each occurrence is a new source. A stable Twin event ID makes a transport retry a no-op,
+// while distinct conversations can still request the same open question.
+export async function appendTwinQuestions(folder: string, id: string, gaps: TwinMissingGap[], eventId?: string) {
   await update(folder, id, data => {
+    if (eventId && data.questions.some(q => q.source?.kind === "twin_event" && q.source.event_id === eventId)) return;
     const rows = data.buddy_questions ??= buddyQuestions(data);
     const now = new Date().toISOString();
-    for (const question of questions) {
+    for (const gap of gaps) {
+      const { question, missing_information, reason } = gap;
       const existing = rows.find(row => normalQuestion(row.question) === normalQuestion(question));
       if (existing && !data.questions.some(q => existing.source_ids.includes(q.question_id) && q.status === "open")) continue;
       const question_id = randomUUID();
-      data.questions.push({ question_id, question, status: "open", first_seen_at: now, updated_at: now });
+      data.questions.push({ question_id, question, status: "open", first_seen_at: now, updated_at: now,
+        ...(missing_information && reason ? { missing_information, reason } : {}),
+        ...(eventId ? { source: { kind: "twin_event" as const, event_id: eventId } } : {}) });
+      delete data.analysed_revision;
       if (existing) existing.source_ids.push(question_id);
       else rows.push({ id: questionKey(question), question, source_ids: [question_id], created_at: now });
     }
