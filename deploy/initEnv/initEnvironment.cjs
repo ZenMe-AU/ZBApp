@@ -126,9 +126,10 @@ function activatePimPermissions() {
   }
 }
 
-function terraformApply(autoApprove = false, planfile = "") {
+function terraformApply(autoApprove = false, planfile = "", targets = []) {
   const args = autoApprove ? "-auto-approve" : "";
-  execSync(`terraform apply ${args} ${planfile}`, {
+  const targetArgs = targets.map((t) => `-target="${t}"`).join(" ");
+  execSync(`terraform apply ${args} ${targetArgs} ${planfile}`, {
     stdio: "inherit",
     shell: true,
   });
@@ -138,7 +139,11 @@ function initEnvironment() {
   const autoApprove = process.argv.includes("--auto-approve");
   const args = minimist(process.argv.slice(2));
   const assignDeployer = args.assignDeployer; // The service principal to assign as contributor of the resource group
-  const envDir = args.envDir;
+  // Resolve envDir against the caller's original cwd before switching directories below.
+  const envDir = args.envDir ? resolve(process.cwd(), args.envDir) : currentDirname;
+  // terraform must run from this script's own directory (where the .tf files live),
+  // regardless of which directory the caller invoked `node` from.
+  process.chdir(currentDirname);
   // set the environment variables for terraform
   const envType = process.env.TF_VAR_env_type; // environment type: dev/test/prod is prefixed to the environment name
   // get the environment name
@@ -181,7 +186,7 @@ function initEnvironment() {
   setTfVar("cf_resource_group_origin_domain", getApimUrl(targetEnv));
   setTfVar("origin_request_policy_name", getOriginRequestPolicyName(corpName, "restricted"));
   setTfVar("origin_response_headers_policy_name", "HSTS-Security-Policy");
-  setTfVar("lambda_viewer_request_function_name", getLambdaFunctionName(corpName, "guard"));
+  setTfVar("lambda_viewer_request_function_name", getLambdaFunctionName(corpName, "authGuard"));
   setTfVar("lambda_viewer_response_function_name", getLambdaFunctionName(corpName, "rewriteHeader"));
 
   activatePimPermissions(); // activate PIM role for current user to allow adding app configuration items
@@ -190,7 +195,20 @@ function initEnvironment() {
     execSync(`terraform init`, { stdio: "inherit", shell: true });
     console.log("Terraform initialized successfully.");
 
-    terraformApply(autoApprove);
+    // --skipAws applies only the Azure resources defined in main.tf, skipping the
+    // AWS-dependent CloudFront/ACM/Lambda resources and AD app registration in app.tf.
+    const skipAws = process.argv.includes("--skipAws");
+    const targets = skipAws
+      ? [
+          "azurerm_resource_group.rg",
+          "azurerm_app_configuration.appconfig",
+          "azurerm_app_configuration_key.env_type",
+          "azurerm_app_configuration_key.pg_admin_group",
+          "azurerm_storage_account.sa",
+          "azurerm_storage_container.tfstatecontainer",
+        ]
+      : [];
+    terraformApply(autoApprove, "", targets);
 
     // Assign roles (Contributor, App Configuration Data Owner) to deployer service principal if specified
     if (assignDeployer) {

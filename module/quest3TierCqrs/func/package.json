@@ -1,14 +1,14 @@
 {
   "name": "quest3TierCqrs",
   "version": "1.0.0",
-  "type": "commonjs",
+  "type": "module",
   "description": "",
-  "main": "index.cjs",
+  "main": "index.mjs",
   "scripts": {
-    "setup:local": "node deploy/localDev/localSetting.js",
+    "setup:local": "node deploy/localDev/localSetting.mjs",
     "prestart": "pnpm run setup:local",
     "start": "func start",
-    "deploy": "pnpm deploy --filter quest3TierCqrs --prod out",
+    "build": "pnpm  --filter quest3TierCqrs --prod deploy out --legacy",
     "test:vitest": "cross-env vitest run vitest/testQuestion.test.mjs",
     "test:vitest:debug": "cross-env NODE_OPTIONS=--inspect-brk=9230 vitest run vitest/testQuestion.test.mjs --pool=forks --no-file-parallelism"
   },

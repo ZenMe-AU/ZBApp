@@ -51,3 +51,8 @@ local.settings.json
 /playwright/.cache/
 /playwright/.auth/
 AzuriteConfig
+
+# Local-only KO reports (not for commit)
+QUEST3TIER_*_KO.html
+QUEST3TIER_*_KO.pdf
+QUEST3TIER_*_KO.md

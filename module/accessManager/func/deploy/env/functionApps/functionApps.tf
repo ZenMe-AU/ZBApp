@@ -56,6 +56,7 @@ resource "azurerm_function_app_flex_consumption" "fa" {
   lifecycle {
     ignore_changes = [
       app_settings["AzureWebJobsStorage"],
+      app_settings["JWT_SECRET"],
     ]
   }
 }

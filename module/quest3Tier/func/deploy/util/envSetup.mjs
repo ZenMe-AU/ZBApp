@@ -4,9 +4,12 @@
  */
 
 import { existsSync, readFileSync } from "fs";
-import { resolve, basename } from "path";
+import { fileURLToPath } from "url";
+import { resolve, basename, dirname } from "path";
 import { execSync } from "child_process";
 import { uniqueNamesGenerator, adjectives, animals } from "unique-names-generator";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 function getTargetEnv(rootDir = resolve(__dirname, "..", "..", "..", "..", "..")) {
   const envFilePath = resolve(rootDir, "deploy", ".env");

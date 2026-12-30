@@ -8,7 +8,7 @@ import { resolve, dirname } from "path";
 import { classRunMigration } from "./classRunMigrationAzure.mjs";
 import { getTargetEnv, getModuleName } from "../../../../../deploy/util/envSetup.cjs";
 import { createDatabaseInstance } from "../../repository/model/connection/index.mjs";
-import { POSTGRES } from "../../enum/dbType.js";
+import DB_TYPE from "../../enum/dbType.mjs";
 import { getDbAdminName, getPgHost } from "../../../../../deploy/util/namingConvention.cjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +21,7 @@ const migrationDir = resolve(__dirname, "migration");
   const moduleName = getModuleName(moduleDir);
 
   const pgAdminUserName = process.env.TF_VAR_deployer_sp_name || getDbAdminName(envType); //"getDbSchemaAdminName(moduleName)";
-  const db = await createDatabaseInstance(POSTGRES, {
+  const db = await createDatabaseInstance(DB_TYPE.POSTGRES, {
     username: pgAdminUserName,
     host: getPgHost(targetEnv),
     dialect: "postgres",

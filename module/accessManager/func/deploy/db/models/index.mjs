@@ -6,10 +6,14 @@
 "use strict";
 
 import { readdirSync } from "fs";
-import { basename as _basename, join } from "path";
-import { pathToFileURL } from "url";
+import { basename as _basename, dirname, join } from "path";
+import { createRequire } from "module";
+import { fileURLToPath, pathToFileURL } from "url";
 import Sequelize, { DataTypes } from "sequelize";
 import { env as _env } from "process";
+const require = createRequire(import.meta.url);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 const basename = _basename(__filename);
 const env = _env.NODE_ENV || "development";
 const config = require(__dirname + "/../config.json")[env];

@@ -8,7 +8,7 @@ import { resolve, dirname } from "path";
 import { classManageDataPermission } from "./classManageDataPermission.mjs";
 import { getTargetEnv, getModuleName } from "../../../../../deploy/util/envSetup.cjs";
 import { createDatabaseInstance } from "../../repository/model/connection/index.mjs";
-import { POSTGRES } from "../../enum/dbType.js";
+import DB_TYPE from "../../enum/dbType.mjs";
 import {
   getFunctionAppName,
   getResourceGroupName,
@@ -50,8 +50,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
       ssl: { require: true, rejectUnauthorized: false },
     },
   };
-  const moduleDb = await createDatabaseInstance(POSTGRES, config);
-  const postgresDb = await createDatabaseInstance(POSTGRES, {
+  const moduleDb = await createDatabaseInstance(DB_TYPE.POSTGRES, config);
+  const postgresDb = await createDatabaseInstance(DB_TYPE.POSTGRES, {
     ...config,
     database: "postgres",
   });

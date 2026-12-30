@@ -138,7 +138,7 @@ class classDeployCode {
       }
 
       execSync(
-        `pnpm deploy --filter ${this.moduleName} --prod ${outputDir} --config.node-linker=hoisted --config.symlink=false --config.package-import-method=copy`,
+        `pnpm --filter ${this.moduleName} deploy --legacy --prod ${outputDir} --config.node-linker=hoisted --config.symlink=false --config.package-import-method=copy`,
         { stdio: "inherit", cwd: funcDir }
       );
 

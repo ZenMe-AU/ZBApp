@@ -16,7 +16,7 @@ import {
   createServiceBusQueue,
   setFunctionAppCors,
 } from "../../../../../deploy/util/azureCli.cjs";
-import { npmInstall, npmPrune, zipDir } from "./cli.js";
+import { npmInstall, npmPrune, zipDir } from "./cli.cjs";
 import { getIdentityName, getAppConfigName } from "../../../../../deploy/util/namingConvention.cjs";
 import { execSync } from "child_process";
 
@@ -138,7 +138,7 @@ class classDeployCode {
       }
 
       execSync(
-        `pnpm deploy --filter ${this.moduleName} --prod ${outputDir} --config.node-linker=hoisted --config.symlink=false --config.package-import-method=copy`,
+        `pnpm --filter ${this.moduleName} deploy --legacy --prod ${outputDir} --config.node-linker=hoisted --config.symlink=false --config.package-import-method=copy`,
         { stdio: "inherit", cwd: funcDir }
       );
 

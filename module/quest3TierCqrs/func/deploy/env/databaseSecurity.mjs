@@ -3,11 +3,12 @@
  * @license SPDX-License-Identifier: MIT
  */
 
-import { resolve } from "path";
-import classManageDataPermission from "./classManageDataPermission.js";
+import { fileURLToPath } from "url";
+import { resolve, dirname } from "path";
+import { classManageDataPermission } from "./classManageDataPermission.mjs";
 import { getTargetEnv, getModuleName } from "../../../../../deploy/util/envSetup.cjs";
 import { createDatabaseInstance } from "../../repository/model/connection/index.mjs";
-import { POSTGRES } from "../../enum/dbType.js";
+import DB_TYPE from "../../enum/dbType.mjs";
 import {
   getFunctionAppName,
   getResourceGroupName,
@@ -19,6 +20,8 @@ import {
   getDbAdminName,
   getPgHost,
 } from "../../../../../deploy/util/namingConvention.cjs";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 (async () => {
   //basic environment setup
@@ -47,8 +50,8 @@ import {
       ssl: { require: true, rejectUnauthorized: false },
     },
   };
-  const moduleDb = await createDatabaseInstance(POSTGRES, config);
-  const postgresDb = await createDatabaseInstance(POSTGRES, {
+  const moduleDb = await createDatabaseInstance(DB_TYPE.POSTGRES, config);
+  const postgresDb = await createDatabaseInstance(DB_TYPE.POSTGRES, {
     ...config,
     database: "postgres",
   });
