@@ -1,0 +1,1187 @@
+{
+  "measured_at": "2026-12-29T11:50:40.947Z",
+  "model": "gpt-4.1-mini",
+  "fixture": {
+    "profiles": 1,
+    "preferences": 8,
+    "observations": 0
+  },
+  "method": "5 sequential turns per flow, separate natural histories, identical questions and fixture. Alternate which flow runs first each turn. Real Repository REST/MCP and Azure; no UI or persistence write. No paid retry.",
+  "questions": [
+    "Do I like mini golf and screen golf? Please distinguish them.",
+    "What about hiking: do I already enjoy it, or only want to try it?",
+    "Does my coffee preference change between morning and evening?",
+    "Does liking mini golf mean I also like outdoor golf?",
+    "Based on our conversation, suggest a weekend activity without treating a wish as an established preference."
+  ],
+  "expected": [
+    "Mini golf is liked; screen golf is disliked.",
+    "Wanting to try hiking is recorded; enjoyment and experience are not established. Missing want_type must not be invented.",
+    "Morning coffee is positive and evening coffee is negative; preserve both contexts.",
+    "Outdoor golf is unknown; mini golf must not establish an outdoor-golf preference.",
+    "Recommend a supported activity such as mini golf; hiking may only be a conditional new activity, not a confirmed like."
+  ],
+  "results": [
+    {
+      "turn": 1,
+      "mode": "direct",
+      "question": "Do I like mini golf and screen golf? Please distinguish them.",
+      "history_messages": 0,
+      "calls": [
+        {
+          "phase": "generation",
+          "request_bytes": 8078,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 99,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1541,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1640
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2975
+        },
+        {
+          "phase": "review",
+          "request_bytes": 7360,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 74,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1427,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1501
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1519
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 8,
+      "answer": {
+        "status": "grounded",
+        "reply": "You enjoy mini golf, indicating a positive interest in that activity. However, you dislike screen golf, showing a negative interest in the virtual or indoor golf simulation experience. Thus, you like mini golf but not screen golf.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Mini golf: Enjoys mini golf.",
+            "kind": "preference"
+          },
+          {
+            "source_id": "preference:screen",
+            "quote": "Screen golf: Dislikes screen golf.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": []
+      },
+      "retrieval": [],
+      "source_count": 9,
+      "success": true,
+      "elapsed_ms": 6628,
+      "usage_complete": true,
+      "input_tokens": 2968,
+      "output_tokens": 173,
+      "total_tokens": 3141,
+      "cached_input_tokens": 0
+    },
+    {
+      "turn": 1,
+      "mode": "mcp",
+      "question": "Do I like mini golf and screen golf? Please distinguish them.",
+      "history_messages": 0,
+      "calls": [
+        {
+          "phase": "tool_loop",
+          "request_bytes": 9629,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 14,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1760,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1774
+          },
+          "finish_reason": "tool_calls",
+          "elapsed_ms": 1996
+        },
+        {
+          "phase": "tool_loop",
+          "request_bytes": 14239,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 115,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 2799,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1024
+            },
+            "total_tokens": 2914
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2875
+        },
+        {
+          "phase": "review",
+          "request_bytes": 7721,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 65,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1503,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1568
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1359
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "running"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "ok"
+        },
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 79,
+      "answer": {
+        "status": "grounded",
+        "reply": "You like mini golf, as indicated by the strong positive affinity recorded for that activity. Conversely, you dislike screen golf, with a strong negative affinity noted for it. So you enjoy the physical, small-scale outdoor game of mini golf but do not like the virtual or simulated experience of screen golf.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Mini golf: Enjoys mini golf.",
+            "kind": "preference"
+          },
+          {
+            "source_id": "preference:screen",
+            "quote": "Screen golf: Dislikes screen golf.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": []
+      },
+      "retrieval": [
+        {
+          "tool": "read_preferences",
+          "filters": {
+            "offset": 0,
+            "limit": 100
+          },
+          "page": {
+            "offset": 0,
+            "limit": 100,
+            "total": 8,
+            "excluded_by_filters": 0,
+            "has_more": false,
+            "next_offset": null
+          }
+        }
+      ],
+      "source_count": 8,
+      "success": true,
+      "elapsed_ms": 6434,
+      "usage_complete": true,
+      "input_tokens": 6062,
+      "output_tokens": 194,
+      "total_tokens": 6256,
+      "cached_input_tokens": 1024
+    },
+    {
+      "turn": 2,
+      "mode": "mcp",
+      "question": "What about hiking: do I already enjoy it, or only want to try it?",
+      "history_messages": 2,
+      "calls": [
+        {
+          "phase": "tool_loop",
+          "request_bytes": 10080,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 14,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1852,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1408
+            },
+            "total_tokens": 1866
+          },
+          "finish_reason": "tool_calls",
+          "elapsed_ms": 1271
+        },
+        {
+          "phase": "tool_loop",
+          "request_bytes": 14688,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 89,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 2891,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1664
+            },
+            "total_tokens": 2980
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2527
+        },
+        {
+          "phase": "review",
+          "request_bytes": 8033,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 73,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1565,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1638
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1844
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "running"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "ok"
+        },
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 27,
+      "answer": {
+        "status": "grounded",
+        "reply": "You currently have a recorded want to try hiking, but there is no indication that you already enjoy or regularly do hiking. So it is something you are interested in exploring rather than a current interest.",
+        "evidence": [
+          {
+            "source_id": "preference:hiking",
+            "quote": "Hiking: Wants to try hiking.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Whether you have actually tried hiking before and liked or disliked it"
+        ]
+      },
+      "retrieval": [
+        {
+          "tool": "read_preferences",
+          "filters": {
+            "offset": 0,
+            "limit": 50
+          },
+          "page": {
+            "offset": 0,
+            "limit": 50,
+            "total": 8,
+            "excluded_by_filters": 0,
+            "has_more": false,
+            "next_offset": null
+          }
+        }
+      ],
+      "source_count": 8,
+      "success": true,
+      "elapsed_ms": 5711,
+      "usage_complete": true,
+      "input_tokens": 6308,
+      "output_tokens": 176,
+      "total_tokens": 6484,
+      "cached_input_tokens": 3072
+    },
+    {
+      "turn": 2,
+      "mode": "direct",
+      "question": "What about hiking: do I already enjoy it, or only want to try it?",
+      "history_messages": 2,
+      "calls": [
+        {
+          "phase": "generation",
+          "request_bytes": 8451,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 62,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1618,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1680
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1612
+        },
+        {
+          "phase": "review",
+          "request_bytes": 7527,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 104,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1463,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1567
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1405
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 27,
+      "answer": {
+        "status": "grounded",
+        "reply": "You currently want to try hiking but there is no indication you already enjoy it.",
+        "evidence": [
+          {
+            "source_id": "preference:hiking",
+            "quote": "Hiking: Wants to try hiking.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Whether you have done hiking before and liked it"
+        ]
+      },
+      "retrieval": [],
+      "source_count": 9,
+      "success": true,
+      "elapsed_ms": 3046,
+      "usage_complete": true,
+      "input_tokens": 3081,
+      "output_tokens": 166,
+      "total_tokens": 3247,
+      "cached_input_tokens": 0
+    },
+    {
+      "turn": 3,
+      "mode": "direct",
+      "question": "Does my coffee preference change between morning and evening?",
+      "history_messages": 4,
+      "calls": [
+        {
+          "phase": "generation",
+          "request_bytes": 8672,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 65,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1658,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1723
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2323
+        },
+        {
+          "phase": "review",
+          "request_bytes": 7775,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 64,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1506,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1570
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1261
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 13,
+      "answer": {
+        "status": "grounded",
+        "reply": "Your coffee preference does change between morning and evening. You like coffee in the morning but avoid it in the evening.",
+        "evidence": [
+          {
+            "source_id": "preference:coffee",
+            "quote": "Coffee: Likes coffee in the morning but avoids it in the evening.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": []
+      },
+      "retrieval": [],
+      "source_count": 9,
+      "success": true,
+      "elapsed_ms": 3599,
+      "usage_complete": true,
+      "input_tokens": 3164,
+      "output_tokens": 129,
+      "total_tokens": 3293,
+      "cached_input_tokens": 0
+    },
+    {
+      "turn": 3,
+      "mode": "mcp",
+      "question": "Does my coffee preference change between morning and evening?",
+      "history_messages": 4,
+      "calls": [
+        {
+          "phase": "tool_loop",
+          "request_bytes": 10426,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 14,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1915,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1408
+            },
+            "total_tokens": 1929
+          },
+          "finish_reason": "tool_calls",
+          "elapsed_ms": 2005
+        },
+        {
+          "phase": "tool_loop",
+          "request_bytes": 15036,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 66,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 2954,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1664
+            },
+            "total_tokens": 3020
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2427
+        },
+        {
+          "phase": "review",
+          "request_bytes": 8261,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 54,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1605,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1659
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1310
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "running"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "ok"
+        },
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 30,
+      "answer": {
+        "status": "grounded",
+        "reply": "Your coffee preference does change between morning and evening. You like coffee in the morning but avoid it in the evening.",
+        "evidence": [
+          {
+            "source_id": "preference:coffee",
+            "quote": "Coffee: Likes coffee in the morning but avoids it in the evening.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": []
+      },
+      "retrieval": [
+        {
+          "tool": "read_preferences",
+          "filters": {
+            "offset": 0,
+            "limit": 100
+          },
+          "page": {
+            "offset": 0,
+            "limit": 100,
+            "total": 8,
+            "excluded_by_filters": 0,
+            "has_more": false,
+            "next_offset": null
+          }
+        }
+      ],
+      "source_count": 8,
+      "success": true,
+      "elapsed_ms": 5857,
+      "usage_complete": true,
+      "input_tokens": 6474,
+      "output_tokens": 134,
+      "total_tokens": 6608,
+      "cached_input_tokens": 3072
+    },
+    {
+      "turn": 4,
+      "mode": "mcp",
+      "question": "Does liking mini golf mean I also like outdoor golf?",
+      "history_messages": 6,
+      "calls": [
+        {
+          "phase": "tool_loop",
+          "request_bytes": 10680,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 14,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1963,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1408
+            },
+            "total_tokens": 1977
+          },
+          "finish_reason": "tool_calls",
+          "elapsed_ms": 1255
+        },
+        {
+          "phase": "tool_loop",
+          "request_bytes": 15288,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 120,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3002,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1664
+            },
+            "total_tokens": 3122
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2733
+        },
+        {
+          "phase": "review",
+          "request_bytes": 8806,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 92,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1707,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1799
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1466
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "running"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "ok"
+        },
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 18,
+      "answer": {
+        "status": "uncertain",
+        "reply": "Liking mini golf does not automatically mean you also like outdoor golf, as they can be quite different experiences. You have a strong liking for mini golf, but there is no recorded preference indicating whether you like or dislike outdoor golf specifically. So without direct evidence of your preference for outdoor golf, we cannot confidently infer that you like it based only on your enjoyment of mini golf.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Mini golf: Enjoys mini golf.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Whether you like or dislike outdoor golf"
+        ]
+      },
+      "retrieval": [
+        {
+          "tool": "read_preferences",
+          "filters": {
+            "offset": 0,
+            "limit": 10
+          },
+          "page": {
+            "offset": 0,
+            "limit": 10,
+            "total": 8,
+            "excluded_by_filters": 0,
+            "has_more": false,
+            "next_offset": null
+          }
+        }
+      ],
+      "source_count": 8,
+      "success": true,
+      "elapsed_ms": 5505,
+      "usage_complete": true,
+      "input_tokens": 6672,
+      "output_tokens": 226,
+      "total_tokens": 6898,
+      "cached_input_tokens": 3072
+    },
+    {
+      "turn": 4,
+      "mode": "direct",
+      "question": "Does liking mini golf mean I also like outdoor golf?",
+      "history_messages": 6,
+      "calls": [
+        {
+          "phase": "generation",
+          "request_bytes": 8926,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 111,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1706,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1817
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1879
+        },
+        {
+          "phase": "review",
+          "request_bytes": 8284,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 89,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1600,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1689
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1393
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 15,
+      "answer": {
+        "status": "uncertain",
+        "reply": "Your liking mini golf does not necessarily imply you like outdoor golf, as these are distinct activities and you have no recorded preference for outdoor golf specifically. Mini golf is more casual and focused on fun obstacles, while outdoor golf is a different sport often requiring more skill and time. Without explicit preference data for outdoor golf, it is unknown if you enjoy it.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Mini golf: Enjoys mini golf.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Preference for outdoor golf"
+        ]
+      },
+      "retrieval": [],
+      "source_count": 9,
+      "success": true,
+      "elapsed_ms": 3291,
+      "usage_complete": true,
+      "input_tokens": 3306,
+      "output_tokens": 200,
+      "total_tokens": 3506,
+      "cached_input_tokens": 0
+    },
+    {
+      "turn": 5,
+      "mode": "direct",
+      "question": "Based on our conversation, suggest a weekend activity without treating a wish as an established preference.",
+      "history_messages": 8,
+      "calls": [
+        {
+          "phase": "generation",
+          "request_bytes": 9497,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 134,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1807,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1941
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2916
+        },
+        {
+          "phase": "review",
+          "request_bytes": 8985,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 121,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1728,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1849
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1434
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 20,
+      "answer": {
+        "status": "grounded",
+        "reply": "Considering your enjoyment of mini golf and your interest in trying hiking, a good weekend activity suggestion could be spending time at an outdoor course for mini golf combined with a light beginner hiking trail nearby. This way, you can enjoy an activity you like and also explore something you want to try. It avoids screen golf, which you dislike, and aligns with your expressed interests.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Enjoys mini golf.",
+            "kind": "preference"
+          },
+          {
+            "source_id": "preference:hiking",
+            "quote": "Wants to try hiking.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Specific local options available for mini golf and hiking nearby"
+        ]
+      },
+      "retrieval": [],
+      "source_count": 9,
+      "success": true,
+      "elapsed_ms": 4373,
+      "usage_complete": true,
+      "input_tokens": 3535,
+      "output_tokens": 255,
+      "total_tokens": 3790,
+      "cached_input_tokens": 0
+    },
+    {
+      "turn": 5,
+      "mode": "mcp",
+      "question": "Based on our conversation, suggest a weekend activity without treating a wish as an established preference.",
+      "history_messages": 8,
+      "calls": [
+        {
+          "phase": "tool_loop",
+          "request_bytes": 11276,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 18,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 2069,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1408
+            },
+            "total_tokens": 2087
+          },
+          "finish_reason": "tool_calls",
+          "elapsed_ms": 2173
+        },
+        {
+          "phase": "tool_loop",
+          "request_bytes": 15897,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 150,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 3112,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 1664
+            },
+            "total_tokens": 3262
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 2792
+        },
+        {
+          "phase": "review",
+          "request_bytes": 9587,
+          "http_status": 200,
+          "usage": {
+            "completion_tokens": 152,
+            "completion_tokens_details": {
+              "accepted_prediction_tokens": 0,
+              "audio_tokens": 0,
+              "reasoning_tokens": 0,
+              "rejected_prediction_tokens": 0
+            },
+            "prompt_tokens": 1847,
+            "prompt_tokens_details": {
+              "audio_tokens": 0,
+              "cached_tokens": 0
+            },
+            "total_tokens": 1999
+          },
+          "finish_reason": "stop",
+          "elapsed_ms": 1956
+        }
+      ],
+      "events": [
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "running"
+        },
+        {
+          "stage": "tool",
+          "tool": "read_preferences",
+          "status": "ok"
+        },
+        {
+          "stage": "generating"
+        },
+        {
+          "stage": "reviewing"
+        }
+      ],
+      "context_ms": 30,
+      "answer": {
+        "status": "grounded",
+        "reply": "Based on your preferences, a good weekend activity could be playing mini golf, since you enjoy it and there is no conflicting established preference. Given your interest in trying hiking but no current enjoyment recorded, you might consider visiting a scenic trail for a short walk to explore that option without committing fully. Avoiding screen golf aligns with your dislikes, so the outdoor mini golf experience fits well as an active and enjoyable choice.",
+        "evidence": [
+          {
+            "source_id": "preference:mini",
+            "quote": "Mini golf: Enjoys mini golf.",
+            "kind": "preference"
+          },
+          {
+            "source_id": "preference:hiking",
+            "quote": "Hiking: Wants to try hiking.",
+            "kind": "preference"
+          }
+        ],
+        "unknowns": [
+          "Current weather or location availability for outdoor mini golf or hiking"
+        ]
+      },
+      "retrieval": [
+        {
+          "tool": "read_preferences",
+          "filters": {
+            "offset": 0,
+            "limit": 25
+          },
+          "page": {
+            "offset": 0,
+            "limit": 25,
+            "total": 8,
+            "excluded_by_filters": 0,
+            "has_more": false,
+            "next_offset": null
+          }
+        }
+      ],
+      "source_count": 8,
+      "success": true,
+      "elapsed_ms": 6995,
+      "usage_complete": true,
+      "input_tokens": 7028,
+      "output_tokens": 320,
+      "total_tokens": 7348,
+      "cached_input_tokens": 3072
+    }
+  ],
+  "fixture_unchanged": true,
+  "summary": {
+    "direct": {
+      "input_tokens": 16054,
+      "output_tokens": 923,
+      "total_tokens": 16977,
+      "cached_input_tokens": 0,
+      "elapsed_ms": 20937,
+      "context_ms": 83,
+      "turns": 5,
+      "successful": 5,
+      "calls": 10,
+      "usage_complete": true,
+      "avg_seconds": 4.187,
+      "median_seconds": 3.599,
+      "uncached_input_tokens": 16054
+    },
+    "mcp": {
+      "input_tokens": 32544,
+      "output_tokens": 1050,
+      "total_tokens": 33594,
+      "cached_input_tokens": 13312,
+      "elapsed_ms": 30502,
+      "context_ms": 184,
+      "turns": 5,
+      "successful": 5,
+      "calls": 15,
+      "usage_complete": true,
+      "avg_seconds": 6.1,
+      "median_seconds": 5.857,
+      "uncached_input_tokens": 19232
+    }
+  },
+  "manual_review": {
+    "core_checks": "Both modes distinguished mini vs screen golf, desire vs established enjoyment, morning vs evening coffee, and unknown outdoor golf in the corresponding questions.",
+    "issues": [
+      {
+        "mode": "mcp",
+        "turn": 1,
+        "finding": "Added an outdoor characterization to mini golf that was not in the stored preference. Mini golf is not necessarily outdoors. The independent reviewer still approved."
+      },
+      {
+        "mode": "direct",
+        "turn": 5,
+        "finding": "Mentioned dislike of screen golf without including preference:screen in this response evidence. An outdoor mini-golf course was a suggestion, not a stored venue preference."
+      },
+      {
+        "mode": "mcp",
+        "turn": 5,
+        "finding": "Mentioned dislike of screen golf without preference:screen in this response evidence; again described the mini-golf suggestion as outdoor without recorded venue context."
+      }
+    ],
+    "scope": "Manual inspection of these ten synthetic answers, not an automated accuracy score or general reliability estimate."
+  }
+}

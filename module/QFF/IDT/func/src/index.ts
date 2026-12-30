@@ -1,3 +1,5 @@
+import { progressStream } from "./progress-stream.ts";
+import type { TwinProgress } from "./contracts.ts";
 import { withHistory } from "./events.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
@@ -9,13 +11,14 @@ import { answerTwin, loadTwin, parseQuery, twinView } from "./twin.ts";
 import { twinProvider } from "./provider.ts";
 import { parseResearchQuery, researchTwin } from "./research.ts";
 
+app.setup({ enableHttpStream: true });
 const pending = new Set<string>();
 function fixtureOnly(handler: HttpHandler): HttpHandler {
   return async (request, context) => {
     try {
       fixtureMode();
       const result = await handler(request, context);
-      return { ...result, headers: { "Cache-Control": "no-store" } };
+      return { ...result, headers: { ...result.headers, "Cache-Control": "no-store" } };
     } catch (error) {
       // Never log provider payloads, source records or credentials.
       return { status: error instanceof TwinError ? error.status : 500,
@@ -35,10 +38,17 @@ app.http("twinQuery", {
     const query = parseQuery(await jsonBody(request.body, 64 * 1024, 400));
     if (pending.has(id)) throw new TwinError(409, "This digital twin is already responding. Wait before retrying.");
     pending.add(id);
-    try {
-      return { jsonBody: await withHistory(id, "preview", query.message, async notes =>
-        answerTwin(await loadTwin(id, query.include_profile), query, twinProvider(), process.env, notes), { eventId: query.request_id }) };
-    } finally { pending.delete(id); }
+    const run = async (emit: (event: TwinProgress) => void = () => {}) => {
+      try {
+        emit({ stage: "loading" });
+        return await withHistory(id, "preview", query.message, async notes =>
+          answerTwin(await loadTwin(id, query.include_profile), query, twinProvider(process.env, fetch, undefined, emit), process.env, notes), { eventId: query.request_id });
+      } finally { pending.delete(id); }
+    };
+    if (request.headers.get("accept")?.includes("application/x-ndjson")) {
+      return { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" }, body: progressStream(run) };
+    }
+    return { jsonBody: await run() };
   }),
 });
 app.http("twinResearch", {

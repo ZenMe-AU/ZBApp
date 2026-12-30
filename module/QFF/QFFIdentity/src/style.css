@@ -708,3 +708,17 @@ dialog.twin-prompt[open] { display: flex; flex-direction: column; gap: 12px; wid
   .attribute-filters label { min-height: 44px; align-items: center; }
   .attribute-table { min-height: 0; }
 }
+
+/* Local developer source viewer; code text is never inserted as HTML. */
+dialog.twin-code[open] { display: flex; flex-direction: column; gap: 10px; width: min(1100px, calc(100vw - 24px)); max-width: calc(100vw - 24px); height: 88dvh; max-height: 92dvh; padding: 16px; box-sizing: border-box; }
+.twin-code .dialog-header { gap: 12px; }
+.twin-code .dialog-header h2 { margin: 0; font-size: 20px; }
+.twin-code-intro, .twin-code-path, .twin-code [role="status"] { margin: 0; font-size: 13px; }
+.twin-code-intro { color: var(--muted); }
+.twin-code-path { overflow-wrap: anywhere; font-family: monospace; }
+.twin-code-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.twin-code-controls label { display: flex; flex-direction: row; gap: 6px; align-items: center; min-width: 0; }
+.twin-code-controls select { max-width: 100%; min-width: 0; }
+.twin-code-content { flex: 1; min-height: 80px; min-width: 0; margin: 0; overflow: auto; padding: 14px; background: #f4f7f6; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; white-space: pre; }
+.twin-code-content.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.twin-code-controls input[type="checkbox"] { width: 16px; height: 16px; min-width: 16px; min-height: 16px; margin: 0; padding: 0; flex: 0 0 16px; }

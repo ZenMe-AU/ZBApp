@@ -45,7 +45,7 @@ try {
   await ready(`${backend}/api/v1/profiles`, repo);
   const twin = start("func", ["start", "--address", "127.0.0.1", "--port", "17193"], resolve(here, "../IDT/func"), {
     FUNCTIONS_WORKER_RUNTIME: "node", QFF_FIXTURE_MODE: "1", QFF_IDENTITY_API_URL: backend,
-    IDT_AI_MODE: "live", IDT_LLM_BASE_URL: provider.url, IDT_LLM_MODEL: "synthetic-test", IDT_LLM_API_KEY: "", IDT_LLM_TIMEOUT_MS: "10000",
+    IDT_MCP_ENABLED: process.env.QFF_TEST_MCP === "1" ? "1" : "0", IDT_AI_MODE: "live", IDT_LLM_BASE_URL: provider.url, IDT_LLM_MODEL: "synthetic-test", IDT_LLM_API_KEY: "", IDT_LLM_TIMEOUT_MS: "10000",
   });
   await ready(`${idt}/api/v1/health`, twin);
   const vite = start(process.execPath, [join(dirname(require.resolve("vite/package.json")), "bin/vite.js"), "--host", "127.0.0.1", "--port", "15191", "--strictPort"], here, { QFF_IDENTITY_API_URL: backend, QFF_IDT_API_URL: idt });
@@ -69,6 +69,22 @@ try {
   await page.goto(`${frontend}/?profile=DT`);
   await page.getByRole("button", { name: "View my digital twin", exact: true }).click();
   await page.getByRole("heading", { name: "Synthetic Taylor’s digital twin", exact: true }).waitFor();
+  await page.getByRole("button", { name: "View test code", exact: true }).click();
+  const codeDialog = page.getByRole("dialog", { name: "Digital Twin test code", exact: true });
+  await codeDialog.getByText(/lines · Read only/).waitFor();
+  assert.equal(await codeDialog.locator("code").textContent(), await readFile(resolve(here, "../IDT/mcp/testing/README.md"), "utf8"));
+  await codeDialog.getByLabel("Test source file").selectOption("benchmark");
+  await page.waitForFunction(() => document.querySelector(".twin-code-path")?.textContent?.endsWith("compare-flows.ts"));
+  assert.equal(await codeDialog.locator("code").textContent(), await readFile(resolve(here, "../IDT/mcp/testing/compare-flows.ts"), "utf8"));
+  await page.screenshot({ path: "/tmp/qff-twin-code-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(await codeDialog.evaluate(el => el.getBoundingClientRect().width <= innerWidth && el.scrollWidth <= el.clientWidth + 1), "Code viewer must fit mobile width");
+  await page.screenshot({ path: "/tmp/qff-twin-code-mobile.png" });
+  await page.keyboard.press("Escape");
+  assert.equal(await page.getByRole("button", { name: "View test code", exact: true }).evaluate(el => el === document.activeElement), true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  assert.equal((await page.request.get(`${frontend}/__idt-code?file=../../IDT/func/local.settings.json`)).status(), 404);
+  assert.equal((await page.request.post(`${frontend}/__idt-code?file=benchmark`)).status(), 405);
   await page.getByRole("button", { name: "View Prompt" }).click();
   await page.locator(".twin-prompt .prompt-bar [aria-label=Reload]:enabled").waitFor();
   assert.equal(await page.locator(".twin-prompt [data-file]").count(), 0);
@@ -83,13 +99,29 @@ try {
   const composerLayout = () => page.locator(".twin-composer").boundingBox();
   assert.equal(await page.getByLabel("Use profile details", { exact: true }).isVisible(), false, "Secondary controls are absent from the conversation");
   assert.equal(await page.locator(".twin-toolbar, .twin-footnote").count(), 0);
+  let checkedLiveProgress = false;
   const send = async (question, reply, evidence = [], unknowns = [], status = "uncertain", check) => {
-    provider.replies.push(input => { check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true, ...(unknowns.length ? { gaps: [{
+    const inspectProgress = !checkedLiveProgress;
+    let release;
+    const gate = inspectProgress ? new Promise(resolve => { release = resolve; }) : Promise.resolve();
+    provider.replies.push(async input => { await gate; check?.(input); return { status, reply, evidence, unknowns }; }, () => ({ approved: true, ...(unknowns.length ? { gaps: [{
       question: question.includes("Morgan") ? "How do you feel about sports cars?" : "What terms would you consider for a car sale?",
       missing_information: unknowns[0], reason: "Needed to assess the scenario.",
     }] } : {}) }));
     await page.getByRole("textbox", { name: "Explore a scenario", exact: true }).fill(question);
     await page.getByRole("button", { name: "Send", exact: true }).click();
+    if (inspectProgress) {
+      try {
+        await page.locator(".twin-turn:last-child .twin-activity").waitFor();
+        await page.locator(".twin-turn:last-child .twin-activity summary").click();
+        if (process.env.QFF_TEST_MCP === "1") {
+          await page.getByText("read_preferences", { exact: true }).first().waitFor();
+          await page.waitForFunction(() => document.querySelector(".twin-turn:last-child .twin-activity")?.textContent.includes("Information checked"));
+        }
+        assert.equal(await page.getByText(reply, { exact: true }).count(), 0, "Progress is visible before the model completes");
+        checkedLiveProgress = true;
+      } finally { release(); }
+    }
     await page.getByText(reply, { exact: true }).waitFor();
   };
   const source = { source_id: `preference:${preferenceId}`, quote: preference.definition };
@@ -240,6 +272,7 @@ try {
   assert.deepEqual((await readdir(join(temp, "OT"))).filter(name => name.endsWith(".json")).sort(), ["OT-identity.json", "OT-missing-info.json", "OT-properties.json", "OT-relations.json"]);
   assert.deepEqual(JSON.parse(await readFile(file("OT","missing-info"), "utf8")).questions.map(q => q.question), ["How do you feel about sports cars?"]);
   assert.deepEqual(errors, []);
+  if (process.env.QFF_TEST_MCP === "1") assert(provider.toolCalls.length > 0, "Browser conversations must execute real MCP tools");
   console.log("PASS: IDT API boundary, grounded/uncertain replies, independent review, external attribution, source freshness, source/Buddy preservation, profile switching, retry, reload and responsive keyboard UI.");
 } finally {
   await browser?.close();

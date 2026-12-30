@@ -35,7 +35,8 @@ export async function researchTwin(snapshot: TwinContext, query: ResearchQuery, 
     console.warn('[IDT research] Verification failed', { identity_id: context.identity_id, reason });
     return new TwinError(502, "The digital twin could not verify this research finding. Please retry or clarify the criteria.");
   };
-  const input = { identity_id: context.identity_id, ...query, sources: context.sources };
+  const input = { identity_id: context.identity_id, ...query, sources: context.sources, research_scope: true,
+    identity_revision: context.identity_revision, input_revision: context.input_revision, retrieval: context.retrieval ??= [] };
   const candidate = await provider.complete(researchInstructions, input);
   if (!record(candidate) || !["match", "no_match", "insufficient_info"].includes(candidate.status as string) || !text(candidate.reply)
     || !Array.isArray(candidate.evidence) || candidate.evidence.length > Math.max(20, context.sources.length)

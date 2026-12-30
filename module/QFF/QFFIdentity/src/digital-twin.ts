@@ -1,8 +1,9 @@
+import { readTwinStream, progressLabel } from "./digital-twin-stream.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
  */
-import type { TwinAnswer, TwinMessage, TwinView } from "../../IDT/func/src/contracts.ts";
+import type { TwinAnswer, TwinMessage, TwinView, TwinProgress } from "../../IDT/func/src/contracts.ts";
 import { keepDialogFocus } from "./dialogs.ts";
 import { icon } from "./icons.ts";
 import { historyKey, newExploration, parseHistory, type Turn, type Exploration, type ChatHistory } from "./digital-twin-history.ts";
@@ -42,7 +43,12 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     prompt.textContent = "View Prompt";
     prompt.setAttribute("aria-haspopup", "dialog");
     prompt.onclick = () => void import("./prompt-editor.ts").then(m => m.openTwinPrompt());
-    actions.prepend(prompt);
+    const code = document.createElement("button");
+    code.type = "button";
+    code.textContent = "View test code";
+    code.setAttribute("aria-haspopup", "dialog");
+    code.onclick = () => void import("./digital-twin-code.ts").then(m => m.openTwinCode());
+    actions.prepend(prompt, code);
   }
   const historyButton = actions.querySelector<HTMLButtonElement>("[data-twin-history]")!;
   const newButton = actions.querySelector<HTMLButtonElement>("[data-twin-new]")!;
@@ -50,15 +56,18 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
   const controller = new AbortController();
   let disposed = false, busy = false, view: TwinView | undefined, loadError = "", loading = false;
   const $ = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const progress = new WeakMap<Turn, TwinProgress[]>();
   const endpoint = `/idt-api/v1/twin/${encodeURIComponent(id)}`;
-  async function request<T extends TwinView>(path: string, body?: unknown): Promise<T> {
+  async function request<T extends TwinView>(path: string, body?: unknown, onProgress?: (event: TwinProgress) => void): Promise<T> {
     let response: Response;
     try {
       response = await fetch(path, { method: body ? "POST" : "GET", cache: "no-store",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(260000)]),
-        headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+        headers: { "Content-Type": "application/json", ...(onProgress ? { Accept: "application/x-ndjson" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     } catch { throw new Error("Cannot connect to IDT. Check that the digital twin service is running, then retry."); }
-    const data = await response.json().catch(() => null);
+    const data = response.ok && response.headers.get("content-type")?.includes("application/x-ndjson")
+      ? await readTwinStream(response, onProgress ?? (() => {})) as T
+      : await response.json().catch(() => null);
     if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "The IDT request failed. Please retry.");
     if (data?.identity_id !== id || typeof data?.display_name !== "string") throw new Error("IDT returned a different or invalid identity. Please reload this view.");
     return data as T;
@@ -106,6 +115,15 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) settings.close();
   } });
   composer.value = state.draft;
+  function activity(turn: Turn) {
+    const events = progress.get(turn) ?? [];
+    if (!events.length) return "";
+    return `<details class="twin-evidence twin-activity"><summary>Activity details</summary><ul>${events.map(event => `<li>${escape(progressLabel(event))}${event.stage === "tool" ? ` <code>${escape(event.tool)}</code> · ${escape(event.status)}` : ""}</li>`).join("")}</ul></details>`;
+  }
+  function thinking(turn: Turn) {
+    const event = progress.get(turn)?.at(-1);
+    return `<p class="twin-thinking buddy-thinking"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>${escape(event ? progressLabel(event) : "Preparing a response…")}</span></p>`;
+  }
   function draw(follow = false) {
     if (disposed) return;
     const messages = $(".twin-messages"), top = messages.scrollTop;
@@ -117,7 +135,7 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
           <p>${escape(turn.result.reply)}</p>${turn.result.unknowns.length ? `<div class="twin-unknowns"><strong>Still needed</strong><ul>${turn.result.unknowns.map(item => `<li>${escape(item)}</li>`).join("")}</ul></div>` : ""}
           ${turn.result.persistence?.status === "failed" ? `<p class="twin-notice" role="status">${escape(turn.result.persistence.message)}${index === state.turns.length - 1 ? ' <button type="button" class="text-button" data-twin-retry-learning>Retry saving follow-up</button>' : ""}</p>` : ""}
           ${turn.result.evidence.length ? `<details class="twin-evidence"><summary>Sources used (${turn.result.evidence.length})</summary>${turn.result.evidence.map(source => `<div><strong>${source.kind === "observation" ? `External observation · ${escape(source.source_identity_id)} · ${escape(source.created_at)}` : source.kind === "preference" ? "Saved preference" : "Saved profile information"}</strong><blockquote>${escape(source.quote)}</blockquote>${source.kind === "observation" ? "<p>Reported by an external source; not a confirmed identity fact.</p>" : ""}</div>`).join("")}<p>Source snapshot: ${escape(new Date(turn.result.computed_at).toLocaleString())}</p></details>` : ""}</div>`
-          : turn.error ? `<div class="twin-notice" role="alert"><p>${escape(turn.error)}</p>${index === state.turns.length - 1 ? '<button type="button" data-twin-retry>Try digital twin again</button>' : ""}</div>` : '<p class="twin-thinking buddy-thinking"><span class="buddy-typing" aria-hidden="true"><i></i><i></i><i></i></span><span>Preparing a response…</span></p>'}</article>`).join("")}`;
+          : turn.error ? `<div class="twin-notice" role="alert"><p>${escape(turn.error)}</p>${index === state.turns.length - 1 ? '<button type="button" data-twin-retry>Try digital twin again</button>' : ""}</div>` : thinking(turn)}${activity(turn)}</article>`).join("")}`;
     $(".twin-history-list").innerHTML = [...chatHistory.chats].reverse().map(chat => {
       const title = chat.turns[0]?.question || chat.draft || "New chat";
       return `<button type="button" class="twin-history-item" data-twin-chat="${escape(chat.chatId)}" aria-current="${chat === state ? "true" : "false"}" title="${escape(title)}"><span>${escape(title)}</span><time datetime="${escape(chat.createdAt)}">${escape(new Date(chat.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</time></button>`;
@@ -164,10 +182,18 @@ export function renderDigitalTwin(root: HTMLElement, id: string) {
     const history: TwinMessage[] = state.turns.slice(0, state.turns.indexOf(target)).filter(t => t.result).flatMap(t => [
       { role: "user" as const, content: t.question }, { role: "assistant" as const, content: t.result!.reply },
     ]);
-    delete target.error; busy = true; persist(); draw(true);
+    delete target.error; progress.set(target, []); busy = true; persist(); draw(true);
     $("[data-twin-live]").textContent = "Digital twin is responding.";
     try {
-      const result = await request<TwinAnswer>(`${endpoint}/query`, { message: target.question, history, include_profile: state.includeProfile, request_id: requestId });
+      const result = await request<TwinAnswer>(`${endpoint}/query`, { message: target.question, history, include_profile: state.includeProfile, request_id: requestId }, event => {
+        if (disposed) return;
+        progress.get(target)!.push(event);
+        const detailsOpen = !!root.querySelector(".twin-turn:last-child .twin-activity[open]");
+        const messages = $(".twin-messages"), follow = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100;
+        draw(follow);
+        if (detailsOpen) root.querySelector(".twin-turn:last-child .twin-activity")?.setAttribute("open", "");
+        $("[data-twin-live]").textContent = progressLabel(event);
+      });
       if (!disposed) { target.result = result; view = result; }
     } catch (error) { target.error = (error as Error).message; }
     finally {

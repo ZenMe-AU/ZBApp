@@ -24,12 +24,36 @@ async function improve(page) {
 }
 
 export async function startBuddyProvider() {
-  const replies = [], requests = [];
+  const replies = [], requests = [], toolCalls = [];
   const server = createServer(async (req, res) => {
     try {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks).toString());
       const input = JSON.parse(body.messages[1].content);
+      if (body.tools) {
+        const names = body.tools.map(t => t.function.name);
+        assert(names.includes('read_preferences') && names.every(n => ['read_preferences', 'read_profile', 'read_observations'].includes(n)));
+        if (body.messages.at(-1).role !== 'tool') {
+          assert.equal(input.sources, undefined);
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null,
+            tool_calls: names.map((name, i) => ({ id: `browser-read-${i}`, type: 'function', function: { name,
+              arguments: JSON.stringify(name === 'read_profile' ? { fields: input.profile_details_included ? ['name', 'summary', 'occupation', 'location', 'age', 'gender', 'details'] : ['name'], limit: 100 } : { limit: 100 }) } })) } }] }));
+          return;
+        }
+        input.sources = [];
+        for (const message of body.messages.filter(m => m.role === 'tool')) {
+          const result = JSON.parse(message.content);
+          assert(Array.isArray(result.items));
+          for (const item of result.items) {
+            const base = { id: item.source_id, text: item.evidence_text };
+            if ('preference_id' in item) input.sources.push({ ...base, kind: 'preference', ...(item.kind === 'interest' ? { research_kind: 'interest' } : item.want_type ? { research_kind: item.want_type } : {}) });
+            else if ('input_id' in item) input.sources.push({ ...base, kind: 'observation', source_identity_id: item.source_identity_id, source_type: item.source_type, created_at: item.created_at, status: item.status, ...(item.confidence === undefined ? {} : { confidence: item.confidence }) });
+            else input.sources.push({ ...base, kind: 'identity' });
+          }
+        }
+        toolCalls.push('read_preferences');
+      }
       requests.push(input);
       assert.equal(req.url, "/v1/chat/completions");
       const next = replies.shift();
@@ -37,11 +61,11 @@ export async function startBuddyProvider() {
       const output = await next(input);
       if (output.error) { res.writeHead(503); res.end("Private upstream failure"); return; }
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100, prompt_tokens_details: { cached_tokens: 250 } }, choices: [{ message: { content: JSON.stringify(output) } }] }));
+      res.end(JSON.stringify({ usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100, prompt_tokens_details: { cached_tokens: 250 } }, choices: [{ finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(output) } }] }));
     } catch { res.writeHead(500); res.end("Test provider failed"); }
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  return { replies, requests, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => new Promise(resolve => server.close(resolve)) };
+  return { replies, requests, toolCalls, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => new Promise(resolve => server.close(resolve)) };
 }
 
 export async function checkBuddy(page, backend, provider) {

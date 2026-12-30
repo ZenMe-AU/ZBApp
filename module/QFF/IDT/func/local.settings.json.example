@@ -9,6 +9,7 @@
     "IDT_LLM_BASE_URL": "https://qff-embed-dev-er04l.openai.azure.com/openai/v1",
     "IDT_LLM_MODEL": "gpt-4.1-mini",
     "IDT_LLM_API_KEY": "",
-    "IDT_LLM_TIMEOUT_MS": "60000"
+    "IDT_LLM_TIMEOUT_MS": "60000",
+    "IDT_MCP_ENABLED": "1"
   }
 }

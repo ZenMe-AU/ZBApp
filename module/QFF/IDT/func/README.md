@@ -1,3 +1,5 @@
+> Current MCP architecture: [Repository MCP](../../IdentityRepository/mcp/README.md) and [IDT flow diagrams](../diagram.md). IDT hosts only the client; existing REST mode remains available.
+
 # Identity Digital Twin - Function App
 
 > Current fixture Expert integration: see [design architecture](./design-architecture.md). Expert supplies ordinary identity IDs, questions and matching context; no pairwise IDs, security filtering or specialist-access grants are prerequisites. The implemented API is the owner-preview metadata/query path; broader analytical models, access controls and input-submission flows described below are not evidence of implementation. The Buddy/IDT service separation remains unchanged.

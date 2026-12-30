@@ -1,3 +1,4 @@
+import { idtCodeFiles } from "./idt-code-files.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
@@ -8,7 +9,7 @@ import { join } from "node:path";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [promptFiles(join(import.meta.dirname, "prompts"))],
+  plugins: [promptFiles(join(import.meta.dirname, "prompts")), idtCodeFiles(join(import.meta.dirname, ".."))],
   server: {
     host: "127.0.0.1", port: 5181, strictPort: true,
     proxy: {

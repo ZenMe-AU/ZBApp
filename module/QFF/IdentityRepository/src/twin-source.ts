@@ -12,7 +12,7 @@ const text = (value: unknown): value is string => typeof value === "string" && !
 const invalid = () => new RequestError(422, "The digital twin source records are invalid. Check this fixture's identity, preferences and external input.");
 
 // Read only the documented source files. Buddy, contacts and test narratives never enter IDT.
-export async function readTwinSource(folder: string, id: string, includeProfile: boolean | "research" = false) {
+export async function readTwinSnapshot(folder: string, id: string, includeProfile: boolean | "research" = false) {
   const sources: { id: string; kind: "identity" | "preference" | "observation"; text: string;
     research_kind?: "interest" | "goal" | "wish"; source_identity_id?: string; source_type?: string; created_at?: string; status?: string; confidence?: number }[] = [];
   if (includeProfile === "research") {
@@ -22,8 +22,9 @@ export async function readTwinSource(folder: string, id: string, includeProfile:
       research_kind: p.kind === "interest" ? "interest" : p.want_type,
       text: p.keyword + ": " + p.definition + "\nContexts and signed affinities: " + JSON.stringify(p.personas),
     });
-    return { identity_id: id, display_name: profile.identity.name || id, identity_revision: profile_revision,
-      input_revision: etag(""), sources, private_topics: [], include_profile: false };
+    return { context: { identity_id: id, display_name: profile.identity.name || id, identity_revision: profile_revision,
+      input_revision: etag(""), sources, private_topics: [], include_profile: false },
+      identity: profile.identity, preferences: profile.properties.preferences, observations: [] as Record<string, unknown>[] };
   }
   await verifyIdentityOwner(folder, id);
   async function read(kind: string, optional = false) {
@@ -91,7 +92,13 @@ export async function readTwinSource(folder: string, id: string, includeProfile:
     if (!record(relation) || (relation.topics_private !== undefined && (!Array.isArray(relation.topics_private) || !relation.topics_private.every(text)))) throw invalid();
     return relation.topics_private ?? [];
   }) as string[];
-  return { identity_id: id, display_name: identity.name || id,
+  return { context: { identity_id: id, display_name: identity.name || id,
     identity_revision: etag(JSON.stringify([identityText, propertiesText, relationsText])), input_revision: etag(inputText),
-    sources, private_topics: [...new Set(privateTopics)], include_profile: includeProfile };
+    sources, private_topics: [...new Set(privateTopics)], include_profile: includeProfile },
+    identity, preferences: preferences.filter(p => !p.superseded_by),
+    observations: input.inputs.filter((item: any) => item.status !== "rejected" && !item.superseded_by) as Record<string, unknown>[] };
+}
+
+export async function readTwinSource(folder: string, id: string, includeProfile: boolean | "research" = false) {
+  return (await readTwinSnapshot(folder, id, includeProfile)).context;
 }

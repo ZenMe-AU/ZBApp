@@ -5,10 +5,17 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "build": "tsc",
+    "build": "pnpm --dir ../mcp build && tsc",
     "start": "pnpm run build && func start --address 127.0.0.1 --port 7183",
     "test": "node --test src/*.test.ts"
   },
-  "dependencies": { "@azure/functions": "^4.0.0", "@azure/identity": "^4.14.1" },
-  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^7.0.2" }
+  "dependencies": {
+    "@azure/functions": "^4.0.0",
+    "@azure/identity": "^4.14.1",
+    "qff-idt-mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
 }

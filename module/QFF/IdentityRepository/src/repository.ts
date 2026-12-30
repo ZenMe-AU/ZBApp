@@ -102,7 +102,7 @@ function parsePreferences(text: string, id: string) {
 
 export const etag = (text: string) => `"${createHash("sha256").update(text).digest("hex")}"`;
 
-export async function replaceJson(file: string, update: (original: string) => unknown | Promise<unknown>, options: { initial?: string; private?: boolean; maxBytes?: number } = {}) {
+export async function replaceJson(file: string, update: (original: string) => unknown | Promise<unknown>, options: { initial?: string, private?: boolean, maxBytes?: number } = {}) {
   const lockPath = `${file}.lock`;
   const lock = await open(lockPath, "wx").catch((error: NodeJS.ErrnoException) => {
     if (error.code === "EEXIST") throw new RequestError(409, "A write is already in progress. Retry after reloading.");
@@ -171,7 +171,8 @@ export async function migratePreferences(root = fixtureRoot) {
 }
 
 // External research shares the same allowlist as Matcher. Keep the owner payload separate.
-export function matchingPreference(p: { kind?: unknown; want_type?: unknown; superseded_by?: unknown }) {
+// 데이터 필터링
+export function matchingPreference(p: { kind?: unknown, want_type?: unknown, superseded_by?: unknown }) {
   return !p.superseded_by && (p.kind === "interest" || (p.kind === "want" && (p.want_type === "goal" || p.want_type === "wish")));
 }
 
@@ -328,7 +329,7 @@ export async function addPreference(folder: string, id: string, revision: string
   if (!revision) throw new RequestError(428, "Supply the properties revision in If-Match.");
   validatePreference(input);
   const preference_id = randomUUID();
-  const next = await replaceJson(join(folder, `${id}-properties.json`), original => {
+  const next = await replaceJson(join(folder, `${id}-properties.json`), (original) => {
     if (etag(original) !== revision) throw new RequestError(412, "Preferences changed. Reload before saving.");
     const parsed = parsePreferences(original, id);
     const clean = trimmedPreference(input);
@@ -343,7 +344,7 @@ export async function commitBuddyApproval(folder: string, id: string, revision: 
   input: PreferenceInput, sourceId?: string, acknowledgeSimilar = false) {
   validatePreference(input);
   let preference_id: string = randomUUID();
-  const next = await replaceJson(join(folder, `${id}-properties.json`), original => {
+  const next = await replaceJson(join(folder, `${id}-properties.json`), (original) => {
     const parsed = parsePreferences(original, id);
     const preferences = parsed.preferences as unknown as Preference[];
     const accepted = preferences.find(p => p.buddy_approval?.proposal_id === proposalId);
@@ -365,7 +366,7 @@ export async function commitBuddyApproval(folder: string, id: string, revision: 
 export function deletePreference(folder: string, id: string, preferenceId: string, revision: string | null) {
   if (!revision) throw new RequestError(428, "Supply the properties revision in If-Match.");
   if (!guid.test(preferenceId)) throw new RequestError(400, "Invalid preference GUID.");
-  return replaceJson(join(folder, `${id}-properties.json`), original => {
+  return replaceJson(join(folder, `${id}-properties.json`), (original) => {
     if (etag(original) !== revision) throw new RequestError(412, "Preferences changed. Reload before deleting.");
     const parsed = parsePreferences(original, id);
     const index = parsed.preferences.findIndex(p => p.preference_id === preferenceId);
@@ -406,7 +407,7 @@ export function validateIdentity(input: unknown): asserts input is Record<string
 export function updateIdentity(folder: string, id: string, revision: string | null, input: unknown) {
   if (!revision) throw new RequestError(428, "Supply the identity revision in If-Match.");
   validateIdentity(input);
-  return replaceJson(join(folder, `${id}-identity.json`), original => {
+  return replaceJson(join(folder, `${id}-identity.json`), (original) => {
     if (etag(original) !== revision) throw new RequestError(412, "Profile information changed. Reload before saving.");
     const identity = JSON.parse(original);
     if (!isRecord(identity) || identity.identity_id !== id) throw new Error("Invalid identity document.");
@@ -421,7 +422,7 @@ export function updateIdentity(folder: string, id: string, revision: string | nu
 export async function deleteProfile(folder: string, id: string, revision: string | null) {
   if (!revision) throw new RequestError(428, "Supply the whole-profile revision in If-Match.");
   // Lock the same files as other writers before checking and removing the profile.
-  const locks: Array<{ name: string; handle: Awaited<ReturnType<typeof open>> }> = [];
+  const locks: Array<{ name: string, handle: Awaited<ReturnType<typeof open>> }> = [];
   let currentFolder = folder;
   try {
     for (const kind of ["identity", "properties", "relations", "test-context", "buddy", "buddy-archive", "missing-info", "input"]) {
@@ -440,14 +441,14 @@ export async function deleteProfile(folder: string, id: string, revision: string
     await rename(folder, removed);
     currentFolder = removed;
     await rm(removed, { recursive: true, force: true });
-  } finally {
+  }
+  finally {
     for (const lock of locks) {
       await lock.handle.close();
       await rm(join(currentFolder, lock.name), { force: true });
     }
   }
 }
-
 
 // Contacts are knowledge owned by this profile, never links to another private profile.
 async function contactsRoot(folder: string) {
@@ -523,7 +524,7 @@ export function validateContactCreation(input: unknown): asserts input is import
     || Object.values(input).some(value => value === null)) throw new RequestError(400, "Supply a contact name and supported personal information.");
 }
 
-export async function createContact(folder: string, ownerId: string, input: unknown, approval?: { proposal_id: string; approved_at: string }) {
+export async function createContact(folder: string, ownerId: string, input: unknown, approval?: { proposal_id: string, approved_at: string }) {
   if (!isRecord(input)) throw new RequestError(400, "Supply contact information.");
   const requestedId = input.contact_id === undefined ? undefined : resolveContactId(input.contact_id, 400);
   validateIdentity(input.identity);
@@ -545,7 +546,8 @@ export async function createContact(folder: string, ownerId: string, input: unkn
     let contactId = requestedId ?? base;
     if (!requestedId) {
       for (let suffix = 2; occupied.has(contactId.normalize("NFKC").toLocaleLowerCase()); suffix++) contactId = `${base}-${suffix}`;
-    } else if (occupied.has(contactId.normalize("NFKC").toLocaleLowerCase())) {
+    }
+    else if (occupied.has(contactId.normalize("NFKC").toLocaleLowerCase())) {
       throw new RequestError(409, "This contact ID already exists. Edit the existing contact.");
     }
     const identity = { ...fields, identity_id: contactId, owner_identity_id: ownerId,
@@ -560,7 +562,8 @@ export async function createContact(folder: string, ownerId: string, input: unkn
         if (["EEXIST", "ENOTEMPTY", "EPERM"].includes((error as NodeJS.ErrnoException).code || "")) throw new RequestError(409, "This contact ID already exists. Edit the existing contact.");
         throw error;
       }
-    } finally { await rm(temp, { recursive: true, force: true }); }
+    }
+    finally { await rm(temp, { recursive: true, force: true }); }
     return readContact(folder, ownerId, contactId);
   });
 }
@@ -574,7 +577,6 @@ export async function updateContact(folder: string, ownerId: string, contactId: 
   });
 }
 
-
 export async function commitContactUpdate(folder: string, ownerId: string, contactId: string, revision: string, proposalId: string, field: ContactField, value: unknown) {
   if (!["name", "age", "gender", "location", "occupation", "summary"].includes(field)) throw new RequestError(400, "Unsupported contact field.");
   validateIdentity({ [field]: value });
@@ -585,7 +587,7 @@ export async function commitContactUpdate(folder: string, ownerId: string, conta
     if (existing) return { contact_id: contactId, identity_revision: contact.identity_revision, approved_at: existing.approved_at };
     const target = await resolveContactFolder(folder, contactId);
     const approved_at = new Date().toISOString();
-    const next = await replaceJson(join(target, `${contactId}-identity.json`), original => {
+    const next = await replaceJson(join(target, `${contactId}-identity.json`), (original) => {
       if (etag(original) !== revision) throw new RequestError(412, "Contact information changed. Review the latest contact before approving.");
       const identity = JSON.parse(original) as Identity;
       if (value === null || value === "") delete identity[field];
@@ -602,7 +604,7 @@ export async function commitIdentityUpdate(folder: string, id: string, revision:
   if (!["name", "age", "gender", "location", "occupation", "summary"].includes(field)) throw new RequestError(400, "Unsupported identity field.");
   validateIdentity({ [field]: value });
   let approved_at = new Date().toISOString();
-  const next = await replaceJson(join(folder, `${id}-identity.json`), original => {
+  const next = await replaceJson(join(folder, `${id}-identity.json`), (original) => {
     const identity = JSON.parse(original) as Identity;
     const receipt = identity.buddy_identity_updates?.[proposalId];
     if (receipt) { approved_at = receipt.approved_at; return undefined; }

@@ -1,3 +1,4 @@
+import { repositoryMcpEndpoint } from "./mcp-endpoint.ts";
 /**
  * @license SPDX-FileCopyrightText: © 2026 Zenme Pty Ltd <info@zenme.com.au>
  * @license SPDX-License-Identifier: MIT
@@ -14,6 +15,8 @@ import { readTwinSource } from "./twin-source.ts";
 import { registerExpertQuestions, listMissingInfoQuestions, missingInfoView, submitMissingInfo, prepareMissingInfo, organiseMissingInfo, postponeMissingInfo } from "./missing-info.ts";
 
 const buddy = new BuddyService();
+
+app.http("identityMcp", { route: "mcp", methods: ["GET", "POST", "DELETE"], authLevel: "anonymous", handler: fixtureOnly(repositoryMcpEndpoint) });
 
 app.http("twinSource", {
   route: "v1/profiles/{externalId}/twin-source", methods: ["GET"], authLevel: "anonymous",

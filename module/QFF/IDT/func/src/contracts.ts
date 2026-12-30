@@ -14,6 +14,8 @@ export interface TwinSource {
   confidence?: number;
 }
 export interface TwinContext {
+  source_coverage?: { identity: number; preference: number; observation: number };
+  retrieval?: { tool: string; filters: unknown; page: { has_more: boolean; total: number; next_offset: number | null } }[];
   identity_id: string;
   display_name: string;
   identity_revision: string;
@@ -47,3 +49,8 @@ export interface TwinAnswer extends TwinView {
   // An answer remains safe to show even if optional learning could not be saved.
   persistence?: TwinPersistence;
 }
+
+// Public execution metadata only; never model reasoning, arguments or source contents.
+export type TwinProgress =
+  | { stage: "loading" | "generating" | "reviewing" }
+  | { stage: "tool"; tool: string; status: "running" | "ok" | "denied" | "error" };

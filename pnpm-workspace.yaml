@@ -1,4 +1,5 @@
 packages:
+  - module/QFF/IdentityRepository/mcp
   - ui
   - module/questUi
   - module/*/ui
@@ -14,6 +15,7 @@ packages:
   - module/QFF/QFFLineage
   - module/QFF/IdentityRepository
   - module/QFF/IDT/func
+  - module/QFF/IDT/mcp
   - module/QFF/QFFRepository
   - module/QFF/SemanticDerivation
   - external/openlineage-visualizer

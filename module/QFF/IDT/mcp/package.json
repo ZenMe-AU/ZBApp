@@ -1,0 +1,20 @@
+{
+  "name": "qff-idt-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./dist/agent.js",
+  "scripts": {
+    "build": "pnpm --filter qff-identity-mcp build && tsc",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7",
+    "qff-identity-mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}
