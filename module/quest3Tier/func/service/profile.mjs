@@ -14,9 +14,8 @@ async function ensureProfile(externalId) {
   }
 
   const [profile, created] = await Model.Profile.findOrCreate({
-    where: { internal_id: externalId },
+    where: { external_id: externalId },
     defaults: {
-      internal_id: externalId,
       external_id: externalId,
     },
   });
@@ -26,8 +25,12 @@ async function ensureProfile(externalId) {
     error.status = 409;
     throw error;
   }
-
-  return { profile, created };
+  if (created) {
+    console.log(`Created new profile with internal_id: ${profile.internal_id}`);
+  } else {
+    console.log(`Found existing profile with internal_id: ${profile.internal_id}`);
+  }
+  return profile.internal_id;
 }
 
 export { ensureProfile };

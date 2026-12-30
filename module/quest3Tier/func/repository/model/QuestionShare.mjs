@@ -36,7 +36,7 @@ export default (sequelize, DataTypes) => {
     }
   );
   QuestionShare.associate = (models) => {
-    QuestionShare.belongsTo(models.Question, { as: "Question", targetKey: "id", foreignKey: "newQuestionId" });
+    QuestionShare.belongsTo(models.Question, { as: "question", targetKey: "id", foreignKey: "newQuestionId" });
   };
   return QuestionShare;
 };

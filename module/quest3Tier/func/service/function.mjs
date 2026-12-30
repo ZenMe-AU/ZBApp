@@ -113,13 +113,14 @@ async function getCombinationListByUser(profileId) {
         [Op.or]: [
           { profileId: profileId },
           {
-            "$QuestionShares.receiverProfileId$": profileId,
+            "$questionShares.receiverProfileId$": profileId,
           },
         ],
       },
       include: [
         {
           model: Model.QuestionShare,
+          as: "questionShares",
           attributes: [],
           group: ["newQuestionId"],
         },

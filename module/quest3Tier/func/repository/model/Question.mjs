@@ -40,8 +40,8 @@ export default (sequelize, DataTypes) => {
     }
   );
   Question.associate = (models) => {
-    Question.hasMany(models.QuestionAnswer, { as: "QuestionAnswer", foreignKey: "questionId", sourceKey: "id" });
-    Question.hasMany(models.QuestionShare, { as: "QuestionShare", foreignKey: "newQuestionId", sourceKey: "id" });
+    Question.hasMany(models.QuestionAnswer, { as: "questionAnswers", foreignKey: "questionId", sourceKey: "id" });
+    Question.hasMany(models.QuestionShare, { as: "questionShares", foreignKey: "newQuestionId", sourceKey: "id" });
   };
 
   Question.addHook("afterSave", async (instance, options) => {

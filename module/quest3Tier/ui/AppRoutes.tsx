@@ -73,27 +73,5 @@ export default function Quest3TierAppRoutes() {
     { path: ":id/edit", element: <RouteModuleElement routeModule={EditQuestionModule} /> },
     { path: ":id/share", element: <RouteModuleElement routeModule={ShareQuestionModule} /> },
   ]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    ensureCurrentProfile()
-      .then(() => {
-        if (isMounted) setProfileReady(true);
-      })
-      .catch((error: unknown) => {
-        if (!isMounted) return;
-        setProfileError(error instanceof Error ? error : new Error("Failed to initialise the current Q3 profile"));
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  if (profileError) {
-    throw profileError;
-  }
-
-  return profileReady ? routes : null;
+  return routes;
 }

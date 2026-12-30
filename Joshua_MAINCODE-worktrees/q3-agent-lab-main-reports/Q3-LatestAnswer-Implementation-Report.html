@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>Q3 latestAnswer 구현 보고서</title>
+  <style>
+    @page { size: A4; margin: 18mm 17mm 19mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #172026; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif; font-size: 10.3pt; line-height: 1.63; }
+    h1, h2, h3 { color: #102a43; letter-spacing: -0.025em; page-break-after: avoid; }
+    h1 { margin: 0 0 14px; font-size: 28pt; line-height: 1.16; }
+    h2 { margin: 25px 0 10px; padding-bottom: 7px; border-bottom: 2px solid #d9e2ec; font-size: 17pt; }
+    h3 { margin: 18px 0 6px; font-size: 12.5pt; }
+    p { margin: 6px 0 10px; }
+    ul, ol { margin: 7px 0 12px 22px; padding: 0; }
+    li { margin: 3px 0; }
+    code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 8.9pt; color: #243b53; }
+    pre { margin: 10px 0 15px; padding: 12px 14px; overflow-wrap: anywhere; white-space: pre-wrap; background: #102a43; color: #f0f4f8; border-radius: 7px; font: 8.2pt/1.48 "SFMono-Regular", Consolas, monospace; page-break-inside: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 17px; font-size: 9.2pt; page-break-inside: avoid; }
+    th, td { padding: 8px 9px; border: 1px solid #d9e2ec; text-align: left; vertical-align: top; }
+    th { background: #eaf2f8; color: #102a43; }
+    .cover { min-height: 252mm; display: flex; flex-direction: column; justify-content: space-between; page-break-after: always; }
+    .eyebrow { margin-bottom: 18px; color: #087f5b; font-size: 10pt; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .subtitle { max-width: 560px; color: #486581; font-size: 15pt; line-height: 1.55; }
+    .meta { width: 100%; padding: 18px 20px; border-left: 5px solid #12b886; background: #f0fdf8; }
+    .meta div { margin: 3px 0; }
+    .page { page-break-before: always; }
+    .callout { margin: 13px 0; padding: 12px 14px; border-left: 4px solid #339af0; background: #f1f8ff; page-break-inside: avoid; }
+    .callout.warn { border-color: #f59f00; background: #fff9db; }
+    .callout.good { border-color: #12b886; background: #f0fdf8; }
+    .flow { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; align-items: center; gap: 7px; margin: 14px 0 18px; page-break-inside: avoid; }
+    .flow .box { min-height: 74px; padding: 10px; border: 1px solid #bcccdc; border-radius: 7px; background: #f8fafc; text-align: center; display: flex; align-items: center; justify-content: center; }
+    .flow .arrow { color: #087f5b; text-align: center; font-size: 18pt; font-weight: 700; }
+    .badge { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #d3f9d8; color: #087f5b; font-size: 8.5pt; font-weight: 700; }
+    .small { color: #627d98; font-size: 8.7pt; }
+    .quote { margin: 15px 0; padding: 14px 16px; border-radius: 7px; background: #e6fcf5; color: #075f46; font-size: 12pt; font-weight: 700; }
+    .file { font-family: "SFMono-Regular", Consolas, monospace; font-size: 8.3pt; overflow-wrap: anywhere; }
+    .check { color: #087f5b; font-weight: 700; }
+    .footer-note { margin-top: 30px; padding-top: 10px; border-top: 1px solid #d9e2ec; color: #627d98; font-size: 8.5pt; }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div>
+      <div class="eyebrow">Quest 3 · API Enhancement Report</div>
+      <h1>사용자별 최신 답변을<br>질문 목록에 포함하기</h1>
+      <p class="subtitle">GetQuestionListByUser API의 <code>latestAnswer</code> 구현 목적, 설계 논리, 변경 코드, 검증 결과 및 실제 시연 방법</p>
+    </div>
+    <div class="meta">
+      <div><strong>브랜치</strong> · josh-migrationagentlab</div>
+      <div><strong>커밋</strong> · 4996f5ad feat(q3): include latest answer in question list</div>
+      <div><strong>작성일</strong> · 2026-10-17</div>
+      <div><strong>대상 TODO</strong> · Update the GetQuestionListByUser API to return the user's latest answer for each question as part of the list.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>1. 한 문장 요약</h2>
+    <div class="quote">질문 목록을 한 번 조회하면, 각 질문에 내가 마지막으로 무엇을 답했는지 또는 아직 답하지 않았는지를 함께 알 수 있게 만들었다.</div>
+
+    <h3>요구사항의 한국어 의미</h3>
+    <p><code>GetQuestionListByUser</code> API를 수정하여 질문 목록의 각 질문마다 현재 로그인한 사용자가 가장 최근에 제출한 답변을 함께 반환한다.</p>
+
+    <h3>실제 HTTP API</h3>
+    <pre>GET /questions</pre>
+    <p><code>GET</code>은 서버 데이터를 변경하지 않고 조회하는 HTTP method다. 함수 이름은 <code>GetQuestionListByUser</code>이며 실제 route는 <code>/questions</code>다.</p>
+
+    <h2>2. 왜 필요한가?</h2>
+    <p>기존 질문 목록에는 질문 자체만 있었다. 따라서 Q3 UI와 AI Agent는 목록만 보고 다음을 판단할 수 없었다.</p>
+    <ul>
+      <li>현재 사용자가 이 질문에 이미 답했는가?</li>
+      <li>답했다면 마지막으로 선택한 option은 무엇인가?</li>
+      <li>여러 번 답변을 변경했다면 현재 유효한 답변은 무엇인가?</li>
+    </ul>
+    <p>그 결과 UI는 미답변 표시를 만들 수 없고, Agent는 이미 답한 질문을 반복해서 답하거나 아직 답하지 않은 질문을 놓칠 수 있었다.</p>
+
+    <div class="flow">
+      <div class="box"><strong>GET /questions</strong><br>보이는 질문 목록</div>
+      <div class="arrow">→</div>
+      <div class="box"><strong>latestAnswer 확인</strong><br>답변 또는 null</div>
+      <div class="arrow">→</div>
+      <div class="box"><strong>UI · AI 판단</strong><br>Answered / Unanswered</div>
+    </div>
+
+    <div class="callout good"><strong>핵심 가치:</strong> UI와 AI가 질문마다 별도의 Answer API를 다시 호출하지 않아도 질문 목록 한 번으로 답변 상태를 판단한다.</div>
+  </section>
+
+  <section class="page">
+    <h2>3. Before / After</h2>
+    <h3>기존 응답</h3>
+    <pre>{
+  "id": "question-123",
+  "profileId": "question-owner-id",
+  "title": "Location",
+  "questionText": "Where do you live?",
+  "option": ["Seoul", "Taipei", "Brisbane"]
+}</pre>
+    <p>이 데이터만으로는 현재 사용자가 답했는지 알 수 없다.</p>
+
+    <h3>변경된 응답: 답변한 질문</h3>
+    <pre>{
+  "id": "question-123",
+  "profileId": "question-owner-id",
+  "title": "Location",
+  "questionText": "Where do you live?",
+  "option": ["Seoul", "Taipei", "Brisbane"],
+  "latestAnswer": {
+    "id": "answer-456",
+    "questionId": "question-123",
+    "profileId": "current-user-id",
+    "answerText": "Brisbane",
+    "optionId": "Brisbane",
+    "duration": 12,
+    "createdAt": "2026-10-17T01:20:00.000Z"
+  }
+}</pre>
+
+    <h3>변경된 응답: 아직 답하지 않은 질문</h3>
+    <pre>{
+  "id": "question-789",
+  "questionText": "What do you do?",
+  "option": ["Engineering", "Design", "Research", "Other"],
+  "latestAnswer": null
+}</pre>
+
+    <div class="callout"><strong>판단 규칙:</strong> <code>latestAnswer === null</code>이면 미답변, 객체이면 답변 완료다.</div>
+  </section>
+
+  <section class="page">
+    <h2>4. “사용자의 최신 답변”이 의미하는 것</h2>
+    <p><code>latestAnswer</code>는 질문에 달린 모든 답변이 아니다. 요청한 현재 사용자의 답변만 반환한다.</p>
+
+    <table>
+      <thead><tr><th>상황</th><th>Bella의 GET /questions 결과</th><th>이유</th></tr></thead>
+      <tbody>
+        <tr><td>Bella가 Brisbane으로 답함</td><td><code>latestAnswer.optionId = "Brisbane"</code></td><td>Bella 자신의 답변</td></tr>
+        <tr><td>Mike만 Seoul로 답함</td><td><code>latestAnswer = null</code></td><td>Mike의 답변은 Bella의 답변 상태가 아님</td></tr>
+        <tr><td>Bella가 답하지 않음</td><td><code>latestAnswer = null</code></td><td>현재 사용자 답변 없음</td></tr>
+      </tbody>
+    </table>
+
+    <h3>답변을 변경한 경우</h3>
+    <pre>첫 번째 답변: Asia
+두 번째 답변: Taipei
+
+최종 응답:
+latestAnswer.optionId = "Taipei"</pre>
+    <p>과거 이력을 전부 질문 목록에 싣지 않고 <code>createdAt</code> 기준 가장 최근 답변 하나만 반환한다. 이 설계는 “현재 상태”를 빠르게 표시하려는 목록 API 목적에 맞는다.</p>
+
+    <h3>Privacy 경계</h3>
+    <ul>
+      <li>조회 조건에 현재 인증 사용자의 <code>profileId</code>를 사용한다.</li>
+      <li>다른 사용자의 답변은 <code>latestAnswer</code>에 넣지 않는다.</li>
+      <li>질문은 기존 규칙대로 사용자가 작성했거나 공유받아 볼 수 있는 질문만 대상이다.</li>
+    </ul>
+    <div class="callout good">따라서 이 필드는 다른 사람의 답변을 노출하는 기능이 아니라, 로그인한 사용자의 자기 답변 상태를 반환하는 기능이다.</div>
+  </section>
+
+  <section class="page">
+    <h2>5. 구현 구조와 코드 변경</h2>
+    <h3>공통 TypeScript contract</h3>
+    <pre>export interface QuestionListRecord extends QuestionRecord {
+  latestAnswer: AnswerRecord | null;
+}
+
+getCombinationListByUser(
+  profileId: string
+): Promise&lt;QuestionListRecord[]&gt;;</pre>
+    <p>목록에 포함되는 모든 질문에는 <code>latestAnswer</code>라는 key가 반드시 존재한다. 답변하지 않았다면 key를 생략하지 않고 <code>null</code>을 사용하므로 UI와 AI가 안정적으로 분기할 수 있다.</p>
+
+    <table>
+      <thead><tr><th>파일</th><th>변경 역할</th><th>왜 여기서 변경했는가?</th></tr></thead>
+      <tbody>
+        <tr><td class="file">repository/contracts.mts</td><td><code>QuestionListRecord</code> 타입과 repository 반환 계약 추가</td><td>SQL과 Azure Table이 같은 형식을 반환하도록 강제하기 위해</td></tr>
+        <tr><td class="file">repository/table/repository.mts</td><td>Azure Table 질문에 현재 사용자 최신 답변 결합</td><td>현재 runtime이 실제로 사용하는 Azure Table 구현이기 때문에</td></tr>
+        <tr><td class="file">repository/sql/repository.mts</td><td>PostgreSQL 질문에 현재 사용자 최신 답변 결합</td><td>공통 repository contract를 두 저장소 모두 지키기 위해</td></tr>
+        <tr><td class="file">handler/questionHandler.mts</td><td>Swagger에 <code>latestAnswer</code> schema 문서화</td><td>API 소비자가 새 필드의 의미와 nullable 여부를 알 수 있게 하기 위해</td></tr>
+        <tr><td class="file">vitest/testRepositories/testRepositories.test.mts</td><td>미답변과 재답변 최신값 검증</td><td>두 repository 구현이 같은 동작을 유지하도록 하기 위해</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Handler를 크게 바꾸지 않은 이유</h3>
+    <p>기존 handler는 repository 결과를 <code>{ return: { list } }</code>로 감싸는 역할만 한다. 데이터 결합 책임은 repository에 유지했다. 따라서 route, 인증, handler 응답 wrapper를 변경하지 않았고 기존 API 소비자도 그대로 동작한다.</p>
+  </section>
+
+  <section class="page">
+    <h2>6. 저장소별 구현 논리</h2>
+    <h3>Azure Table</h3>
+    <ol>
+      <li><code>getQuestionListByProfileId(profileId)</code>로 현재 사용자가 작성했거나 공유받은 질문을 가져온다.</li>
+      <li>각 질문의 최신 답변 목록을 기존 <code>getAnswerListByQuestionId(question.id)</code>로 가져온다.</li>
+      <li>그중 <code>answer.profileId === profileId</code>인 답변을 찾는다.</li>
+      <li>있으면 <code>latestAnswer</code>, 없으면 <code>null</code>을 넣는다.</li>
+    </ol>
+    <pre>const questions = await getQuestionListByProfileId(profileId);
+return Promise.all(questions.map(async (question) =&gt; ({
+  ...question,
+  latestAnswer: (await getAnswerListByQuestionId(question.id))
+    .find((answer) =&gt; answer.profileId === profileId) ?? null,
+})));</pre>
+    <p>기존 answer repository가 profile별 최신 답변 하나로 정리하는 로직을 이미 가지고 있으므로 새 조회 계층을 만들지 않고 재사용했다.</p>
+
+    <h3>PostgreSQL</h3>
+    <ol>
+      <li>기존 Sequelize query로 작성하거나 공유받은 질문 목록을 가져온다.</li>
+      <li><code>questionId</code>와 현재 <code>profileId</code>를 동시에 조건으로 사용한다.</li>
+      <li><code>createdAt DESC</code>로 정렬한다.</li>
+      <li><code>findOne()</code>으로 가장 최근 답변 하나를 반환한다.</li>
+    </ol>
+    <pre>latestAnswer: (await models.QuestionAnswer.findOne({
+  where: { questionId: question.id, profileId },
+  order: [["createdAt", "DESC"]],
+}))?.toJSON() ?? null</pre>
+
+    <div class="callout warn"><strong>성능 메모:</strong> 현재는 질문 하나당 답변 조회 한 번을 실행한다. Q3 실험 규모에서는 가장 작은 완성 변경이지만, 질문 수가 크게 늘어 목록 지연이 측정되면 batch query로 바꾸는 것이 다음 최적화 지점이다.</div>
+  </section>
+
+  <section class="page">
+    <h2>7. 실제 시연 방법</h2>
+    <h3>현재 단계에서 가장 정확한 시연</h3>
+    <p>TODO 2의 화면 indicator는 아직 구현 전이다. 따라서 지금은 Chrome DevTools의 Network response로 API 변경을 직접 보여주는 것이 정확하다.</p>
+
+    <ol>
+      <li>Q3 Functions가 <code>http://localhost:7073</code>에서 실행 중인지 확인한다.</li>
+      <li>Q3 UI <code>http://localhost:5183</code>에 로그인한다.</li>
+      <li>Chrome 개발자 도구를 열고 <strong>Network</strong> 탭으로 이동한다.</li>
+      <li>질문 목록 화면을 새로고침한다.</li>
+      <li><code>GET /questions</code> 요청을 선택한다.</li>
+      <li><strong>Response</strong>에서 <code>return.list</code>를 펼친다.</li>
+      <li>각 질문의 <code>latestAnswer</code>를 확인한다.</li>
+    </ol>
+
+    <h3>시연 시나리오 A: 미답변</h3>
+    <pre>1. 아직 답하지 않은 공유 질문을 선택
+2. GET /questions response 확인
+3. 해당 질문의 latestAnswer가 null임을 보여줌
+
+설명: "null이므로 이 사용자는 아직 이 질문에 답하지 않았습니다."</pre>
+
+    <h3>시연 시나리오 B: 답변 후</h3>
+    <pre>1. Q3 UI에서 option 하나를 선택해 답변
+2. 질문 목록을 새로고침
+3. GET /questions response 재확인
+4. latestAnswer.optionId에 선택한 값이 표시됨
+
+설명: "별도 답변 API를 다시 호출하지 않아도 목록에서 답변 상태를 알 수 있습니다."</pre>
+
+    <h3>시연 시나리오 C: 답변 변경</h3>
+    <pre>1. 같은 질문의 답변을 다른 option으로 변경
+2. GET /questions response 재확인
+3. latestAnswer가 새로운 option과 createdAt으로 바뀐 것을 보여줌
+
+설명: "전체 이력이 아니라 가장 최근 답변이 반환됩니다."</pre>
+
+    <h3>Swagger 확인</h3>
+    <p><code>http://localhost:7073/swagger</code>에서 <code>GET /questions</code> schema를 열면 <code>latestAnswer</code> 필드와 nullable 설명을 확인할 수 있다.</p>
+  </section>
+
+  <section class="page">
+    <h2>8. 검증 결과</h2>
+    <table>
+      <thead><tr><th>검증</th><th>결과</th><th>확인 내용</th></tr></thead>
+      <tbody>
+        <tr><td>TypeScript build</td><td class="check">통과</td><td>공통 contract와 두 repository 구현 type 확인</td></tr>
+        <tr><td>Azure Table contract test</td><td class="check">6 passed</td><td>미답변 null, 최신 답변 선택, 기존 질문·공유 기능 회귀 확인</td></tr>
+        <tr><td>실제 GET /questions</td><td class="check">HTTP 200</td><td>질문 11개 모두 <code>latestAnswer</code> key 존재</td></tr>
+        <tr><td>실제 답변 상태</td><td class="check">확인</td><td>Bella 기준 11개 중 6개가 non-null 최신 답변</td></tr>
+        <tr><td>Swagger</td><td class="check">확인</td><td><code>latestAnswer</code> schema 노출</td></tr>
+      </tbody>
+    </table>
+
+    <h3>테스트가 보장하는 핵심 사례</h3>
+    <ul>
+      <li>질문 작성 직후 사용자의 답변이 없으면 <code>latestAnswer: null</code></li>
+      <li>질문을 공유받은 사용자가 처음 답하면 그 답변을 반환</li>
+      <li>같은 사용자가 다시 답하면 두 번째 답변을 최신 답변으로 반환</li>
+      <li>다른 사용자의 답변을 현재 사용자의 <code>latestAnswer</code>로 반환하지 않음</li>
+    </ul>
+
+    <div class="callout warn"><strong>확인 제한:</strong> 로컬 PostgreSQL에 <code>quest3Tier</code> database가 없어 SQL integration test는 실행하지 못했다. SQL 코드는 TypeScript build를 통과했고, 현재 실제 runtime인 Azure Table 구현은 integration test와 API 호출로 확인했다.</div>
+  </section>
+
+  <section class="page">
+    <h2>9. 미팅에서 설명하는 방법</h2>
+    <h3>30초 설명</h3>
+    <div class="quote">Previously, the question list did not tell us whether the current user had answered each question. I added a nullable latestAnswer field to every item. A null value means unanswered; otherwise it contains only that user's most recent answer. This gives both the Q3 UI and the AI one reliable source for answer status.</div>
+
+    <h3>한국어 설명</h3>
+    <p>“기존 질문 목록에는 질문만 있어서 UI와 AI가 사용자의 답변 여부를 알 수 없었습니다. 이제 각 질문에 현재 사용자의 <code>latestAnswer</code>를 붙였습니다. 값이 <code>null</code>이면 미답변이고, 객체이면 가장 최근 답변입니다. 다른 사람의 답변은 포함하지 않기 때문에 privacy 경계도 유지됩니다. 이 데이터가 TODO 2의 미답변 indicator와 TODO 3의 Agent 미답변 우선 처리를 가능하게 합니다.”</p>
+
+    <h3>왜 boolean이 아니라 답변 객체인가?</h3>
+    <p><code>hasAnswered: true</code>만 주면 답변 여부만 알 수 있다. Jake의 요구사항은 “latest answer” 자체를 반환하는 것이며, UI는 선택한 option을 표시하고 Agent는 마지막 답변을 보고 반복 행동을 피할 수 있어야 한다. 객체 하나로 이 두 요구를 모두 충족한다.</p>
+
+    <h3>왜 handler가 아니라 repository에서 구현했나?</h3>
+    <p>질문과 답변을 결합하는 일은 데이터 접근 책임이다. repository에서 처리하면 handler는 기존 응답 구조를 유지하고, SQL과 Azure Table 모두 동일한 contract를 지키며, 공통 repository test로 검증할 수 있다.</p>
+
+    <h3>왜 <code>null</code>인가?</h3>
+    <p>필드 생략은 “미답변”인지 “구버전 응답”인지 구분하기 어렵다. 항상 key를 제공하고 미답변을 명시적으로 <code>null</code>로 표현하면 소비자의 조건문이 단순하고 예측 가능해진다.</p>
+  </section>
+
+  <section class="page">
+    <h2>10. 예상 코드 리뷰 질문</h2>
+    <table>
+      <thead><tr><th>질문</th><th>답변</th></tr></thead>
+      <tbody>
+        <tr><td>다른 사람의 답변도 포함되나?</td><td>아니다. repository query가 현재 인증 사용자의 <code>profileId</code>로 제한된다.</td></tr>
+        <tr><td>답변 이력 전체가 필요한 것 아닌가?</td><td>목록의 목적은 현재 상태 판단이다. 상세 이력은 별도 answer endpoint 책임이며 여기서는 최신 한 건만 반환한다.</td></tr>
+        <tr><td>기존 UI가 깨질 가능성은?</td><td>기존 field를 제거하거나 바꾸지 않고 새 nullable field만 추가했기 때문에 additive change다.</td></tr>
+        <tr><td>왜 SQL과 Table을 둘 다 바꿨나?</td><td>두 구현이 같은 <code>QuestRepository</code> contract를 사용하므로 환경에 따라 응답이 달라지지 않아야 한다.</td></tr>
+        <tr><td>성능 문제는?</td><td>현재는 질문별 조회다. 실험의 제한된 질문 수에는 단순하고 안전하지만, 실제 latency가 문제가 되면 batch query로 개선한다.</td></tr>
+        <tr><td>이제 화면에 Unanswered가 보이나?</td><td>아직 아니다. 이번 작업은 API 기반을 완성한 1번이며, 2번 UI 작업에서 <code>latestAnswer === null</code>을 indicator로 표시한다.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>11. 다음 TODO와의 연결</h2>
+    <ol>
+      <li><span class="badge">완료</span>질문 목록 API가 현재 사용자의 최신 답변 반환</li>
+      <li><span class="badge">다음</span>Q3 UI에서 <code>latestAnswer === null</code>인 질문에 미답변 indicator 표시</li>
+      <li><span class="badge">예정</span>AI snapshot이 같은 목록을 사용해 미답변 질문을 우선 선택</li>
+    </ol>
+    <p>이 순서가 중요한 이유는 UI와 AI가 각자 답변 상태를 추측하지 않고, 먼저 API를 단일 진실 공급원(single source of truth)으로 만든 뒤 동일한 값을 소비하게 하기 위해서다.</p>
+
+    <h2>12. 결론</h2>
+    <p>이번 변경은 기존 API를 대체하지 않는 작은 additive change다. 질문 목록의 각 항목에 현재 사용자의 최신 답변 또는 <code>null</code>을 추가함으로써, Q3 UI와 Agent가 같은 기준으로 답변 상태를 판단할 수 있게 했다. 현재 Azure Table runtime에서 실제 API 응답과 재답변 최신값을 검증했으며, 다음 UI 및 Agent TODO가 의존할 안정적인 기반을 완성했다.</p>
+
+    <div class="footer-note">이 보고서는 소스 저장소 밖에 생성했으며 Git 커밋에는 포함되지 않는다. 기준 커밋: 4996f5ad.</div>
+  </section>
+</body>
+</html>
