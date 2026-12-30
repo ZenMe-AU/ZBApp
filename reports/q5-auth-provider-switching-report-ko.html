@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Q5 로컬 인증 모드 전환 보고서</title>
+    <style>
+      @page { size: A4; margin: 16mm 15mm 17mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; color: #172033; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 10.5pt; line-height: 1.62; }
+      h1, h2, h3 { color: #102a43; margin: 0; }
+      h1 { font-size: 25pt; line-height: 1.25; }
+      h2 { margin-top: 22px; padding-bottom: 6px; border-bottom: 2px solid #2b6cb0; font-size: 16pt; }
+      h3 { margin-top: 16px; font-size: 12.5pt; }
+      p { margin: 7px 0; }
+      ul, ol { margin: 6px 0 8px 22px; padding: 0; }
+      li { margin: 3px 0; }
+      code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 9pt; background: #edf2f7; padding: 1px 4px; border-radius: 3px; }
+      pre { white-space: pre-wrap; margin: 9px 0; padding: 10px 12px; background: #101827; color: #edf2f7; border-radius: 7px; font: 8.7pt/1.5 "SFMono-Regular", Consolas, monospace; }
+      table { width: 100%; margin: 10px 0 14px; border-collapse: collapse; font-size: 9.5pt; }
+      th, td { padding: 7px 8px; border: 1px solid #cbd5e0; text-align: left; vertical-align: top; }
+      th { background: #e6f0fa; color: #173b63; }
+      .cover { min-height: 252mm; display: flex; flex-direction: column; justify-content: center; padding: 15mm 8mm; page-break-after: always; }
+      .eyebrow { color: #2b6cb0; font-size: 10pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .subtitle { margin-top: 15px; color: #486581; font-size: 14pt; }
+      .meta { margin-top: 34px; padding-top: 16px; border-top: 1px solid #bcccdc; color: #627d98; }
+      .summary { margin-top: 24px; padding: 14px 16px; border-left: 5px solid #2b6cb0; background: #f0f7ff; }
+      .callout { margin: 12px 0; padding: 11px 13px; border-radius: 7px; background: #fff8e6; border: 1px solid #f6c453; }
+      .success { background: #edfdf3; border-color: #73c991; }
+      .flow { margin: 12px 0; padding: 12px; border: 1px solid #a9c7e8; border-radius: 8px; background: #f7fbff; font-weight: 600; text-align: center; }
+      .tag { display: inline-block; margin-right: 5px; padding: 2px 7px; border-radius: 10px; color: white; background: #2b6cb0; font-size: 8.5pt; font-weight: 700; }
+      .muted { color: #627d98; }
+      .page-break { page-break-before: always; }
+      .avoid { break-inside: avoid; }
+      footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #d9e2ec; color: #829ab1; font-size: 8.5pt; }
+    </style>
+  </head>
+  <body>
+    <section class="cover">
+      <div class="eyebrow">Q5 Function · Authentication</div>
+      <h1>Q5 로컬 인증 모드<br />전환 사유 및 운영 가이드</h1>
+      <p class="subtitle">UI 로그인 테스트의 Entra ID와 Vitest 자동 테스트의 localAuth가 분리되는 이유</p>
+      <div class="summary">
+        <strong>결론</strong><br />
+        로컬 UI 테스트는 실제 Microsoft 로그인을 사용하므로 <code>authEntraID</code>가 필요하고,
+        Vitest는 브라우저 로그인 없이 테스트 토큰을 직접 만들기 때문에 <code>authLocal</code>이 필요하다.
+        두 토큰은 발급자·서명 방식·검증 키가 달라 서로 교환해 사용할 수 없다.
+      </div>
+      <div class="meta">
+        작성일: 2026-09-26<br />
+        대상: <code>module/quest5Tier</code><br />
+        브랜치: <code>Q5FuncVitest_Work</code><br />
+        문서 성격: 로컬 개발 및 코드 리뷰 참고 자료
+      </div>
+    </section>
+
+    <h2>1. 배경과 핵심 개념</h2>
+    <p>
+      여기서 “로컬”은 두 가지 의미로 사용되어 혼동되기 쉽다. 첫 번째는 UI와 Functions를 개발자 PC에서 실행한다는
+      <strong>실행 장소</strong>이고, 두 번째는 Microsoft 없이 Q5 코드가 직접 토큰을 발급한다는 <strong>인증 방식</strong>이다.
+      UI가 로컬에서 실행되더라도 Microsoft 계정으로 로그인했다면 그 요청은 localAuth가 아니라 Entra ID 인증이다.
+    </p>
+    <div class="callout">
+      <strong>중요:</strong> <code>authLocal</code>은 “localhost에서 실행하는 모든 요청”을 의미하지 않는다.
+      Vitest가 만든 로컬 JWT를 검증하는 전용 인증 방식이다.
+    </div>
+
+    <h3>현재 선택 구조</h3>
+    <p><code>module/quest5Tier/func/di/diInit.js</code>는 시작 시 환경변수 <code>AUTH_PROVIDER</code>를 읽고 인증 구현 하나를 등록한다.</p>
+    <pre>const authProviders = { authEntraID, authLocal };
+const authProviderName = process.env.AUTH_PROVIDER ?? "authEntraID";
+container.register("authProvider", authProviders[authProviderName]);</pre>
+    <p>
+      이 선택은 Functions 시작 시 이루어지므로 값을 바꾼 뒤에는 Q5 Functions Host를 재시작해야 한다.
+      <code>AUTH_PROVIDER_LOCAL</code>과 <code>AUTH_PROVIDER_ENTRA</code>는 이름 값일 뿐이며 실제 선택자는 <code>AUTH_PROVIDER</code>다.
+    </p>
+
+    <h2>2. 로컬 UI 테스트: authEntraID</h2>
+    <div class="flow">사용자 로그인 → Microsoft Entra ID → Access Token → UI Authorization 헤더 → Q5 Func의 Microsoft 서명 검증</div>
+    <ol>
+      <li><code>ui/auth/AuthProvider.tsx</code>가 MSAL의 <code>acquireTokenSilent()</code>를 호출한다.</li>
+      <li>Microsoft가 Q5 API scope에 대한 Access Token을 발급한다.</li>
+      <li>UI는 토큰을 <code>localStorage.appToken</code>에 저장한다.</li>
+      <li><code>ui/api/jwtFetch.ts</code>가 API 요청에 <code>Authorization: Bearer ...</code>를 추가한다.</li>
+      <li><code>func/service/authEntraID.js</code>가 Microsoft 공개키로 토큰을 검증한다.</li>
+    </ol>
+    <p>Entra ID 검증은 다음 항목을 확인한다.</p>
+    <ul>
+      <li><strong>RS256 서명:</strong> Microsoft가 개인키로 서명했고 공개 JWKS 키로 검증한다.</li>
+      <li><strong>kid:</strong> 어떤 Microsoft 공개키를 사용해야 하는지 지정한다.</li>
+      <li><strong>issuer:</strong> 설정된 <code>TENANT_ID</code>가 발급한 토큰인지 확인한다.</li>
+      <li><strong>audience:</strong> 토큰 대상이 <code>api://CLIENT_ID</code>인지 확인한다.</li>
+      <li><strong>oid:</strong> 검증된 사용자의 외부 식별자로 사용한다.</li>
+    </ul>
+    <div class="success callout"><strong>UI 테스트 설정:</strong> <code>"AUTH_PROVIDER": "authEntraID"</code></div>
+
+    <div class="page-break"></div>
+    <h2>3. Vitest 자동 테스트: authLocal</h2>
+    <div class="flow">Vitest → 임의 Profile UUID 생성 → 로컬 JWT 생성 → Authorization 헤더 → 같은 로컬 비밀키로 검증</div>
+    <p>
+      Vitest는 브라우저와 실제 Microsoft 사용자를 사용하지 않는다. <code>vitest/testModule/createUserTest.mjs</code>가 테스트 사용자별
+      Profile UUID를 만들고 <code>service/authLocal.js</code>를 호출해 토큰을 생성한다.
+    </p>
+    <pre>const authLocal = require("../../service/authLocal.js");
+
+getAuthToken(id) {
+  return authLocal.generateToken({ oid: this.getProfileId(id) });
+}</pre>
+    <p><code>authLocal.js</code>는 <code>AUTH_LOCAL_SECRET</code>과 HS256을 사용한다.</p>
+    <pre>jwt.sign(payload, process.env.AUTH_LOCAL_SECRET, {
+  algorithm: "HS256",
+  expiresIn: "10h",
+});</pre>
+    <p>이 방식이 필요한 이유는 다음과 같다.</p>
+    <ul>
+      <li>Microsoft 로그인 화면 없이 자동 테스트를 실행할 수 있다.</li>
+      <li>20명의 테스트 사용자를 위한 실제 Entra 계정이 필요하지 않다.</li>
+      <li>네트워크나 Microsoft 세션 상태에 영향을 받지 않는다.</li>
+      <li>각 테스트 사용자의 <code>oid</code>를 원하는 Profile UUID와 정확히 연결할 수 있다.</li>
+      <li>로컬 및 CI에서 반복 가능한 테스트 결과를 얻을 수 있다.</li>
+    </ul>
+    <div class="success callout"><strong>Vitest 설정:</strong> <code>"AUTH_PROVIDER": "authLocal"</code></div>
+
+    <h2>4. 두 토큰을 교환할 수 없는 이유</h2>
+    <table>
+      <thead><tr><th>항목</th><th>UI / Entra ID</th><th>Vitest / localAuth</th></tr></thead>
+      <tbody>
+        <tr><td>발급자</td><td>Microsoft Entra ID</td><td>Q5 테스트 코드</td></tr>
+        <tr><td>서명 알고리즘</td><td>RS256</td><td>HS256</td></tr>
+        <tr><td>검증 키</td><td>Microsoft 공개 JWKS 키</td><td><code>AUTH_LOCAL_SECRET</code></td></tr>
+        <tr><td>사용자 ID</td><td>실제 계정의 <code>oid</code></td><td>테스트가 만든 UUID</td></tr>
+        <tr><td>issuer/audience</td><td>Tenant와 Q5 API 대상 확인</td><td>Microsoft issuer/audience 없음</td></tr>
+        <tr><td>주 용도</td><td>실사용자 및 UI 검증</td><td>자동 통합 테스트</td></tr>
+      </tbody>
+    </table>
+
+    <div class="page-break"></div>
+    <h2>5. 잘못 조합했을 때의 실패</h2>
+    <h3>Entra UI 토큰 + authLocal 백엔드</h3>
+    <p>
+      Microsoft의 RS256 토큰을 로컬 HS256 비밀키로 검증하게 된다. 서명 방식과 키가 다르므로 401이 발생하며 UI에는
+      “Quest 5 data could not be loaded”와 같은 일반 오류가 표시된다.
+    </p>
+    <pre>Microsoft RS256 token
+→ authLocal.verify(token, AUTH_LOCAL_SECRET)
+→ 서명 검증 실패
+→ 401 Invalid or expired token</pre>
+
+    <h3>Vitest local token + authEntraID 백엔드</h3>
+    <p>
+      localAuth 토큰에는 Microsoft 공개키 식별자 <code>kid</code>와 올바른 issuer/audience가 없다. Entra 검증은 이를 Microsoft가
+      발급한 토큰으로 인정하지 않으므로 Vitest API 요청이 401로 실패한다.
+    </p>
+    <pre>Local HS256 token
+→ authEntraID.decode(token)
+→ kid / issuer / audience 불일치
+→ 401
+→ Q5 testQuestion 테스트 연쇄 실패</pre>
+
+    <h2>6. 요청 처리 코드의 공통 경로</h2>
+    <p>
+      <code>func/handler/handlerWrapper.js</code>는 인증이 필요한 모든 Q5 API의 공통 입구다. Authorization 헤더를 읽고,
+      시작 시 등록된 provider 하나로 토큰을 검증한 뒤 <code>decoded.oid</code>를 요청 사용자로 전달한다.
+    </p>
+    <pre>const provider = container.get("authProvider");
+const authorization = request.headers.get("authorization");
+const token = authorization.replace("Bearer ", "");
+const decoded = await provider.decode(token);
+const externalId = decoded.oid;</pre>
+    <p>
+      이 구조 덕분에 각 API handler는 Entra와 localAuth의 세부 구현을 알 필요가 없다. 반대로, 한 번 시작된 Functions Host에서는
+      모든 보호 API가 같은 provider를 사용하므로 설정을 변경하면 반드시 Host를 재시작해야 한다.
+    </p>
+
+    <h2>7. 자동 fallback을 사용하지 않는 보안상 이유</h2>
+    <p>
+      “Entra 검증에 실패하면 localAuth로 다시 검사”하는 방식은 편리해 보이지만 안전하지 않다. 실제 UI 또는 배포 환경에서도
+      로컬 비밀키로 만든 테스트 토큰을 받아들일 가능성이 생기기 때문이다. 따라서 인증 공급자는 환경 설정으로 명시적으로 하나만
+      선택하는 것이 올바른 경계다.
+    </p>
+    <div class="callout">
+      <strong>보안 원칙:</strong> <code>authLocal</code>은 로컬 자동 테스트에만 사용한다. 실제 사용자 요청과 배포 환경은
+      <code>authEntraID</code>를 사용해야 한다.
+    </div>
+
+    <div class="page-break"></div>
+    <h2>8. 개발자 실행 절차</h2>
+    <h3>A. UI 로그인과 화면/API 동작 확인</h3>
+    <ol>
+      <li><code>module/quest5Tier/func/local.settings.json</code>의 <code>AUTH_PROVIDER</code>를 <code>authEntraID</code>로 설정한다.</li>
+      <li>Q5 Functions Host를 재시작한다.</li>
+      <li>Q5 UI에서 Microsoft 계정으로 로그인한다.</li>
+      <li>브라우저의 API 요청이 200을 반환하고 Q5 데이터가 표시되는지 확인한다.</li>
+    </ol>
+    <pre>"AUTH_PROVIDER": "authEntraID"</pre>
+
+    <h3>B. Q5 testQuestion Vitest 실행</h3>
+    <ol>
+      <li><code>AUTH_PROVIDER</code>를 <code>authLocal</code>로 변경한다.</li>
+      <li><code>AUTH_LOCAL_SECRET</code>이 설정되어 있는지 확인한다.</li>
+      <li>Q5 Functions Host를 재시작한다.</li>
+      <li>PostgreSQL과 Service Bus emulator가 실행 중인지 확인한다.</li>
+      <li>Q5 프로젝트와 테스트 파일을 명시해 실행한다.</li>
+    </ol>
+    <pre>"AUTH_PROVIDER": "authLocal"
+
+pnpm exec vitest run \
+  module/quest5Tier/func/vitest/testQuestion.test.mjs \
+  --project "quest5Tier/func" \
+  --pool=forks \
+  --no-file-parallelism</pre>
+
+    <h2>9. 관련 코드 위치</h2>
+    <table>
+      <thead><tr><th>파일</th><th>역할</th></tr></thead>
+      <tbody>
+        <tr><td><code>func/di/diInit.js</code></td><td><code>AUTH_PROVIDER</code>에 따라 인증 provider 선택</td></tr>
+        <tr><td><code>func/handler/handlerWrapper.js</code></td><td>Authorization 헤더 검사 및 공통 사용자 식별</td></tr>
+        <tr><td><code>func/service/authEntraID.js</code></td><td>Microsoft JWKS·RS256·issuer·audience 검증</td></tr>
+        <tr><td><code>func/service/authLocal.js</code></td><td>테스트용 HS256 토큰 생성 및 검증</td></tr>
+        <tr><td><code>ui/auth/AuthProvider.tsx</code></td><td>MSAL 로그인 및 Q5 API Access Token 획득</td></tr>
+        <tr><td><code>ui/api/jwtFetch.ts</code></td><td>브라우저 API 요청에 Bearer 토큰 추가</td></tr>
+        <tr><td><code>func/vitest/testModule/createUserTest.mjs</code></td><td>테스트 Profile UUID와 localAuth 토큰 생성</td></tr>
+        <tr><td><code>func/local.settings.json</code></td><td>현재 로컬 인증 provider 선택; Git 제외 파일</td></tr>
+      </tbody>
+    </table>
+
+    <h2>10. 최종 판단</h2>
+    <p>
+      Q5가 두 종류의 인증을 지원하는 이유는 UI와 Vitest가 서로 다른 신뢰 주체를 사용하기 때문이다. UI는 실제 Microsoft 사용자를
+      증명해야 하므로 Entra ID가 필요하고, Vitest는 자동화와 재현성을 위해 로컬 토큰이 필요하다. 현재 구조에서 한 설정값을
+      전환하는 것은 의도된 동작이며, 두 방식을 자동으로 동시에 허용하지 않는 것이 더 안전하다.
+    </p>
+    <footer>본 문서는 로컬 개발 설명 자료이며 실제 비밀키, Client ID 또는 Tenant ID 값은 포함하지 않는다.</footer>
+  </body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>Q5 Func Vitest localAuth — 7개 변경 파일 코드리뷰 보고서</title>
+  <style>
+    @page { size: A4; margin: 15mm 14mm 17mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #172033; line-height: 1.62; margin: 0; font-size: 11.2px; }
+    h1 { font-size: 27px; line-height: 1.25; margin: 0 0 14px; color: #102a43; }
+    h2 { font-size: 18px; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 2px solid #d9e2ec; color: #102a43; break-after: avoid; }
+    h3 { font-size: 14px; margin: 20px 0 8px; color: #243b53; break-after: avoid; }
+    h4 { font-size: 12px; margin: 15px 0 6px; color: #334e68; break-after: avoid; }
+    p { margin: 6px 0; }
+    ul, ol { margin: 6px 0 9px 20px; padding: 0; }
+    li { margin: 3px 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #eef2f6; padding: 1px 4px; border-radius: 3px; font-size: 10.2px; }
+    pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f7f9fc; border: 1px solid #d9e2ec; border-left: 4px solid #627d98; border-radius: 5px; padding: 9px 11px; margin: 8px 0 11px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9.4px; line-height: 1.48; break-inside: avoid; }
+    table { border-collapse: collapse; width: 100%; margin: 9px 0 15px; font-size: 9.8px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 7px; vertical-align: top; }
+    th { background: #eaf0f6; color: #102a43; text-align: left; }
+    tr { break-inside: avoid; }
+    .cover { min-height: 235mm; padding: 27mm 10mm 0; break-after: page; }
+    .cover .eyebrow { color: #486581; font-size: 12px; font-weight: 700; letter-spacing: .08em; margin-bottom: 14px; }
+    .cover .subtitle { font-size: 15px; color: #486581; margin: 0 0 28px; }
+    .cover .meta { border-top: 1px solid #bcccdc; padding-top: 15px; color: #52667a; }
+    .cover .status { margin-top: 32px; padding: 15px 18px; background: #edfdf5; border-left: 5px solid #159957; border-radius: 4px; }
+    .toc { break-after: page; }
+    .callout { padding: 9px 11px; margin: 10px 0; border-left: 4px solid #3b82f6; background: #eff6ff; break-inside: avoid; }
+    .ok { border-left-color: #159957; background: #edfdf5; }
+    .warn { border-left-color: #d97706; background: #fff8e8; }
+    .danger { border-left-color: #c2413b; background: #fff1f0; }
+    .muted { color: #627d98; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 9.3px; font-weight: 700; }
+    .existing { background: #e8edf3; color: #334e68; }
+    .changed { background: #d8f3e5; color: #11663c; }
+    .local { background: #fff0cc; color: #8a5a00; }
+    .page-break { break-before: page; }
+    footer { margin-top: 24px; padding-top: 8px; border-top: 1px solid #d9e2ec; color: #829ab1; font-size: 9px; }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div class="eyebrow">Q5 FUNCTION APP · VITEST · CODE REVIEW</div>
+    <h1>Q5 Func Vitest localAuth<br />7개 변경 파일 코드리뷰 보고서</h1>
+    <p class="subtitle">이번 작업의 실제 diff와 Jake의 기존 인증 기반을 분리한 리뷰 자료</p>
+    <div class="meta">
+      <p><strong>작성일:</strong> 2026-09-26 (Australia/Brisbane)</p>
+      <p><strong>브랜치:</strong> <code>Q5FuncVitest_Work</code></p>
+      <p><strong>현재 HEAD:</strong> <code>024e633e</code></p>
+      <p><strong>현재 작업 diff:</strong> 7 files changed, 26 insertions(+), 20 deletions(-)</p>
+      <p><strong>보고서 상태:</strong> 로컬 공유용 · PR 제외 대상</p>
+    </div>
+    <div class="status"><strong>핵심 결론</strong><br />이번 작업은 Jake가 만들어 둔 Q5 인증 provider와 handler를 수정하지 않는다. 변경 범위는 <strong>Vitest가 기존 인증 계약에 맞는 local JWT를 만들고 보호 API에 Bearer header를 보내게 하는 6개 테스트 파일</strong>과, JWT 서명에 필요한 값을 안내하는 <strong>설정 예시 1개</strong>다.</div>
+  </section>
+
+  <section class="toc">
+    <h2>목차</h2>
+    <ol><li>리뷰 범위와 소유권 구분</li><li>왜 이 작업이 필요한가</li><li>Jake의 기존 인증 기반</li><li>이번 7개 변경 파일 상세 리뷰</li><li>전체 요청 흐름</li><li>의도적으로 변경하지 않은 코드</li><li>코드리뷰 및 PR 준비 상태</li></ol>
+    <div class="callout ok"><strong>리뷰 기준:</strong> <code>requireAuth: false</code>로 서버 인증을 끄지 않는다. Q5의 현재 인증 경로를 그대로 통과하도록 테스트 요청만 최소 수정한다.</div>
+  </section>
+
+  <h2>1. 리뷰 범위와 소유권 구분</h2>
+  <table><thead><tr><th>구분</th><th>파일/영역</th><th>현재 상태</th><th>이번 PR</th></tr></thead><tbody>
+    <tr><td><span class="badge existing">Jake 기존 코드</span></td><td><code>diInit.js</code>, <code>handlerWrapper.js</code>, <code>authLocal.js</code>, <code>authEntraID.js</code></td><td>이미 커밋됨. 로컬 수정 없음.</td><td>7개 diff에 포함되지 않음</td></tr>
+    <tr><td><span class="badge existing">기존 공용 코드</span></td><td><code>ui/api/jwtFetch.ts</code></td><td>Luke의 기존 커밋. 로컬 수정 없음.</td><td>7개 diff에 포함되지 않음</td></tr>
+    <tr><td><span class="badge changed">이번 작업</span></td><td>Vitest helper 6개</td><td>수정됨, 미커밋</td><td>포함</td></tr>
+    <tr><td><span class="badge changed">이번 작업</span></td><td><code>local.settings.json.example</code></td><td>수정됨, 미커밋</td><td>포함</td></tr>
+    <tr><td><span class="badge local">로컬 전용</span></td><td><code>local.settings.json</code>, <code>reports/</code>, DB/Service Bus 실행 상태</td><td>ignored 또는 untracked</td><td>제외</td></tr>
+  </tbody></table>
+  <h3>이번 작업의 실제 7개 파일</h3>
+  <ol><li><code>local.settings.json.example</code></li><li><code>createUserTest.mjs</code></li><li><code>createQuestionTest.mjs</code></li><li><code>createAnswerTest.mjs</code></li><li><code>createAnswerTest_B.mjs</code></li><li><code>createFollowUpTest.mjs</code></li><li><code>createFollowUpTest_B.mjs</code></li></ol>
+  <div class="callout"><strong>Git 상태 해석:</strong> Jake의 인증 파일이 <code>git status</code>에 보이지 않는 이유는 이미 커밋됐기 때문이다. 현재 <code>M</code>으로 표시되는 위 7개가 아직 커밋하지 않은 이번 작업이다.</div>
+
+  <h2>2. 왜 이 작업이 필요한가</h2>
+  <p>Q5 Functions의 보호 route는 기본적으로 <code>requireAuth = true</code>다. 질문 생성·조회, 답변 생성·조회, 공유 질문 조회, follow-up API는 유효한 <code>Authorization: Bearer ...</code> header가 없으면 401을 반환한다.</p>
+  <p>Q3에서 복사한 Q5 Vitest는 데이터와 API 실행 순서는 갖고 있었지만 Q5의 현재 인증 provider 계약에 완전히 연결되지 않았다. 인증 header 누락이 첫 실패 원인이 되고, 이후 실패 응답에 <code>return</code>이 없어 <code>resultData.return.list</code> 접근 오류가 연쇄적으로 발생할 수 있었다.</p>
+  <p>body의 <code>profileId</code>는 사용자 입력 데이터일 뿐 사용자 신원을 증명하지 않는다. 서명된 token을 검증하고 그 안의 <code>oid</code>를 읽어야 인증이 된다.</p>
+  <pre>변경 전: profileId만 전달 → handlerWrapper가 Bearer token 요구 → 401
+변경 후: 사용자별 oid JWT 생성 → 모든 보호 API에 Bearer token → authLocal 검증</pre>
+
+  <h2 class="page-break">3. Jake의 기존 인증 기반 — 이번 diff 아님</h2>
+  <h3>3.1 커밋 이력</h3>
+  <table><thead><tr><th>커밋</th><th>작성자/시각</th><th>역할</th><th>현재 위치</th></tr></thead><tbody>
+    <tr><td><code>6a8b4383</code><br />Fix auth with local and EntraID on Q5</td><td>Jake Vosloo<br />2026-09-21 19:47 +10:00</td><td><code>authLocal</code>, <code>authEntraID</code>, DI 등록</td><td><code>origin/main</code> 포함</td></tr>
+    <tr><td><code>141a45b3</code><br />Add local auth switch to handler wrapper</td><td>Jake Vosloo<br />2026-09-21 20:49 +10:00</td><td>선택된 provider로 Bearer token 검증</td><td><code>origin/Q5FuncVitest_Work</code></td></tr>
+    <tr><td><code>024e633e</code><br />add comments where the auth headers should be placed</td><td>Jake Vosloo<br />2026-09-21 20:58 +10:00</td><td>command 테스트에 header 적용 위치 표시</td><td>현재 branch HEAD</td></tr>
+  </tbody></table>
+  <h3>3.2 provider 선택</h3>
+  <pre>const authProviders = { authEntraID, authLocal };
+const authProviderName = process.env.AUTH_PROVIDER ?? "authEntraID";
+container.register("authProvider", authProviders[authProviderName]);</pre>
+  <ul><li><code>authEntraID</code>: 실제 Microsoft access token 검증.</li><li><code>authLocal</code>: 로컬 Vitest HS256 token 검증.</li><li>기본값은 <code>authEntraID</code>이므로 설정 누락 시 인증이 약화되지 않는다.</li></ul>
+  <h3>3.3 local token 계약</h3>
+  <pre>AUTH_LOCAL_SECRET → authLocal.generateToken({ oid: profileId })
+AUTH_LOCAL_SECRET → authLocal.decode(token)</pre>
+  <p>발급자와 검증자가 같은 secret을 사용한다. payload의 <code>oid</code>는 handler가 읽는 claim과 일치한다.</p>
+  <h3>3.4 공통 handler</h3>
+  <pre>Authorization header 확인 → provider.decode(token) → decoded.oid
+→ request.userData.profileId → 실제 Q5 handler 실행</pre>
+  <p>이번 작업은 이 wrapper를 우회하거나 수정하지 않는다. 테스트가 wrapper가 요구하는 header와 claim을 공급한다.</p>
+  <h3>3.5 Jake의 주석과 이번 작업</h3>
+  <p><code>024e633e</code>는 질문·답변·follow-up command 테스트에 Authorization header 예시를 주석으로 남겼다. 이번 작업은 그 방향을 실제 요청에 적용하고, 누락된 query API에도 동일한 인증 계약을 연결한다.</p>
+  <div class="callout ok"><strong>경계:</strong> Jake가 서버 인증 방식과 적용 방향을 만들었고, 이번 7개 diff는 테스트 호출부를 그 방식에 맞춘다.</div>
+
+  <h2 class="page-break">4. 이번 7개 변경 파일 상세 리뷰</h2>
+  <h3>4.1 <code>local.settings.json.example</code></h3>
+  <pre>+ "AUTH_LOCAL_SECRET": "&lt;local test signing secret&gt;"</pre>
+  <ul><li><code>authLocal.generateToken()</code>과 <code>authLocal.decode()</code>가 같은 key를 사용하게 한다.</li><li><code>vitest.setup.mjs</code>가 ignored <code>local.settings.json</code>을 읽으므로 테스트 프로세스에도 같은 값이 들어간다.</li><li>다른 개발자가 example을 복사할 때 필요한 key 이름을 알 수 있다.</li></ul>
+  <div class="callout danger"><strong>커밋 전 확인:</strong> 현재 diff에는 실제 secret처럼 보이는 고정 문자열이 있다. 공개 가능한 팀 공용 로컬 테스트 값이 아니라면 example에는 placeholder만 두고 실제 값은 ignored 파일에 넣어야 한다.</div>
+
+  <h3>4.2 <code>createUserTest.mjs</code></h3>
+  <pre>createRequire(import.meta.url)로 CommonJS authLocal.js 로드
+getAuthToken(id) → authLocal.generateToken({ oid: getProfileId(id) })</pre>
+  <ul><li>테스트는 ESM, 기존 provider는 CommonJS이므로 Node 표준 <code>createRequire</code>를 사용한다.</li><li>새 wrapper를 만들지 않고 Jake의 실제 localAuth 발급 함수를 재사용한다.</li><li>기존 <code>profileIdLookup</code>에 token 기능을 한 번만 추가하여 다른 helper가 JWT 구현을 중복하지 않게 한다.</li><li><code>oid</code>에 해당 사용자의 UUID profileId를 넣어 server의 <code>decoded.oid</code> 계약과 맞춘다.</li></ul>
+
+  <h3>4.3 <code>createQuestionTest.mjs</code></h3>
+  <pre>createQuestion → q.userId token
+getQuestions  → r.userId token</pre>
+  <p>질문 생성 command와 사용자 질문 조회 query가 모두 보호 endpoint이므로 두 요청에 header가 필요하다. command만 고치면 생성 뒤 조회가 401로 실패한다. correlation ID, body profileId, Service Bus message 조회·삭제는 그대로 유지했다.</p>
+
+  <h3>4.4 <code>createAnswerTest.mjs</code></h3>
+  <pre>createAnswer → a.userId token</pre>
+  <p>각 답변 작성자의 profileId로 token을 생성한다. 하나의 공용 token으로 20명을 흉내 내지 않으므로 server의 사용자 정보와 테스트 데이터가 같은 사용자를 가리킨다. 답변 데이터 자체는 수정하지 않았다.</p>
+
+  <h3>4.5 <code>createAnswerTest_B.mjs</code></h3>
+  <pre>제거: authUtils.generateToken import + 독립 tokenLookup
+대체: profileIdLookup.getAuthToken(1)</pre>
+  <ul><li>Q5 현재 계약은 <code>authUtils/JWT_SECRET</code>가 아니라 <code>authLocal/AUTH_LOCAL_SECRET</code>이다.</li><li>별도 token cache를 유지하면 테스트 내부에 두 인증 방식이 생긴다.</li><li>이미 존재하는 공통 lookup 한 줄로 중복 상태 14줄을 대체한다.</li><li>이 query는 사용자별 권한이 아니라 질문별 답변 수를 확인하므로 대표 사용자 1 token을 사용한다.</li></ul>
+
+  <h3>4.6 <code>createFollowUpTest.mjs</code></h3>
+  <pre>sendFollowUp → followUp.userId token</pre>
+  <p>Jake가 주석으로 표시한 header를 실제 command에 활성화했다. 발신자 oid를 사용하고 기존 correlation ID와 질문 목록은 유지했다.</p>
+
+  <h3>4.7 <code>createFollowUpTest_B.mjs</code></h3>
+  <pre>getSharedQuestions → shared.userId token
+getFollowUpEvents → user 1 token</pre>
+  <ul><li>공유 질문 결과는 수신 사용자마다 다르므로 각 <code>shared.userId</code> token을 쓴다.</li><li>follow-up event 수는 correlation 기반 집계이므로 대표 사용자 1 token이면 충분하다.</li><li>Service Bus 비동기 처리를 기다리는 기존 retry 횟수와 간격은 수정하지 않았다.</li></ul>
+
+  <h2 class="page-break">5. 전체 요청 흐름</h2>
+  <ol><li><code>vitest.setup.mjs</code>가 로컬 설정을 환경 변수로 로드한다.</li><li>테스트 사용자 1~20에 임시 UUID profileId를 배정한다.</li><li><code>getAuthToken(userId)</code>가 profileId를 <code>oid</code>로 넣어 JWT를 만든다.</li><li>각 helper가 보호 API에 Bearer token을 보낸다.</li><li>Jake의 <code>handlerWrapper</code>가 <code>authLocal</code>로 token을 검증한다.</li><li>검증된 oid가 <code>request.userData.profileId</code>가 된다.</li><li>질문 → 답변 → follow-up/share 검증이 같은 인증 계약으로 이어진다.</li></ol>
+  <table><thead><tr><th>요청</th><th>token 사용자</th><th>이유</th></tr></thead><tbody>
+    <tr><td>질문 생성</td><td><code>q.userId</code></td><td>질문 작성자</td></tr>
+    <tr><td>사용자 질문 조회</td><td><code>r.userId</code></td><td>조회 대상 사용자</td></tr>
+    <tr><td>답변 생성</td><td><code>a.userId</code></td><td>답변 작성자</td></tr>
+    <tr><td>답변 수 조회</td><td>user 1</td><td>집계 검증</td></tr>
+    <tr><td>follow-up 전송</td><td><code>followUp.userId</code></td><td>발신자</td></tr>
+    <tr><td>공유 질문 조회</td><td><code>shared.userId</code></td><td>수신자별 결과</td></tr>
+    <tr><td>event 수 조회</td><td>user 1</td><td>correlation 집계</td></tr>
+  </tbody></table>
+
+  <h2>6. 의도적으로 변경하지 않은 코드</h2>
+  <table><thead><tr><th>항목</th><th>이유</th></tr></thead><tbody>
+    <tr><td><code>handlerWrapper.js</code></td><td>Jake의 공통 인증 경계를 테스트가 따라야 한다.</td></tr>
+    <tr><td><code>authLocal.js</code>/<code>authEntraID.js</code></td><td>기존 provider를 그대로 재사용한다.</td></tr>
+    <tr><td><code>diInit.js</code></td><td><code>AUTH_PROVIDER</code> 선택 구조가 이미 있다.</td></tr>
+    <tr><td><code>ui/api/jwtFetch.ts</code></td><td>브라우저 UI용 기존 공용 코드다. Vitest는 직접 fetch한다.</td></tr>
+    <tr><td><code>testQuestion.test.mjs</code></td><td>테스트 순서와 case 정의는 맞고 helper 요청만 고치면 된다.</td></tr>
+    <tr><td><code>vitest.setup.mjs</code></td><td>기존에 로컬 설정을 읽으므로 loader 추가가 필요 없다.</td></tr>
+    <tr><td>body의 <code>profileId</code></td><td>Jake가 제거 TODO를 남겼지만 현재 API 호환성을 위해 이번 task에서는 유지한다.</td></tr>
+    <tr><td>Service Bus retry</td><td>비동기 처리 안정화 로직이며 인증 범위가 아니다.</td></tr>
+  </tbody></table>
+
+  <h2 class="page-break">7. 코드리뷰 및 PR 준비 상태</h2>
+  <h3>장점</h3>
+  <ul><li><code>requireAuth: false</code>로 우회하지 않는다.</li><li>Jake의 <code>authLocal.generateToken()</code>을 재사용한다.</li><li>token 생성을 <code>profileIdLookup.getAuthToken()</code> 한곳에 둔다.</li><li>command와 query의 모든 보호 요청에 header를 연결한다.</li><li>7개 파일, +26/-20의 작은 diff이며 인증 외 로직을 유지한다.</li></ul>
+  <h3>커밋 전 확인</h3>
+  <ol><li><code>AUTH_LOCAL_SECRET</code>의 현재 고정 문자열이 공개 가능한 로컬 테스트 값인지 확인한다. 아니라면 placeholder로 바꾼다.</li><li>Jake의 중복 header 주석은 이번에 코드 청소를 하지 않기로 했기 때문에 유지했다.</li><li>다른 머신에서는 example을 실제 <code>local.settings.json</code>으로 복사하고 PostgreSQL, Function host, Service Bus emulator를 준비해야 한다.</li></ol>
+  <div class="callout warn"><strong>현재 판단:</strong> 코드 방향은 Jake의 인증 계약과 일치한다. 다만 example의 secret 처리 방침을 확인한 뒤 커밋하는 것이 안전하다.</div>
+  <h3>검증 기록</h3>
+  <p>기존 로컬 통합 검증 기록은 <strong>158/158 통과</strong>다. Function host가 <code>authLocal</code> 모드이고 PostgreSQL 및 Service Bus emulator가 실행된 환경의 결과다. 보고서 재작성 과정에서는 코드를 수정하거나 테스트를 다시 실행하지 않았다.</p>
+  <h3>PR 포함 — 정확히 7개</h3>
+  <pre>module/quest5Tier/func/local.settings.json.example
+module/quest5Tier/func/vitest/testModule/createUserTest.mjs
+module/quest5Tier/func/vitest/testModule/createQuestionTest.mjs
+module/quest5Tier/func/vitest/testModule/createAnswerTest.mjs
+module/quest5Tier/func/vitest/testModule/createAnswerTest_B.mjs
+module/quest5Tier/func/vitest/testModule/createFollowUpTest.mjs
+module/quest5Tier/func/vitest/testModule/createFollowUpTest_B.mjs</pre>
+  <h3>PR 제외</h3>
+  <pre>module/quest5Tier/func/local.settings.json
+reports/
+node_modules/
+로그·생성 파일·VS Code 개인 설정
+Docker/PostgreSQL/Service Bus 실행 상태</pre>
+  <div class="callout ok"><strong>최종 리뷰:</strong> 이번 PR은 Jake의 Q5 인증 구현을 변경하는 PR이 아니라, Q5 Vitest가 그 구현을 실제로 사용하도록 local token 발급과 Authorization header를 연결하는 최소 변경 PR이다.</div>
+  <footer>Q5FuncVitest_Work · 코드리뷰 전용 · 2026-09-26 · 보고서 파일은 PR 제외</footer>
+</body>
+</html>
