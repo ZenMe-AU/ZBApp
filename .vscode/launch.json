@@ -32,6 +32,14 @@
       "type": "node",
       "request": "launch",
       "preLaunchTask": "RunChain"
+    },
+    {
+      "name": "Start Q5EG Func",
+      "type": "node",
+      "request": "attach",
+      "restart": true,
+      "port": 9229,
+      "preLaunchTask": "Start Q5EG Func"
     }
   ]
 }

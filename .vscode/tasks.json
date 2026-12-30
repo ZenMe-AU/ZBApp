@@ -29,6 +29,16 @@
       }
     },
     {
+      "label": "Start Q5EG Func",
+      "type": "shell",
+      "command": "func host start --javascript",
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder:ROOT}/module/quest5TierEg/func"
+      },
+      "problemMatcher": "$func-node-watch"
+    },
+    {
       "label": "Start Azurite",
       "type": "shell",
       "command": "pnpm",

@@ -52,7 +52,7 @@ make start
 
 ### 4. Access the services
 
-- PostgreSQL: localhost:5432
+- PostgreSQL: localhost:5433
 - pgAdmin: http://localhost:5050
 - pgAdmin Servers Login: POSTGRES_ADMIN_USER / POSTGRES_ADMIN_PASSWORD
 

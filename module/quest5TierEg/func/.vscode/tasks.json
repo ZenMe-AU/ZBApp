@@ -2,11 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start",
-      "type": "func",
-      "command": "host start",
+      "label": "Start Q5EG Func",
+      "type": "shell",
+      "command": "func host start --javascript",
       "isBackground": true,
       "problemMatcher": "$func-node-watch",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      }
     },
     {
       "label": "Install Dependencies",

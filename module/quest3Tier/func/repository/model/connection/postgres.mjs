@@ -8,7 +8,7 @@ import { PostgresDialect } from "@sequelize/postgres";
 import { DefaultAzureCredential } from "@azure/identity";
 
 async function createPostgresInstance(config) {
-  if (!config.port) config.port = 5432;
+  if (!config.port) config.port = Number(process.env.DB_PORT || 5432);
   if (!config.dialect) config.dialect = PostgresDialect;
   if (!config.pool)
     config.pool = {
