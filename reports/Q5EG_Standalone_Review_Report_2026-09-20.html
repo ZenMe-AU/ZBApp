@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Quest 5 Tier EG Standalone 작업 리뷰 보고서</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 18mm 16mm;
+      }
+
+      body {
+        font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", Arial, sans-serif;
+        color: #1f2937;
+        line-height: 1.58;
+        font-size: 12.5px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        color: #0f172a;
+        line-height: 1.25;
+      }
+
+      h1 {
+        font-size: 25px;
+        margin: 0 0 8px;
+      }
+
+      h2 {
+        font-size: 18px;
+        margin: 28px 0 8px;
+        border-bottom: 1px solid #d1d5db;
+        padding-bottom: 4px;
+      }
+
+      h3 {
+        font-size: 14px;
+        margin: 18px 0 6px;
+      }
+
+      .meta {
+        color: #4b5563;
+        margin-bottom: 22px;
+      }
+
+      .callout {
+        background: #eff6ff;
+        border-left: 4px solid #2563eb;
+        padding: 10px 12px;
+        margin: 12px 0;
+      }
+
+      .warning {
+        background: #fff7ed;
+        border-left: 4px solid #f97316;
+        padding: 10px 12px;
+        margin: 12px 0;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0 16px;
+        page-break-inside: avoid;
+      }
+
+      th,
+      td {
+        border: 1px solid #d1d5db;
+        padding: 7px 8px;
+        vertical-align: top;
+      }
+
+      th {
+        background: #f3f4f6;
+        color: #111827;
+        font-weight: 700;
+      }
+
+      code {
+        font-family: Menlo, Consolas, Monaco, monospace;
+        background: #f3f4f6;
+        padding: 1px 4px;
+        border-radius: 3px;
+        font-size: 11px;
+      }
+
+      pre {
+        background: #111827;
+        color: #f9fafb;
+        padding: 10px 12px;
+        border-radius: 6px;
+        overflow: hidden;
+        white-space: pre-wrap;
+        font-size: 10.8px;
+        line-height: 1.45;
+      }
+
+      ul,
+      ol {
+        padding-left: 21px;
+      }
+
+      li {
+        margin: 3px 0;
+      }
+
+      .page-break {
+        break-before: page;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Quest 5 Tier EG Standalone 작업 리뷰 보고서</h1>
+    <div class="meta">
+      작성일: 2026-09-20<br />
+      브랜치: <code>Quest5EgStandalone_Work</code><br />
+      목적: PR 생성 전, Q5EG standalone 전환 작업의 코드 변경 의도와 리뷰 포인트를 팀원에게 공유
+    </div>
+
+    <div class="callout">
+      결론부터 말하면, Q5EG standalone 전환 방향은 맞습니다. 다만 PR 전에는
+      <code>module/profile/func/local.settings.json</code> 같은 로컬 설정 파일을 반드시 제외해야 하고,
+      root <code>ui/env.json.local.example</code> 변경은 포함 여부를 한 번 더 결정하는 것이 안전합니다.
+    </div>
+
+    <h2>1. 이번 작업의 목표</h2>
+    <p>
+      이번 작업은 <code>module/quest5TierEg/ui</code>를 기존 Module Federation remote 방식에서 standalone Vite 앱 방식으로 전환하는 것입니다.
+      Q3/Q5에서 진행한 standalone 패턴을 Q5EG에도 적용하여, Q5EG UI가 포털 shell에 의존하지 않고 자체적으로 실행, 로그인, 라우팅, API 호출을 처리할 수 있게 만드는 것이 핵심입니다.
+    </p>
+
+    <p>기존 구조의 핵심 문제는 다음과 같습니다.</p>
+    <ul>
+      <li>Q5EG UI가 remote module처럼 구성되어 있어 단독 실행 시 app bootstrap, auth provider, browser router가 부족했습니다.</li>
+      <li>React Router framework build와 Module Federation 설정이 섞여 있어, standalone Vite 실행 모델과 맞지 않았습니다.</li>
+      <li>로그인 후 API 호출에 필요한 <code>appToken</code>, <code>profileId</code> 저장 흐름이 standalone 앱 내부에 없었습니다.</li>
+      <li>Q5EG backend는 EventGrid local mode에서 command event가 실제 queue handler로 이어지지 않아, API 호출은 성공처럼 보여도 DB write가 발생하지 않는 문제가 있었습니다.</li>
+    </ul>
+
+    <h2>2. 변경 파일 요약</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>파일</th>
+          <th>변경 내용</th>
+          <th>변경 이유</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>module/quest5TierEg/ui/package.json</code></td>
+          <td>React Router framework/federation script 제거, Vite standalone script로 변경. MSAL dependency 추가.</td>
+          <td>Q5EG UI를 remote가 아닌 standalone Vite app으로 실행하기 위해 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/vite.config.ts</code></td>
+          <td>Module Federation plugin 제거, dev server port를 <code>5186</code>으로 고정.</td>
+          <td>더 이상 remoteEntry를 expose하지 않고, Q5EG 자체 앱으로 실행하기 위해 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/index.html</code></td>
+          <td><code>root</code> div와 <code>main.tsx</code> entry를 사용하도록 변경.</td>
+          <td>Vite standalone React 앱의 표준 entry 구조로 맞추기 위해 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/main.tsx</code></td>
+          <td>React root 생성, <code>AuthProvider</code>, <code>BrowserRouter</code>, <code>AppRoutes</code> 연결.</td>
+          <td>기존 remote AppRoutes만으로는 standalone app bootstrap이 없기 때문입니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/AppRoutes.tsx</code></td>
+          <td>로그인 route, auth guard, clientLoader 실행 wrapper, Q5EG route tree 추가.</td>
+          <td>React Router framework 없이도 기존 route module들을 browser route에서 실행하기 위해 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/auth/AuthProvider.tsx</code></td>
+          <td>MSAL 로그인 상태 관리, access token/profileId localStorage 저장.</td>
+          <td>Q5EG API의 JWT fetch와 profile 기반 API 호출이 standalone에서도 동작해야 하기 때문입니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/auth/msalInstance.ts</code></td>
+          <td>MSAL clientId, tenantId, app scope, redirectUri 설정.</td>
+          <td>Q5EG standalone 앱에서 Microsoft login redirect/silent token 획득을 수행하기 위해 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/routes/Login.tsx</code></td>
+          <td>로그인 화면 추가, 로그인 후 원래 경로로 복귀하는 처리 추가.</td>
+          <td>포털 shell 없이 Q5EG에 직접 접근했을 때도 로그인 플로우가 필요합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/routes.ts</code></td>
+          <td>삭제.</td>
+          <td>이 파일은 <code>@react-router/dev/routes</code> 기반 framework route config입니다. standalone Vite에서는 <code>AppRoutes.tsx</code>가 route를 직접 담당하므로 필요 없습니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/.vscode/tasks.json</code></td>
+          <td>Start command를 <code>pnpm run dev</code>로 변경.</td>
+          <td>Q5와 같은 local dev 패턴으로, build+preview보다 빠르고 standalone Vite dev server에 맞습니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/func/eventGrid/clientEventEmitter.js</code></td>
+          <td>local eventEmitter 모드에서 matching command의 queue handler를 직접 호출하도록 최소 추가.</td>
+          <td>Q5EG backend local mode에서 command event가 DB write까지 이어지지 않던 핵심 원인을 해결합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/env.json.local.example</code></td>
+          <td>Q5EG standalone 실행에 필요한 local env example 추가.</td>
+          <td>다른 개발자가 Q5EG UI를 로컬에서 실행할 때 필요한 최소 설정을 제공하기 위함입니다.</td>
+        </tr>
+        <tr>
+          <td><code>pnpm-lock.yaml</code></td>
+          <td>Q5EG UI dependency 변경 반영.</td>
+          <td>MSAL 추가, federation/react-router framework dependency 제거에 따른 lockfile 업데이트입니다.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Standalone UI 전환 상세</h2>
+    <h3>3.1 <code>package.json</code>: 실행 모델 변경</h3>
+    <p>기존 script는 React Router framework build와 federation build를 동시에 가지고 있었습니다.</p>
+    <pre>build: react-router build
+build:federation: vite build
+dev: react-router dev
+dev:federation: vite
+preview:federation: vite preview --port 5186 --strictPort</pre>
+
+    <p>현재는 standalone Vite app 기준으로 단순화했습니다.</p>
+    <pre>dev: vite --port 5186 --strictPort
+build: vite build
+preview: vite preview --port 5186 --strictPort</pre>
+
+    <p>
+      이렇게 바꾸는 이유는 Q5EG UI가 더 이상 remote module로 expose되는 대상이 아니라, 직접 브라우저에서 접근하는 앱이기 때문입니다.
+      <code>5186</code>은 Q5EG UI 전용 local dev port로 사용했습니다.
+    </p>
+
+    <h3>3.2 <code>vite.config.ts</code>: Federation 제거</h3>
+    <p>
+      기존에는 <code>@originjs/vite-plugin-federation</code>으로 <code>./AppRoutes</code>를 remote expose했습니다.
+      standalone 앱에서는 shell이 remoteEntry를 읽는 구조가 아니므로 federation plugin이 필요 없습니다.
+    </p>
+    <p>
+      현재 config는 Vite build/server 설정과 shared-ui alias만 남깁니다. 이는 Q5 standalone 패턴과 동일한 방향입니다.
+    </p>
+
+    <h3>3.3 <code>index.html</code> / <code>main.tsx</code>: 앱 entry 생성</h3>
+    <p>
+      remote module일 때는 <code>AppRoutes.tsx</code> 자체가 expose 대상이었기 때문에 standalone 앱 entry가 부족했습니다.
+      현재는 <code>index.html</code>에 <code>&lt;div id="root"&gt;</code>를 만들고, <code>main.tsx</code>가 React tree를 mount합니다.
+    </p>
+
+    <pre>createRoot(document.getElementById("root")!).render(
+  &lt;StrictMode&gt;
+    &lt;AuthProvider msalInstance={msalInstance}&gt;
+      &lt;BrowserRouter&gt;
+        &lt;AppRoutes /&gt;
+      &lt;/BrowserRouter&gt;
+    &lt;/AuthProvider&gt;
+  &lt;/StrictMode&gt;
+);</pre>
+
+    <p>
+      이 구조가 있어야 Q5EG가 포털 shell 없이도 로그인 상태, browser history, route rendering을 직접 관리할 수 있습니다.
+    </p>
+
+    <h2>4. Authentication / Login 처리 상세</h2>
+    <h3>4.1 <code>msalInstance.ts</code></h3>
+    <p>
+      Q5EG standalone 앱은 Microsoft 로그인 후 API access token을 받아야 합니다.
+      <code>msalInstance.ts</code>는 MSAL client를 생성하고, Q5EG API scope를 선언합니다.
+    </p>
+    <pre>const clientId = "87aa3687-66a4-4fab-bf59-70de6bf768fa";
+const tenantId = "15fb0613-7977-4551-801b-6aadac824241";
+export const appScopes = [`api://${clientId}/access_as_user`];</pre>
+
+    <p>
+      <code>redirectUri</code>는 <code>window.location.origin</code>을 사용합니다.
+      따라서 local에서는 <code>http://localhost:5186</code>으로 redirect가 돌아옵니다.
+    </p>
+
+    <h3>4.2 <code>AuthProvider.tsx</code></h3>
+    <p>이 파일은 standalone 앱에서 기존 shell이 해주던 auth 준비 작업을 대신합니다.</p>
+    <ol>
+      <li>MSAL 계정이 있는지 확인합니다.</li>
+      <li>계정이 없으면 <code>appToken</code>, <code>profileId</code>를 지우고 unauthenticated 상태로 둡니다.</li>
+      <li>계정이 있으면 active account로 지정합니다.</li>
+      <li>id token claim의 <code>oid</code>를 <code>profileId</code>로 저장합니다.</li>
+      <li><code>acquireTokenSilent</code>로 Q5EG API access token을 받아 <code>appToken</code>에 저장합니다.</li>
+    </ol>
+
+    <p>
+      기존 API helper들이 localStorage의 <code>appToken</code>과 <code>profileId</code>를 사용하는 구조라,
+      이 저장 동작이 없으면 로그인은 된 것처럼 보여도 API 호출이 실패하거나 profile 관련 기능이 깨질 수 있습니다.
+    </p>
+
+    <h3>4.3 <code>Login.tsx</code></h3>
+    <p>
+      <code>Login.tsx</code>는 standalone 전용 로그인 화면입니다. 사용자가 보호 route로 직접 접근하면
+      <code>/login</code>으로 보내고, 로그인 후 원래 가려던 경로로 돌아오게 합니다.
+    </p>
+    <p>
+      <code>safeReturnPath</code>는 redirect path가 앱 내부 경로인지 확인합니다.
+      <code>//evil.example</code> 같은 open redirect 형태나 다시 <code>/login</code>으로 돌아가는 루프를 막기 위한 최소 방어입니다.
+    </p>
+
+    <h2>5. Routing / Loader 처리 상세</h2>
+    <p>
+      기존 route 파일들은 React Router framework의 <code>clientLoader</code> 형태를 사용하고 있었습니다.
+      standalone Vite에서는 framework가 loader를 자동 실행해주지 않으므로, <code>AppRoutes.tsx</code>의
+      <code>RouteModuleElement</code>가 이 역할을 직접 수행합니다.
+    </p>
+
+    <h3>5.1 <code>RouteModuleElement</code></h3>
+    <p>핵심 역할은 다음과 같습니다.</p>
+    <ul>
+      <li>현재 path/search를 <code>routeKey</code>로 계산합니다.</li>
+      <li>route module에 <code>clientLoader</code>가 있으면 직접 실행합니다.</li>
+      <li>loader 결과를 해당 route component의 <code>loaderData</code> prop으로 전달합니다.</li>
+      <li>loader 실패 시 앱 전체가 흰 화면으로 죽지 않도록 Q5EG 전용 error message를 보여줍니다.</li>
+    </ul>
+
+    <p>
+      이 처리가 없으면 로그인 후 route component가 필요한 데이터를 받지 못하거나,
+      API 오류가 uncaught promise/error로 올라와 흰 화면이 될 수 있습니다.
+    </p>
+
+    <h3>5.2 <code>RequireAuth</code></h3>
+    <p>
+      <code>RequireAuth</code>는 MSAL 상태가 준비될 때까지 기다린 뒤, 인증되지 않은 사용자를 <code>/login</code>으로 보냅니다.
+      인증된 사용자는 child route를 렌더링합니다.
+    </p>
+
+    <h3>5.3 route tree</h3>
+    <pre>/login
+/
+  -> /quest5TierEg
+/quest5TierEg
+/quest5TierEg/add
+/quest5TierEg/:id
+/quest5TierEg/:id/add
+/quest5TierEg/:id/answer
+/quest5TierEg/:id/followUp
+/quest5TierEg/:id/edit
+/quest5TierEg/:id/share</pre>
+
+    <p>
+      기존 <code>routes.ts</code>는 React Router framework route config였고,
+      현재 route tree는 <code>AppRoutes.tsx</code>에서 직접 유지하므로 <code>routes.ts</code> 삭제는 정상입니다.
+    </p>
+
+    <h2 class="page-break">6. clientEventEmitter.js 상세 분석</h2>
+    <div class="warning">
+      이 파일은 이번 리뷰에서 가장 중요한 backend 변경입니다.
+      UI standalone 전환과 별개로, Q5EG backend local mode에서 command/event 흐름이 실제 DB write까지 가지 않던 원인을 해결합니다.
+    </div>
+
+    <h3>6.1 이 파일의 역할</h3>
+    <p>
+      <code>module/quest5TierEg/func/eventGrid/clientEventEmitter.js</code>는 Azure EventGrid를 로컬에서 대체하기 위한 fake client입니다.
+      실제 Azure 환경에서는 EventGrid가 event를 받아 subscriber function으로 전달하지만, 로컬에서는 Azure EventGrid가 없기 때문에
+      Node의 <code>EventEmitter</code>를 이용해 비슷한 흐름을 흉내냅니다.
+    </p>
+
+    <p>즉, 이 파일은 production EventGrid client가 아니라 local development용 EventGrid adapter입니다.</p>
+
+    <h3>6.2 Q5EG backend 흐름</h3>
+    <p>Q5EG는 CQRS/event-driven 흐름을 사용합니다. 단순 CRUD API처럼 request handler가 바로 DB table에 insert하는 구조가 아닙니다.</p>
+    <ol>
+      <li>UI에서 질문 생성 같은 API를 호출합니다.</li>
+      <li>HTTP function이 command/event를 만듭니다.</li>
+      <li>EventGrid client가 event를 publish합니다.</li>
+      <li>해당 event type에 맞는 queue/handler function이 실행됩니다.</li>
+      <li>그 handler가 command/event를 처리하고 DB write를 수행합니다.</li>
+      <li>이후 query API가 DB에서 데이터를 읽어 UI에 보여줍니다.</li>
+    </ol>
+
+    <p>
+      이 흐름에서 local EventGrid adapter가 4번을 수행하지 못하면,
+      API 호출은 성공처럼 보이더라도 실제 DB에는 질문/답변/event row가 생성되지 않습니다.
+    </p>
+
+    <h3>6.3 기존 코드의 문제</h3>
+    <p>기존 local eventEmitter 코드는 matching command를 찾은 뒤 listener를 등록하거나 로그만 남기는 형태였습니다.</p>
+    <pre>this.rawClient.on(matchingCommand.eventQueueName, (events) =&gt; {
+  console.log(`Emitted events to queue '${matchingCommand.eventQueueName}'`, events);
+});</pre>
+
+    <p>이 방식의 문제는 다음과 같습니다.</p>
+    <ul>
+      <li>listener를 등록하는 것과 실제 handler를 호출하는 것은 다릅니다.</li>
+      <li>Q5EG command event가 들어와도 DB write 담당 queue handler가 실행되지 않습니다.</li>
+      <li>결과적으로 질문 생성/공유 같은 command성 API가 local에서 완전한 end-to-end 흐름을 만들지 못합니다.</li>
+      <li>사용자 입장에서는 "추가한 것 같은데 목록에 안 뜸", "API는 성공인데 DB에 없음" 같은 증상으로 보입니다.</li>
+    </ul>
+
+    <h3>6.4 현재 변경 내용</h3>
+    <p>현재 변경은 기존 주석을 삭제하지 않고 보존한 상태에서, 실제 queue handler 호출만 추가했습니다.</p>
+    <pre>// this.rawClient.on(matchingCommand.eventQueueName, (events) =&gt; {
+//   console.log(`Emitted events to queue '${matchingCommand.eventQueueName}'`, events);
+// });
+return matchingCommand.queueHandler(events[0], {
+  functionName: matchingCommand.queueFuncName,
+  invocationId: events[0].id,
+  triggerMetadata: {},
+});</pre>
+
+    <p>이 변경의 의미는 다음과 같습니다.</p>
+    <ul>
+      <li><code>funcMetaData.commands</code>에서 event type과 맞는 command metadata를 찾습니다.</li>
+      <li>metadata 안에 있는 <code>queueHandler</code>를 직접 호출합니다.</li>
+      <li>Azure Functions runtime이 넘겨줄 법한 context의 최소 필드만 만들어 전달합니다.</li>
+      <li>따라서 local에서도 command event가 실제 processing function까지 이어집니다.</li>
+    </ul>
+
+    <h3>6.5 왜 주석 코드를 남겼는가</h3>
+    <p>
+      주석 처리된 webhook 방식은 EventGrid webhook endpoint로 POST하는 대안 흐름을 나타냅니다.
+      현재 local에서 가장 단순하고 확실한 방식은 handler 직접 호출이지만, 기존 주석은 나중에 EventGrid local simulation 방식을 다시 바꿀 때 참고 가치가 있습니다.
+    </p>
+
+    <p>
+      또한 이번 작업의 원칙은 "코드 청소가 아니라 Q5EG standalone/local 검증에 필요한 최소 수정"입니다.
+      따라서 주석을 정리하거나 구조를 재설계하지 않고, 동작에 필요한 한 줄 흐름만 추가했습니다.
+    </p>
+
+    <h3>6.6 왜 이 변경이 UI 작업에 같이 필요했는가</h3>
+    <p>
+      UI standalone 전환 후 화면에서 질문 생성/공유/조회까지 확인하려면 backend local flow도 실제로 DB에 반영되어야 합니다.
+      EventGrid local mode가 handler까지 가지 않으면 UI는 정상이어도 데이터가 비어 보이거나 "data could not be loaded" 계열의 문제가 계속 발생합니다.
+    </p>
+
+    <p>
+      따라서 <code>clientEventEmitter.js</code> 변경은 UI standalone 전환 자체의 코드라기보다는,
+      Q5EG standalone을 로컬에서 end-to-end로 검증하기 위한 backend local adapter 보정입니다.
+    </p>
+
+    <h3>6.7 리스크와 리뷰 포인트</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>항목</th>
+          <th>설명</th>
+          <th>판단</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Production 영향</td>
+          <td><code>EventQueueType=eventEmitter</code> local mode에서 쓰이는 adapter입니다.</td>
+          <td>production EventGrid client와 분리되어 있다면 영향 낮음.</td>
+        </tr>
+        <tr>
+          <td>주석 보존</td>
+          <td>기존 webhook/listener 주석을 삭제하지 않았습니다.</td>
+          <td>팀 요청과 맞음.</td>
+        </tr>
+        <tr>
+          <td>직접 handler 호출</td>
+          <td>Azure Functions runtime을 완전히 흉내내지 않고 필요한 context만 전달합니다.</td>
+          <td>local 검증 목적에는 가장 작은 수정.</td>
+        </tr>
+        <tr>
+          <td>향후 개선</td>
+          <td>더 정확한 local EventGrid simulation이 필요하면 webhook POST 방식을 부활시킬 수 있습니다.</td>
+          <td>현재 PR 범위에서는 과함.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>7. Local env / CORS / DB 관련 정리</h2>
+    <h3>7.1 Q5EG UI env</h3>
+    <p><code>module/quest5TierEg/ui/env.json.local.example</code>는 Q5EG UI 단독 실행에 필요한 최소 값만 담습니다.</p>
+    <pre>{
+  "APPINSIGHTS_CONNECTION_STRING": "...",
+  "PROFILE_DOMAIN": "http://localhost:7072",
+  "QUEST5TIEREG_DOMAIN": "http://localhost:7077",
+  "QUEST5TIEREG_UI": "http://localhost:5186/quest5TierEg"
+}</pre>
+
+    <p>
+      여기서 중요한 값은 <code>QUEST5TIEREG_DOMAIN</code>입니다.
+      Q5EG func local port가 <code>7077</code>이므로 UI API domain도 <code>http://localhost:7077</code>이어야 합니다.
+    </p>
+
+    <h3>7.2 Profile function CORS</h3>
+    <p>
+      Q5EG의 share/profile 관련 화면은 profile function을 호출합니다.
+      로컬에서 Q5EG UI가 <code>http://localhost:5186</code>에서 실행되면 profile function이 이 origin을 CORS에 허용해야 합니다.
+    </p>
+    <p>
+      그래서 로컬 테스트 중 <code>module/profile/func/local.settings.json</code>에 <code>http://localhost:5186</code>을 추가했습니다.
+      하지만 이 파일은 개발자 개인 로컬 설정이므로 PR에는 포함하지 않는 것이 맞습니다.
+    </p>
+
+    <h3>7.3 PostgreSQL local DB</h3>
+    <p>
+      Q5EG backend는 local PostgreSQL DB를 사용합니다. 로컬 검증에서는 <code>quest5TierEg</code> DB와 <code>vscode</code> 계정을 기준으로 맞췄습니다.
+      다만 DB username/password는 각 개발자 환경마다 다를 수 있으므로 <code>local.settings.json</code>에 들어간 실제 값은 PR에 올리면 안 됩니다.
+    </p>
+
+    <h2>8. PR에 포함하면 안 되는 파일</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>파일/경로</th>
+          <th>제외 이유</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>module/profile/func/local.settings.json</code></td>
+          <td>개인 로컬 CORS/DB 설정입니다. 현재 변경은 Q5EG 테스트를 위한 임시 CORS 추가입니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/func/local.settings.json</code></td>
+          <td>개인 로컬 DB/port/EventQueueType 설정입니다. secret 또는 machine-specific 값이 들어갈 수 있습니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/env.json</code></td>
+          <td>실제 로컬 runtime env 파일입니다. 공유용은 <code>env.json.local.example</code>이어야 합니다.</td>
+        </tr>
+        <tr>
+          <td><code>module/quest5TierEg/ui/dist/</code></td>
+          <td>build output입니다. source PR에는 포함하지 않습니다.</td>
+        </tr>
+        <tr>
+          <td><code>reports/</code></td>
+          <td>팀 공유/리뷰용 산출물입니다. 사용자가 명시하지 않는 한 PR source change에는 포함하지 않는 편이 안전합니다.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>9. 현재 특이점 / PR 전 결정 필요 사항</h2>
+    <h3>9.1 root <code>ui/env.json.local.example</code> 변경</h3>
+    <p>
+      현재 root <code>ui/env.json.local.example</code>는 Q5EG/Profile 중심으로 축소된 상태입니다.
+      사용자의 요청에는 맞지만, 이 파일이 여러 module을 위한 공용 example이라면 리뷰에서 질문이 나올 수 있습니다.
+    </p>
+    <p>가장 안전한 선택지는 다음 중 하나입니다.</p>
+    <ol>
+      <li>PR에 포함한다: "Q5EG standalone local example로 축소했다"고 명확히 설명합니다.</li>
+      <li>PR에서 제외한다: Q5EG module 전용 <code>module/quest5TierEg/ui/env.json.local.example</code>만 포함합니다.</li>
+    </ol>
+    <p>
+      개인적인 권장안은 2번입니다. root shared example은 다른 module에 영향이 있어 보일 수 있으므로, Q5EG PR에서는 module 전용 example만 올리는 편이 깔끔합니다.
+    </p>
+
+    <h3>9.2 VS Code func task</h3>
+    <p>
+      Q5EG func의 VS Code launch/task 이름은 기존 <code>Start</code> 패턴을 유지하는 것이 좋습니다.
+      이번 PR의 핵심은 UI standalone과 eventEmitter local flow이므로, debug config 이름 변경 같은 부수 변경은 피하는 편이 안전합니다.
+    </p>
+
+    <h2>10. 검증 결과</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>검증</th>
+          <th>결과</th>
+          <th>메모</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Q5EG UI build</td>
+          <td>통과</td>
+          <td><code>pnpm --dir module/quest5TierEg/ui run build</code> 성공.</td>
+        </tr>
+        <tr>
+          <td>Vite warning</td>
+          <td>비차단</td>
+          <td>dependency의 <code>"use client"</code> directive warning이 출력되지만 build 실패는 아닙니다.</td>
+        </tr>
+        <tr>
+          <td>Local profile CORS</td>
+          <td>로컬에서 조정 필요</td>
+          <td>Q5EG UI port <code>5186</code>에서 profile API 호출 시 profile func CORS에 5186이 필요합니다. 단, local.settings 변경은 PR 제외.</td>
+        </tr>
+        <tr>
+          <td>Q5EG event flow</td>
+          <td>clientEventEmitter 보정 필요</td>
+          <td>local eventEmitter mode에서 queue handler 직접 호출이 있어야 DB write까지 이어집니다.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>11. PR 설명에 넣을 수 있는 문장</h2>
+    <pre>Convert Quest 5 Tier EG UI from a Module Federation remote into a standalone Vite application.
+
+- Replace React Router framework/federation scripts with standalone Vite dev/build/preview scripts.
+- Add Q5EG standalone React entrypoint, BrowserRouter, MSAL auth provider, and login route.
+- Move route rendering into AppRoutes so existing route modules and clientLoaders work without React Router framework build.
+- Add Q5EG local env example for PROFILE and QUEST5TIEREG domains.
+- Update local EventGrid eventEmitter adapter so matching command events execute their queue handler during local development.</pre>
+
+    <h2>12. 최종 권장 사항</h2>
+    <ol>
+      <li><code>module/profile/func/local.settings.json</code>은 PR에서 제외합니다.</li>
+      <li><code>module/quest5TierEg/func/local.settings.json</code>, <code>module/quest5TierEg/ui/env.json</code>, <code>dist/</code>, <code>reports/</code>도 제외합니다.</li>
+      <li>가능하면 root <code>ui/env.json.local.example</code> 변경은 제외하고, Q5EG module 전용 example만 포함하는 방향을 권장합니다.</li>
+      <li><code>clientEventEmitter.js</code> 변경은 포함하는 것이 맞습니다. Q5EG local end-to-end 검증에 필요한 최소 backend local adapter 수정입니다.</li>
+      <li>PR에는 "주석 코드는 보존했고, local eventEmitter에서 실제 handler 호출만 추가했다"고 명확히 적는 것이 좋습니다.</li>
+    </ol>
+  </body>
+</html>
