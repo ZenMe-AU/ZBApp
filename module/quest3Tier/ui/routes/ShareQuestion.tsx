@@ -7,12 +7,12 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Helmet } from "react-helmet";
 import { shareQuestion } from "../api/question";
-import { getProfileList } from "@zenmechat/shared-ui/api/profile";
+import { getProfileList } from "../api/profile";
 import type { Profile } from "../types/interfaces";
 import { Container, Typography, Box, Button, IconButton, Alert, TextField } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Autocomplete from "@mui/material/Autocomplete";
-import { logEvent, setOperationId } from "@zenmechat/shared-ui/monitor/telemetry";
+import { logEvent, setOperationId } from "../monitor/telemetry";
 
 function ShareQuestion() {
   const { id } = useParams<{ id: string }>();

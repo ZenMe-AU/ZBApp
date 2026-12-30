@@ -10,7 +10,7 @@ import { Alert, Container, Typography, List, ListItem, ListItemButton, ListItemT
 import EditIcon from "@mui/icons-material/Edit";
 import ShareIcon from "@mui/icons-material/Share";
 import type { Question } from "../types/interfaces";
-import { logEvent, setOperationId } from "@zenmechat/shared-ui/monitor/telemetry";
+import { logEvent, setOperationId } from "../monitor/telemetry";
 import { Suspense } from "react";
 import { Await } from "react-router";
 import { Skeleton } from "@mui/material";

@@ -3,8 +3,8 @@
  * @license SPDX-License-Identifier: MIT
  */
 
-import { jwtFetch } from "@zenmechat/shared-ui/api/jwtFetch";
-import { getConfig, loadConfig } from "@zenmechat/shared-ui/config/loadConfig"; //Config file: /ui/env.json
+import { jwtFetch } from "./jwtFetch";
+import { getConfig, loadConfig } from "../config/loadConfig";
 // const apiDomain = getConfig("QUEST3TIER_DOMAIN");
 
 // Fetch list of questions for a specific user

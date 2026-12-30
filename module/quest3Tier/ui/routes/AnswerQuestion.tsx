@@ -27,7 +27,7 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
 import WordCloud from "react-d3-cloud";
-import { logEvent, setOperationId } from "@zenmechat/shared-ui/monitor/telemetry.ts";
+import { logEvent, setOperationId } from "../monitor/telemetry";
 
 function AnswerQuestion() {
   const profileId = localStorage.getItem("profileId");

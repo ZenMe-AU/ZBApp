@@ -8,6 +8,8 @@
     "preview": "vite preview --port 5183 --strictPort"
   },
   "dependencies": {
+    "@azure/msal-browser": "4.28.1",
+    "@azure/msal-react": "3.0.25",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
     "@microsoft/applicationinsights-clickanalytics-js": "^3.3.8",
@@ -17,7 +19,6 @@
     "@mui/material": "^7.1.1",
     "@react-router/node": "^7.6.2",
     "@react-router/serve": "^7.6.2",
-    "@zenmechat/shared-ui": "file:../../../ui",
     "bootstrap": "^5.3.6",
     "fast-json-patch": "^3.1.1",
     "isbot": "^5.1.17",
@@ -35,7 +36,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.38.0",
-    "@originjs/vite-plugin-federation": "^1.4.1",
     "@react-router/dev": "^7.6.2",
     "@types/lodash": "^4.17.17",
     "@types/node": "^20",
