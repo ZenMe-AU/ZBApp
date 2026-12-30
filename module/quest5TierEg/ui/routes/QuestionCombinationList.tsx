@@ -17,7 +17,7 @@ export async function clientLoader() {
 
   try {
     const questions: Question[] = await getQuestionsByUser();
-    return { questions, profileId };
+    return { questions, profileId }; 
   } catch (error) {
     console.error("Error fetching question:", error);
     throw error;

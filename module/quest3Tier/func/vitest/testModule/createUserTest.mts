@@ -6,7 +6,6 @@
 import { randomUUID } from "crypto";
 import * as authEntraID from "../../service/authEntraID.mjs";
 import * as authDev from "../../service/authDev.mjs";
-import { ensureProfile } from "../../service/profile.mjs";
 
 const authProviders = {
   Dev: authDev,
@@ -17,13 +16,10 @@ const loadAuthProvider = authProviders[process.env.AUTH_PROVIDER ?? "Prod"];
 
 const authProviderModule = loadAuthProvider;
 
-const createUser = async () => {
-  await Promise.all(
-    createUserData().map(async (u) => {
-      profileIdLookup.add(u.userId);
-      await profileIdLookup.getProfileId(u.userId);
-    })
-  );
+const createUser = () => {
+  createUserData().forEach((u) => {
+    profileIdLookup.add(u.userId);
+  });
 };
 
 const profileIdLookup = {
@@ -39,14 +35,6 @@ const profileIdLookup = {
       oid: this.data.find(d => d.testUserId === id)?.externalId,
     });
     return token;
-  },
-  getProfileId: async function (id) {
-    const user = this.data.find((d) => d.testUserId === id);
-    if (!user.profileId) {
-      const { profile } = await ensureProfile(user.externalId);
-      user.profileId = profile.id;
-    }
-    return user.profileId;
   },
 };
 

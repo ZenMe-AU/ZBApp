@@ -3,234 +3,138 @@
  * @license SPDX-License-Identifier: MIT
  */
 
-import "./swagger/openapi.mjs";
 import { app } from "@azure/functions";
 import { requestHandler } from "./handler/handlerWrapper.mjs";
-import { CreateQuestion } from "./handler/question/create.mjs";
-import { GetQuestionById } from "./handler/question/getById.mjs";
-import { GetQuestionListByUser } from "./handler/question/getListByUser.mjs";
-import { PatchQuestionById } from "./handler/question/patchById.mjs";
-import { UpdateQuestionById } from "./handler/question/updateById.mjs";
+import questionHandler from "./handler/questionHandler.mjs";
 import answerHandler from "./handler/answerHandler.mjs";
 import followupHandler from "./handler/followupHandler.mjs";
-import * as CreateQuestionschema from "./handler/CreateQuestion.mjs";
-import * as GetQuestionByIdsc from "./handler/GetQuestionById.mjs";
-import * as UpdateQuestionByIdsc from "./handler/UpdateQuestionById.mjs";
-import * as PatchQuestionByIdsc from "./handler/PatchQuestionById.mjs";
-import * as AddAnswer from "./handler/AddAnswer.mjs";
-import * as GetAnswerById from "./handler/GetAnswerById.mjs";
-import * as GetQuestionListByUsersc from "./handler/GetQuestionListByUser.mjs";
-import * as GetAnswerListByQuestionId from "./handler/GetAnswerListByQuestionId.mjs";
-import * as ShareQuestion from "./handler/ShareQuestion.mjs";
-import * as GetSharedQuestionList from "./handler/GetSharedQuestionList.mjs";
-import * as SendFollowUpCmd from "./handler/SendFollowUpCmd.mjs";
-import * as ShareQuestionCmd from "./handler/ShareQuestionCmd.mjs";
-import * as getEventByCorrelationId from "./handler/getEventByCorrelationId.mjs";
 import profileHandler from "./handler/profileHandler.mjs";
-import * as Profile from "./handler/Profile.mjs";
-import { updateMyProfileSchema } from "./handler/updateMyProfileSchema.mjs";
+import { sendFollowUpCmdSchema } from "./schema/sendFollowUpCmdSchema.mjs";
+import { shareQuestionCmdSchema } from "./schema/shareQuestionCmdSchema.mjs";
+import { updateMyProfileSchema } from "./schema/updateMyProfileSchema.mjs";
 
 //TODO: Review schema usage and ensure all endpoints have a correct schema assigned which is also in sync with the relevant function and relevant swagger doc.
 
-app.openAPIPath("CreateQuestion", "Create a question", {
+app.http("CreateQuestion", {
   route: "question",
   methods: ["POST"],
   authLevel: "anonymous",
-  tags: ["Question"],
-  body: CreateQuestionschema.body,
-  responses: CreateQuestionschema.responses,
-  handler: requestHandler(CreateQuestion, {
-    schemas: [CreateQuestionschema.body],
-  }),
+  handler: requestHandler(questionHandler.CreateQuestion),
 });
 
-app.openAPIPath("GetQuestionById", "Get a question by ID", {
+app.http("GetQuestionById", {
   route: "question/{id}",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Question"],
-  params: GetQuestionByIdsc.params,
-  responses: GetQuestionByIdsc.responses,
-  handler: requestHandler(GetQuestionById, {
-    params: GetQuestionByIdsc.params,
-  }),
+  handler: requestHandler(questionHandler.GetQuestionById),
 });
 
-app.openAPIPath("UpdateQuestionById", "Update a question", {
+app.http("UpdateQuestionById", {
   route: "question/{id}",
   methods: ["PUT"],
   authLevel: "anonymous",
-  tags: ["Question"],
-  params: UpdateQuestionByIdsc.params,
-  body: UpdateQuestionByIdsc.body,
-  responses: UpdateQuestionByIdsc.responses,
-  handler: requestHandler(UpdateQuestionById, {
-    params: UpdateQuestionByIdsc.params,
-    schemas: [UpdateQuestionByIdsc.body],
-  }),
+  handler: requestHandler(questionHandler.UpdateQuestionById),
 });
 
-app.openAPIPath("PatchQuestionById", "Update a question using JSON Patch", {
+app.http("PatchQuestionById", {
   route: "question/{id}",
   methods: ["PATCH"],
   authLevel: "anonymous",
-  tags: ["Question"],
-  request: {
-    params: PatchQuestionByIdsc.params,
-    body: { content: { "application/json-patch+json": { schema: PatchQuestionByIdsc.body } } },
-  },
-  responses: PatchQuestionByIdsc.responses,
-  handler: requestHandler(PatchQuestionById, {
-    params: PatchQuestionByIdsc.params,
-    schemas: [PatchQuestionByIdsc.body],
-  }),
+  handler: requestHandler(questionHandler.PatchQuestionById),
 });
 
-app.openAPIPath("AddAnswer", "Answer a question", {
+app.http("AddAnswer", {
   route: "question/{id}/answer",
   methods: ["POST"],
   authLevel: "anonymous",
-  tags: ["Answer"],
-  params: AddAnswer.params,
-  body: AddAnswer.body,
-  responses: AddAnswer.responses,
-  handler: requestHandler(answerHandler.AddAnswer, {
-    params: AddAnswer.params,
-    schemas: [AddAnswer.body],
-  }),
+  handler: requestHandler(answerHandler.AddAnswer),
 });
 
-app.openAPIPath("GetAnswerById", "Get an answer by ID", {
-  route: "question/{id}/answer/{answerId}",
+app.http("GetAnswerById", {
+  route: "question/{id:int}/answer/{answerId:int}",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Answer"],
-  params: GetAnswerById.params,
-  responses: GetAnswerById.responses,
-  handler: requestHandler(answerHandler.GetAnswerById, {
-    params: GetAnswerById.params,
-  }),
+  handler: requestHandler(answerHandler.GetAnswerById),
 });
 
-app.openAPIPath("GetQuestionListByUser", "List questions created by or shared with the caller", {
+app.http("GetQuestionListByUser", {
   route: "questions",
   methods: ["GET"],
   authLevel: "anonymous",
-  responses: GetQuestionListByUsersc.responses,
-  handler: requestHandler(GetQuestionListByUser)
+  handler: requestHandler(questionHandler.GetQuestionListByUser),
 });
 
-app.openAPIPath("GetAnswerListByQuestionId", "List answers to a question", {
+app.http("GetAnswerListByQuestionId", {
   route: "question/{id}/answers",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Answer"],
-  params: GetAnswerListByQuestionId.params,
-  responses: GetAnswerListByQuestionId.responses,
-  handler: requestHandler(answerHandler.GetAnswerListByQuestionId, {
-    params: GetAnswerListByQuestionId.params,
-  }),
+  handler: requestHandler(answerHandler.GetAnswerListByQuestionId),
 });
 
-app.openAPIPath("ShareQuestion", "Share a question", {
+app.http("ShareQuestion", {
   route: "question/{id}/share",
   methods: ["POST"],
   authLevel: "anonymous",
-  tags: ["Share"],
-  params: ShareQuestion.params,
-  body: ShareQuestion.body,
-  responses: ShareQuestion.responses,
-  handler: requestHandler(followupHandler.ShareQuestionById, {
-    params: ShareQuestion.params,
-    schemas: [ShareQuestion.body],
-  }),
+  handler: requestHandler(followupHandler.ShareQuestionById),
 });
 
-app.openAPIPath("GetSharedQuestionList", "List questions shared with the caller", {
+app.http("GetSharedQuestionList", {
   route: "sharedQuestions",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Share"],
-  responses: GetSharedQuestionList.responses,
   handler: requestHandler(followupHandler.GetSharedQuestionListByUser),
 });
 
-app.openAPIPath("GetMyProfile", "Get the caller's profile", {
+app.http("GetMyProfile", {
   route: "profile/me",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Profile"],
-  responses: Profile.getMyProfileResponses,
   handler: requestHandler(profileHandler.GetMyProfile),
 });
 
-app.openAPIPath("UpdateMyProfile", "Update the caller's profile", {
+app.http("UpdateMyProfile", {
   route: "profile/me",
   methods: ["PUT"],
   authLevel: "anonymous",
-  tags: ["Profile"],
-  body: Profile.updateMyProfileBody,
-  responses: Profile.updateMyProfileResponses,
   handler: requestHandler(profileHandler.UpdateMyProfile, {
     schemas: [updateMyProfileSchema],
   }),
 });
 
-app.openAPIPath("AddMyFriend", "Add a friend to the caller's profile", {
+app.http("AddMyFriend", {
   route: "profile/me/friends/{id}",
   methods: ["PUT"],
   authLevel: "anonymous",
-  tags: ["Profile"],
-  params: Profile.addMyFriendParams,
-  responses: Profile.addMyFriendResponses,
-  handler: requestHandler(profileHandler.AddMyFriend, {
-    params: Profile.addMyFriendParams,
-  }),
+  handler: requestHandler(profileHandler.AddMyFriend),
 });
 
-app.openAPIPath("GetMyFriends", "List the caller's friends", {
+app.http("GetMyFriends", {
   route: "profile/me/friends",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Profile"],
-  responses: Profile.getMyFriendsResponses,
   handler: requestHandler(profileHandler.GetMyFriends),
 });
-
-app.openAPIPath("SendFollowUpCmd", "Send a follow-up question to matching respondents", {
+app.http("SendFollowUpCmd", {
   route: "sendFollowUpCmd",
   methods: ["POST"],
   authLevel: "anonymous",
-  tags: ["Command"],
-  headers: SendFollowUpCmd.headers,
-  body: SendFollowUpCmd.body,
-  responses: SendFollowUpCmd.responses,
   handler: requestHandler(followupHandler.SendFollowUpCmd, {
-    schemas: [SendFollowUpCmd.body],
+    schemas: [sendFollowUpCmdSchema],
   }),
 });
 
-app.openAPIPath("ShareQuestionCmd", "Share a question with profiles", {
+app.http("ShareQuestionCmd", {
   route: "shareQuestionCmd",
   methods: ["POST"],
   authLevel: "anonymous",
-  tags: ["Command"],
-  headers: ShareQuestionCmd.headers,
-  body: ShareQuestionCmd.body,
-  responses: ShareQuestionCmd.responses,
   handler: requestHandler(followupHandler.ShareQuestionCmd, {
-    schemas: [ShareQuestionCmd.body],
+    schemas: [shareQuestionCmdSchema],
   }),
 });
 
-app.openAPIPath("getEventByCorrelationId", "Count events recorded for a command", {
+app.http("getEventByCorrelationId", {
   route: "getEventByCorrelationId/{name}/{correlationId}",
   methods: ["GET"],
   authLevel: "anonymous",
-  tags: ["Command"],
-  params: getEventByCorrelationId.params,
-  responses: getEventByCorrelationId.responses,
-  handler: requestHandler(followupHandler.GetEventByCorrelationId, {
-    params: getEventByCorrelationId.params,
-  }),
+  handler: requestHandler(followupHandler.GetEventByCorrelationId),
 });

@@ -8,7 +8,6 @@ import { Navigate, Outlet, useRoutes } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useAuthState } from "./auth/AuthProvider";
-import { Button } from "@mui/material";
 import * as AddQuestionModule from "./routes/AddQuestion";
 import * as AnswerQuestionModule from "./routes/AnswerQuestion";
 import * as EditQuestionModule from "./routes/EditQuestion";
@@ -17,9 +16,7 @@ import * as QuestionCombinationListModule from "./routes/QuestionCombinationList
 import * as QuestionDetailModule from "./routes/QuestionDetail";
 import * as QuestionDetailAddModule from "./routes/QuestionDetailAdd";
 import * as ShareQuestionModule from "./routes/ShareQuestion";
-import ManageFriends from "./routes/ManageFriends";
 import Login from "./routes/Login";
-import { AgentLabJoin } from "./components/AgentLabJoin";
 
 type FrameworkRouteModule = {
   default: (props: { loaderData?: unknown }) => JSX.Element;
@@ -65,7 +62,7 @@ function RouteModuleElement({ routeModule }: { routeModule: FrameworkRouteModule
 }
 
 function RequireAuth() {
-  const { isAuthenticated, isAuthReady, logout } = useAuthState();
+  const { isAuthenticated, isAuthReady } = useAuthState();
   const location = useLocation();
 
   if (!isAuthReady)
@@ -77,15 +74,7 @@ function RequireAuth() {
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
-  return (
-    <>
-      <AgentLabJoin />
-      <Button onClick={() => void logout()} variant="outlined" size="small" sx={{ position: "fixed", top: 12, right: 16, zIndex: 1200 }}>
-        Log out
-      </Button>
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
 export default function Quest3TierAppRoutes() {
@@ -106,7 +95,6 @@ export default function Quest3TierAppRoutes() {
             { path: ":id/followUp", element: <RouteModuleElement routeModule={FollowUpQuestionModule} /> },
             { path: ":id/edit", element: <RouteModuleElement routeModule={EditQuestionModule} /> },
             { path: ":id/share", element: <RouteModuleElement routeModule={ShareQuestionModule} /> },
-            { path: "friends", element: <ManageFriends /> },
           ],
         },
         { path: "*", element: <Navigate to="/quest3Tier" replace /> },

@@ -3,19 +3,25 @@
  * @license SPDX-License-Identifier: MIT
  */
 
+const baseUrl = process.env.QUESTION_URL;
+const questionUrl = new URL("/question", baseUrl);
 import { test, expect } from "vitest";
-import answerHandler from "../../handler/answerHandler.mjs";
-import { invokeHandler } from "./functionAppMock.mjs";
+// import { generateToken } from "../../service/authUtils.mjs";
 
 const checkAnswer = (profileIdLookup, questionIdLookup) => {
   test.each(getAnswerTestResult())("There should be $count answers for question $questionId.", async (r) => {
-    const response = await invokeHandler(answerHandler.GetAnswerListByQuestionId, {
-      userData: {
-        profileId: await profileIdLookup.getProfileId(r.userId),
+    // console.log(tokenLookup.data);
+    const response = await fetch(questionUrl + "/" + questionIdLookup.getQuestionId(r.questionId) + "/answers", {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "Access-Control-Allow-Origin": "*",
+        authorization: `Bearer ${profileIdLookup.getAuthToken(r.userId)}`,
       },
-      params: { id: questionIdLookup.getQuestionId(r.questionId) },
     });
-    expect(response.return.list.length).toBe(r.count);
+    const resultData = await response.json();
+    const qty = resultData.return.list.length;
+    expect(qty).toBe(r.count);
   });
 };
 
