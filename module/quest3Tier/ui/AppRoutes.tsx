@@ -7,6 +7,7 @@
 import { Navigate, Outlet, useRoutes } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
+import { Button } from "@mui/material";
 import { useAuthState } from "./auth/AuthProvider";
 import * as AddQuestionModule from "./routes/AddQuestion";
 import * as AnswerQuestionModule from "./routes/AnswerQuestion";
@@ -62,7 +63,7 @@ function RouteModuleElement({ routeModule }: { routeModule: FrameworkRouteModule
 }
 
 function RequireAuth() {
-  const { isAuthenticated, isAuthReady } = useAuthState();
+  const { isAuthenticated, isAuthReady, logout } = useAuthState();
   const location = useLocation();
 
   if (!isAuthReady)
@@ -74,7 +75,14 @@ function RequireAuth() {
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
-  return <Outlet />;
+  return (
+    <>
+      <Button onClick={logout} sx={{ position: "fixed", top: 16, right: 16, zIndex: 1 }}>
+        Log out
+      </Button>
+      <Outlet />
+    </>
+  );
 }
 
 export default function Quest3TierAppRoutes() {
